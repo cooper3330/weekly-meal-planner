@@ -106,8 +106,8 @@ while IFS= read -r p; do
   rm -f -- "$p"
 done < <(find "$tmp/dl" -mindepth 1 ! -type f ! -type d 2>/dev/null | sort)
 
-kept=0
-: > "$tmp/kept.txt"
+# Validate every candidate first (name, size); the cap is applied afterwards, by priority.
+: > "$tmp/valid.txt"
 while IFS= read -r p; do
   [ -n "$p" ] || continue
   rel=${p#"$tmp/dl/"}
@@ -117,11 +117,7 @@ while IFS= read -r p; do
   fi
   size=$(wc -c < "$p" | tr -d ' ')
   if [ "$size" -gt "$MAX_SHOT_BYTES" ]; then drop "$rel" "over 1 MB"; continue; fi
-  if [ "$kept" -ge "$MAX_SHOTS" ]; then drop "$rel" "over the limit of $MAX_SHOTS screenshots"; continue; fi
-  mkdir -p "$out/e2e/$(dirname "$rel")"
-  cp -- "$p" "$out/e2e/$rel"
-  kept=$((kept + 1))
-  printf '%s\n' "$rel" >> "$tmp/kept.txt"
+  printf '%s\n' "$rel" >> "$tmp/valid.txt"
 done < <(find "$tmp/dl" -mindepth 1 -type f 2>/dev/null | sort)
 
 # The order for the reviewer: steps with `shows`, then the last screenshot of each failing flow, then the
@@ -135,17 +131,27 @@ if [ -f "$tmp/dl/summary.json" ] && [ ! -L "$tmp/dl/summary.json" ]; then
         | [ ((.steps | arrays) // [])[] | objects | .screenshot | strings ] | last // empty )
   ' "$tmp/dl/summary.json" > "$tmp/prio.txt" 2>/dev/null || : > "$tmp/prio.txt"
 fi
+awk '
+  FNR == 1 { f++ }
+  f == 1 { valid[$0] = 1; all[++k] = $0; next }
+  { if (($0 in valid) && !($0 in seen)) { seen[$0] = 1; print } }
+  END { for (i = 1; i <= k; i++) if (!(all[i] in seen)) { seen[all[i]] = 1; print all[i] } }
+' "$tmp/valid.txt" "$tmp/prio.txt" > "$tmp/order.txt"
+
+# Keep the first MAX_SHOTS by that order; the lowest-priority files are the ones dropped.
+kept=0
 shots=""
-if [ "$kept" -gt 0 ]; then
-  shots=$(awk -v first="$READ_FIRST" -v final="$FINAL" '
-    FNR == 1 { f++ }
-    f == 1 { kept[$0] = 1; all[++k] = $0; next }
-    { if (($0 in kept) && !($0 in seen)) { seen[$0] = 1; order[++n] = $0 } }
-    END {
-      for (i = 1; i <= k; i++) if (!(all[i] in seen)) { seen[all[i]] = 1; order[++n] = all[i] }
-      for (i = 1; i <= n; i++) printf "- %s/%s%s\n", final, order[i], (i <= first ? "  (read these first)" : "")
-    }' "$tmp/kept.txt" "$tmp/prio.txt")
-fi
+while IFS= read -r rel; do
+  [ -n "$rel" ] || continue
+  if [ "$kept" -ge "$MAX_SHOTS" ]; then drop "$rel" "over the limit of $MAX_SHOTS screenshots"; continue; fi
+  mkdir -p "$out/e2e/$(dirname "$rel")"
+  cp -- "$tmp/dl/$rel" "$out/e2e/$rel"
+  kept=$((kept + 1))
+  shots="$shots- $FINAL/$rel"
+  [ "$kept" -gt "$READ_FIRST" ] || shots="$shots  (read these first)"
+  shots="$shots"$'\n'
+done < "$tmp/order.txt"
+shots=${shots%$'\n'}
 
 # Coverage of the linked task's UI criteria, on a UI pull request only (scripts/ui-coverage.sh, ADR 0030).
 coverage=""

@@ -271,6 +271,18 @@ assert_eq "$(shot_lines | wc -l | tr -d ' ')" "60" "at most 60 are listed"
 assert_count "$R" 'read these first' 12 "the first 12 are marked"
 assert_eq "$(shot_lines | sed -n 1p)" "- .agent-tmp/e2e/home/02-click--AC-2.png  (read these first)" "the shows step is still first with 60 kept"
 cov_setup 'UI criteria: #92 AC-2'
+mkdir -p "$T/artifact/aaa" "$T/artifact/zzz"
+for i in $(seq -w 1 70); do png "$T/artifact/aaa/$i-step.png" 5; done
+png "$T/artifact/zzz/01-shows--AC-2.png" 5; png "$T/artifact/zzz/02-last.png" 5
+jq -n '{flows: [{name: "late", status: "failed", steps: [{shows: "AC-2", screenshot: "zzz/01-shows--AC-2.png"}, {shows: null, screenshot: "zzz/02-last.png"}]}]}' > "$T/artifact/summary.json"
+pr_report >/dev/null
+assert_eq "$(shot_lines | wc -l | tr -d ' ')" "60" "priority files that sort late: still 60 listed"
+assert_eq "$(shot_lines | sed -n 1p)" "- .agent-tmp/e2e/zzz/01-shows--AC-2.png  (read these first)" "a late shows step is first"
+assert_eq "$(shot_lines | sed -n 2p)" "- .agent-tmp/e2e/zzz/02-last.png  (read these first)" "then a late failing flow's last screenshot"
+assert_eq "$(shot_lines | sed -n 3p)" "- .agent-tmp/e2e/aaa/01-step.png  (read these first)" "then the rest in name order"
+assert_eq "$(test -f "$OUT/e2e/zzz/02-last.png" && echo yes)" "yes" "the late priority file is copied"
+assert_grep "$R" 'over the limit of 60' "the low-priority overflow is the one dropped"
+cov_setup 'UI criteria: #92 AC-2'
 jq -n '{flows: [{name: "x", status: "failed", steps: [{shows: "AC-2", screenshot: "../../etc/passwd"}, {shows: "AC-2", screenshot: "nope/00.png"}]}]}' > "$T/artifact/summary.json"
 pr_report >/dev/null
 assert_no_grep "$R" 'passwd|nope' "paths from summary.json that are not kept files are never listed"
