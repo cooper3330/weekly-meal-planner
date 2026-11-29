@@ -22,7 +22,6 @@ FLOWS_DIR = lifecycle.REPO_ROOT / "tests" / "flows"
 DEFAULT_MAP = lifecycle.REPO_ROOT / "tests" / "e2e" / "feature-map.json"
 MAP_PATH = DEFAULT_MAP  # read at call time, like FLOWS_DIR
 RUN_ROOT = lifecycle.REPO_ROOT / ".agent-tmp" / "e2e"
-WIRED_MESSAGE = "wired mode arrives in #145"
 
 
 def _reproduce(path: Path) -> str:
@@ -192,9 +191,6 @@ def run(
             loaded = load(path, strict=_is_in(path, directory))
         except FlowError as exc:
             results.append(_failed(path, str(exc)))
-            continue
-        if loaded.mode == "wired":
-            results.append(_failed(path, f"{path.name}: {WIRED_MESSAGE}"))
             continue
         runnable.append((path, loaded))
 

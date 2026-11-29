@@ -1,0 +1,14 @@
+{
+  "proves": [{"issue": 142, "criteria": ["AC-7"]}],
+  "mode": "wired",
+  "scenario": "profile",
+  "steps": [
+    {"goto": "/"},
+    {"click": {"role": "link", "name": "This week's options"}},
+    {"fill": {"label": "Lunches", "value": "2"}},
+    {"fill": {"label": "Dinners", "value": "2"}},
+    {"click": {"role": "button", "name": "Generate options"}},
+    {"expect_text": "Lemon chicken and rice"},
+    {"expect_text": "Roasted salmon and broccoli", "shows": "AC-7"}
+  ]
+}

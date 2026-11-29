@@ -17,11 +17,11 @@ import subprocess
 import sys
 import tempfile
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from pathlib import Path
 
-from mealplanner.demo import DEMO_OWNER
+from mealplanner.demo import DEMO_OWNER, DemoError
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 STATE_DIR = REPO_ROOT / ".agent-tmp" / "app"
@@ -32,6 +32,10 @@ PORT_ATTEMPTS = 3
 DIR_PREFIX = "agentbrowser-app-"
 LOG_NAME = "app.log"
 _NAME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$")
+
+MODES = ("demo", "wired")
+# Nothing of the user's own setup may reach a wired run: no key, no settings, no CLI config.
+_WIRED_DROPPED = ("MEALPLANNER_", "ANTHROPIC_", "CLAUDE")
 
 CommandFactory = Callable[[int, Path, str], list[str]]
 
@@ -62,6 +66,56 @@ def demo_command(port: int, data_dir: Path, scenario: str) -> list[str]:
         "--scenario",
         scenario,
     ]
+
+
+def wired_command(port: int, root: Path, scenario: str) -> list[str]:
+    """The supervisor ``make run`` starts. Its arguments are ignored; ``root`` is a marker.
+
+    Naming the temporary directory on the command line is how ``stop`` knows a process is ours.
+    """
+    return [sys.executable, "-m", "bridge.supervisor", str(root)]
+
+
+def wired_env(port: int, root: Path, base: Mapping[str, str]) -> dict[str, str]:
+    """The supervisor's environment: ``base`` without secrets or settings, plus the run's own.
+
+    ``HOME`` is the temporary directory whose ``.local/bin/claude`` is the stub; the registry
+    expands ``~/`` against it (ADR 0022), so ``src/bridge/`` is untouched.
+    """
+    env = {k: v for k, v in base.items() if not k.startswith(_WIRED_DROPPED)}
+    env.update(
+        {
+            "HOME": str(root / "home"),
+            "PYTHONPATH": str(REPO_ROOT / "src"),
+            "MEALPLANNER_HOST": LOOPBACK,
+            "MEALPLANNER_PORT": str(port),
+            "MEALPLANNER_DATA_DIR": str(root / "data"),
+            "MEALPLANNER_OWNER_LOGIN": DEMO_OWNER,
+        }
+    )
+    return env
+
+
+def prepare_wired(root: Path, scenario: str) -> None:
+    """Make ``root/home`` with the stub CLI and ``root/data`` with the seeded scenario."""
+    from mealplanner.demo.build import seed_data_dir  # loads the app: only wired mode needs it
+
+    try:
+        seed_data_dir(root / "data", scenario)
+    except DemoError as exc:
+        raise LifecycleError(str(exc)) from exc
+    claude = root / "home" / ".local" / "bin" / "claude"
+    claude.parent.mkdir(parents=True)
+    # An absolute shebang and an absolute path: the bridge passes only its registry's environment.
+    claude.write_text(
+        f"#!{sys.executable}\n"
+        "import sys\n"
+        f"sys.path.insert(0, {str(REPO_ROOT / 'src')!r})\n"
+        "from agentbrowser.stub_cli import main\n"
+        "sys.exit(main())\n",
+        encoding="utf-8",
+    )
+    claude.chmod(0o755)
 
 
 def _check_name(name: str) -> None:
@@ -179,9 +233,11 @@ class _Failed(Exception):
         self.port_lost = port_lost
 
 
-def _attempt(command: list[str], port: int, log: Path, timeout: float) -> int:
+def _attempt(
+    command: list[str], port: int, log: Path, timeout: float, env: Mapping[str, str] | None = None
+) -> int:
     """Run ``command`` until it answers ``/healthz``; return its pid or raise ``_Failed``."""
-    env = {**os.environ, "PYTHONPATH": str(REPO_ROOT / "src")}
+    env = dict(env) if env is not None else {**os.environ, "PYTHONPATH": str(REPO_ROOT / "src")}
     with log.open("ab") as out:
         proc = subprocess.Popen(
             command,
@@ -218,9 +274,10 @@ def start(
 ) -> AppHandle:
     """Start the app as ``name`` and return its handle. Raises ``LifecycleError`` on failure."""
     _check_name(name)
-    if mode != "demo":
-        raise LifecycleError(f"Unsupported mode {mode!r}; only 'demo' is available.")
-    make_command = command or demo_command
+    if mode not in MODES:
+        raise LifecycleError(f"Unsupported mode {mode!r}; use one of: {', '.join(MODES)}.")
+    wired = mode == "wired"
+    make_command = command or (wired_command if wired else demo_command)
     state_root = state_dir or STATE_DIR
     state_file = _state_path(state_root, name)
     if state_file.exists():
@@ -233,11 +290,18 @@ def start(
 
     data_dir = Path(tempfile.mkdtemp(prefix=DIR_PREFIX))
     log = data_dir / LOG_NAME
+    if wired:
+        try:
+            prepare_wired(data_dir, scenario)
+        except BaseException:
+            shutil.rmtree(data_dir, ignore_errors=True)
+            raise
     reason = ""
     for _ in range(PORT_ATTEMPTS):
         port = _free_port()
+        env = wired_env(port, data_dir, os.environ) if wired else None
         try:
-            pid = _attempt(make_command(port, data_dir, scenario), port, log, timeout)
+            pid = _attempt(make_command(port, data_dir, scenario), port, log, timeout, env)
         except _Failed as exc:
             reason = str(exc)
             if exc.port_lost:

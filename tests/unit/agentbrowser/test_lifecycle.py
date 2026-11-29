@@ -277,7 +277,7 @@ def test_invalid_name_rejected(state_dir: Path) -> None:
 
 def test_unknown_mode_rejected(state_dir: Path) -> None:
     with pytest.raises(lifecycle.LifecycleError, match="mode"):
-        lifecycle.start("m", "profile", "wired", state_dir=state_dir)
+        lifecycle.start("m", "profile", "bogus", state_dir=state_dir)
 
 
 def test_real_demo_app_serves_healthz(state_dir: Path) -> None:

@@ -220,15 +220,23 @@ def test_flow_option_naming_a_missing_file_fails_with_a_message(
     assert env.life.events == []
 
 
-def test_wired_mode_is_rejected_with_the_145_message(
+def test_a_wired_flow_starts_its_app_in_wired_mode_and_stops_it(env: Env) -> None:
+    _write(env.flows, "wired-flow", mode="wired", scenario="profile")
+    assert env.run() == 0
+    assert [(s, m) for _, s, m in env.life.starts] == [("profile", "wired")]
+    assert [kind for kind, _ in env.life.events] == ["start", "stop"]
+    assert env.drv.calls == ["wired-flow"]
+
+
+def test_a_wired_app_that_will_not_start_fails_the_flow_with_the_reproduce_line(
     env: Env, capsys: pytest.CaptureFixture[str]
 ) -> None:
     _write(env.flows, "wired-flow", mode="wired")
+    env.life.fail_start = True
     assert env.run() == 1
     err = capsys.readouterr().err
-    assert "wired mode arrives in #145" in err
+    assert "the app would not start" in err
     assert "Reproduce: make e2e FLOW=" in err
-    assert env.life.events == []
     assert env.drv.calls == []
 
 
