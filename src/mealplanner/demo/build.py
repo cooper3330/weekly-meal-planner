@@ -94,14 +94,19 @@ def seed_scenario(db_path: Path, name: str) -> None:
         conn.close()
 
 
-def build_demo_app(
-    data_dir: Path, scenario: str, *, host: str = LOOPBACK, port: int = 8000
-) -> FastAPI:
+def seed_data_dir(data_dir: Path, scenario: str) -> None:
+    """Migrate the database in ``data_dir`` and seed ``scenario``; demo and wired mode share it."""
     load_scenario(scenario)  # fail on an unknown name before touching the disk
     data_dir.mkdir(parents=True, exist_ok=True)
     db_path = data_dir / DB_FILENAME
     apply_migrations(db_path, MIGRATIONS_DIR, data_dir / "backups")
     seed_scenario(db_path, scenario)
+
+
+def build_demo_app(
+    data_dir: Path, scenario: str, *, host: str = LOOPBACK, port: int = 8000
+) -> FastAPI:
+    seed_data_dir(data_dir, scenario)
     # Built directly, never from the environment: no bridge or key setting is read in demo mode.
     settings = Settings(
         host=host, port=port, data_dir=data_dir, allowed_hosts=(), owner_login=DEMO_OWNER

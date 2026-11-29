@@ -11,7 +11,7 @@ For a reported UI bug, the failing flow comes before the fix, and it stays after
 5. Run `make e2e FLOW=tests/flows/<name>.json` again until it is green, then `make e2e` for every flow.
 6. Keep the flow file in the pull request.
 
-`make e2e` also runs the browser tests in `tests/e2e/` when no `FLOW` is given. A flow with `mode: wired` is rejected until #145 lands.
+`make e2e` also runs the browser tests in `tests/e2e/` when no `FLOW` is given. A flow with `mode: wired` starts the real `python -m bridge.supervisor` (the bridge and the app, every Host, CSRF, identity and token check on) with `HOME` set to a temporary directory whose `.local/bin/claude` is the stub `agentbrowser.stub_cli`, which answers from the canned files in `src/mealplanner/demo/llm/`. The flow's `scenario` is seeded first, as in demo mode. The clock is the real one, so a wired flow asserts no dates. Nothing contacts the real Claude CLI; `make bridge-smoke` stays the owner's check.
 
 ## Feature map
 
