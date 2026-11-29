@@ -79,6 +79,25 @@ assert_grep "$T/err" 'rules file' "missing rules file explains itself"
 printf 'x\n' | bash "$SCRIPT" --rules "$T/empty" > "$T/out" 2> "$T/err"; rc=$?
 if [ "$rc" -ne 0 ]; then ok "rules file with no rules fails closed"; else bad "rules file with no rules fails closed"; fi
 
+echo "classify: UI scope (.github/ui-paths, #131, ADR 0030)"
+ui() { printf '%s\n' "$@" | bash "$SCRIPT" --rules .github/ui-paths; }
+for p in src/mealplanner/web/templates/home.html src/mealplanner/demo/llm/X.json src/mealplanner/planning/view.py \
+         src/mealplanner/grocery/display.py display.py tests/flows/home.json tests/e2e/feature-map.json; do
+  assert_eq "$(ui "$p")" "high" "UI: $p"
+done
+for p in src/mealplanner/nutrition/compute.py tests/e2e/test_driver.py docs/x.md scripts/x.sh \
+         src/mealplanner/planning/view.py.bak src/mealplanner/grocery/display.pyc src/mealplanner/web-x/a.py; do
+  assert_eq "$(ui "$p")" "low" "not UI: $p"
+done
+got=$(grep -Ev '^[[:space:]]*(#|$)' .github/ui-paths | tr -d '\r' | LC_ALL=C sort)
+want='**/display.py
+src/mealplanner/demo/
+src/mealplanner/planning/view.py
+src/mealplanner/web/
+tests/e2e/feature-map.json
+tests/flows/'
+assert_eq "$got" "$(printf '%s\n' "$want" | LC_ALL=C sort)" "ui-paths holds exactly the six rules of #174"
+
 echo "classify: no network"
 grep -Ev '^[[:space:]]*#' "$SCRIPT" > "$T/code"
 assert_no_grep "$T/code" '(^|[^[:alnum:]_-])(gh|curl|wget)[[:space:]]' "script calls no gh/curl/wget"
