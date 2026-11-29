@@ -1,0 +1,13 @@
+# UI scope (ADR 0030, #131): a pull request that changes any of these is a UI pull request, so the
+# reviewer's report asks for screenshots and checks each UI criterion against the flows that ran.
+# Same syntax as .github/risk-paths, applied by `scripts/classify-risk.sh --rules .github/ui-paths`
+# (`high` means UI):
+#   dir/        a directory prefix from the repository root
+#   **/name     a file name that matches at any depth
+#   path        an exact path from the root
+src/mealplanner/web/
+src/mealplanner/demo/
+src/mealplanner/planning/view.py
+**/display.py
+tests/flows/
+tests/e2e/feature-map.json

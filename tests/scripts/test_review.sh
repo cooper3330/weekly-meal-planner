@@ -193,6 +193,12 @@ rules=$(sed -n '/^--allowedTools$/,$p' "$args" | tail -n +2)
 for banned in 'gh run' 'gh api' 'make ' 'download'; do
   if grep -qF -- "$banned" <<<"$rules"; then bad "the reviewer still has no $banned rule"; else ok "the reviewer still has no $banned rule"; fi
 done
+if grep -qF 'computed by trusted code' <<<"$p"; then ok "the prompt says the UI scope and coverage lines are computed by trusted code"; else bad "the prompt says the UI scope and coverage lines are computed by trusted code"; fi
+if grep -qF 'UI scope' <<<"$p" && grep -qF 'coverage' <<<"$p"; then ok "and names both the scope and the coverage lines"; else bad "and names both the scope and the coverage lines"; fi
+echo "review.sh: ADR 0030's one fallback switch (#174)"
+sentence='Screenshots are readable images: look at them.'
+assert_eq "$(grep -cF -- "$sentence" <<<"$p")" "1" "the prompt carries the default sentence once: $sentence"
+assert_eq "$(grep -cF -- "$sentence" scripts/review.sh)" "1" "and review.sh holds it in one place, so the owner's flip is one line"
 unset AGENT_TMP_DIR
 
 finish
