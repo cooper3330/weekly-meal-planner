@@ -73,6 +73,22 @@ The bridge (`src/bridge/`, ADR 0022) is a small loopback-only server that runs t
 
 Before merging the PR that introduced the supervisor, the owner checks it with the real, signed-in CLI: run `make bridge-smoke`, then `MEALPLANNER_DEV_LOGIN=you@example.com make run`. If the smoke check fails with the traffic switches off, the bridge does not ship.
 
+## Running the app
+
+Start the app with `make run` (see `make run` above). It starts the CLI bridge, then the app, which listens on loopback only (`127.0.0.1:8000` by default). Set a login first, for example `MEALPLANNER_DEV_LOGIN=you@example.com make run`.
+
+The project is not installed (`package = false`), so a bare `uv run python -m mealplanner` from the repository root fails with `ModuleNotFoundError`. It needs `PYTHONPATH=src`: `PYTHONPATH=src uv run python -m mealplanner`. `make run` sets that for you.
+
+Settings come from `MEALPLANNER_*` environment variables; copy `.env.example` to `.env` (it is gitignored) and edit it:
+
+- `MEALPLANNER_HOST`, `MEALPLANNER_PORT`: where the server listens (default `127.0.0.1:8000`).
+- `MEALPLANNER_DATA_DIR`: where local data is stored (default `./data`).
+- `MEALPLANNER_ALLOWED_HOSTS`: extra Host header values to accept, such as your tailnet name.
+- `MEALPLANNER_OWNER_LOGIN`: your Tailscale login; required unless `MEALPLANNER_DEV_LOGIN` is set.
+- `MEALPLANNER_DEV_LOGIN`: local development only; never set it while serving with `tailscale serve`.
+
+`make run` supplies the bridge settings (`MEALPLANNER_BRIDGE_*`) itself on each run.
+
 ## Run it on your tailnet
 
 The server listens on 127.0.0.1 only. `tailscale serve` publishes it over HTTPS to your tailnet and adds your identity (ADR 0012).
