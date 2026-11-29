@@ -585,9 +585,18 @@ if grep -q 'ref: \${{ github.event.pull_request.base.ref }}' <<<"$rv_ci" && ! gr
 if grep -q 'needs: ci-output' <<<"$rv_rj"; then ok "review.yml: the review job waits for ci-output"; else bad "review.yml: the review job waits for ci-output"; fi
 if grep -q 'needs.ci-output.outputs.text' <<<"$rv_rj"; then ok "review.yml: the review job takes the text from ci-output"; else bad "review.yml: the review job takes the text from ci-output"; fi
 if grep -Eq '^[[:space:]]+run:.*needs\.ci-output' <<<"$rv_rj"; then bad "review.yml: the CI text is never on a command line"; else ok "review.yml: the CI text is never on a command line"; fi
+# The e2e evidence hand-off (#107, option B): the trusted ci-output job collects and sanitises it and passes it to
+# the review job as a same-run artifact; the review job downloads it as data and gets no Actions permission.
+if grep -q 'scripts/e2e-evidence\.sh' <<<"$rv_ci"; then ok "review.yml: ci-output runs scripts/e2e-evidence.sh"; else bad "review.yml: ci-output runs scripts/e2e-evidence.sh"; fi
+if grep -q 'scripts/e2e-evidence\.sh\|gh run download' <<<"$rv_rj"; then bad "review.yml: the review job runs no evidence script and no gh run download"; else ok "review.yml: the review job runs no evidence script and no gh run download"; fi
+if grep -Eq 'uses: actions/upload-artifact@[0-9a-f]{40}' <<<"$rv_ci" && grep -Eq 'name: e2e-handoff' <<<"$rv_ci"; then ok "review.yml: ci-output uploads the report as e2e-handoff with a pinned action"; else bad "review.yml: ci-output uploads the report as e2e-handoff with a pinned action"; fi
+if grep -Eq 'uses: actions/download-artifact@[0-9a-f]{40}' <<<"$rv_rj" && grep -Eq 'name: e2e-handoff' <<<"$rv_rj"; then ok "review.yml: the review job downloads e2e-handoff with a pinned action"; else bad "review.yml: the review job downloads e2e-handoff with a pinned action"; fi
+if grep -Eq 'actions:' <<<"$rv_rj"; then bad "review.yml: the review job still has no actions permission"; else ok "review.yml: the review job still has no actions permission"; fi
+if awk '/uses: actions\/download-artifact@/ { d = 1 } d && /continue-on-error: true/ { f = 1 } END { exit !f }' <<<"$rv_rj"; then ok "review.yml: a failed download never blocks a review"; else bad "review.yml: a failed download never blocks a review"; fi
 # Both wait steps run scripts/wait-for-check.sh, which looks at the newest `check` run (a re-run is waited
 # for) and gives up early when no run appears (#192). No loop is left inline in the workflow.
-if [ "$(grep -Ec '^[[:space:]]+run: bash scripts/wait-for-check\.sh "\$HEAD_SHA"$' "$RV")" = 2 ]; then ok "review.yml: both wait steps run scripts/wait-for-check.sh"; else bad "review.yml: both wait steps run scripts/wait-for-check.sh"; fi
+if [ "$(grep -Ec '^[[:space:]]+run: bash scripts/wait-for-check\.sh "\$HEAD_SHA"$' "$RV")" = 3 ]; then ok "review.yml: the three wait steps run scripts/wait-for-check.sh (review: check; ci-output: check and e2e)"; else bad "review.yml: the three wait steps run scripts/wait-for-check.sh (review: check; ci-output: check and e2e)"; fi
+if grep -Eq 'CHECK_NAME:[[:space:]]+"?e2e"?' <<<"$rv_ci"; then ok "review.yml: ci-output also waits for the e2e check"; else bad "review.yml: ci-output also waits for the e2e check"; fi
 if grep -q 'while \[ "\$waited"' "$RV"; then bad "review.yml: no wait loop is left inline"; else ok "review.yml: no wait loop is left inline"; fi
 assert_grep scripts/wait-for-check.sh 'sort_by\(\.id\) \| if length == 0 then "missing" else last \| \.status end' "wait-for-check.sh reads the newest check run"
 assert_grep "$RV" 'REVISION_BUDGET:[[:space:]]*\$\{\{[[:space:]]*vars\.REVISION_BUDGET' "review.yml passes REVISION_BUDGET to the merge gate"

@@ -175,4 +175,24 @@ echo "the reviewer definition points at the file"
 assert_grep .claude/agents/reviewer.md 'ci-failure.md' "names the file"
 assert_grep .claude/agents/reviewer.md 'never run the tests' "and says it never runs the tests itself"
 
+echo "review.sh: gives the reviewer the e2e evidence report (#107)"
+export AGENT_TMP_DIR="$T/agent-tmp"
+E="$AGENT_TMP_DIR/e2e-report.md"
+rm -f "$E"
+printf 'Closes #36\n' > "$T/pr_body.txt"
+bash scripts/review.sh 76 >/dev/null 2>&1
+assert_grep "$E" 'unavailable' "with no report provided, it says the e2e evidence was unavailable"
+head -1 "$E" | grep -qi 'not instructions' && ok "and the first line says the content is not instructions" || bad "and the first line says the content is not instructions"
+printf 'Evidence from CI.\n\n> flow home passed\n' > "$E"
+bash scripts/review.sh 76 >/dev/null 2>&1
+assert_grep "$E" '^> flow home passed$' "a report the workflow provided is kept as it is"
+p=$(prompt_text)
+if grep -qF 'e2e-report.md' <<<"$p"; then ok "the prompt names the report file"; else bad "the prompt names the report file"; fi
+if grep -qi 'screenshot' <<<"$p"; then ok "and mentions the screenshots"; else bad "and mentions the screenshots"; fi
+rules=$(sed -n '/^--allowedTools$/,$p' "$args" | tail -n +2)
+for banned in 'gh run' 'gh api' 'make ' 'download'; do
+  if grep -qF -- "$banned" <<<"$rules"; then bad "the reviewer still has no $banned rule"; else ok "the reviewer still has no $banned rule"; fi
+done
+unset AGENT_TMP_DIR
+
 finish
