@@ -7,6 +7,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 from fastapi import FastAPI, Request, Response
+from fastapi.responses import PlainTextResponse
 from fastapi.staticfiles import StaticFiles
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
@@ -157,6 +158,15 @@ def create_app(
         for name, value in SECURITY_HEADERS.items():
             response.headers[name] = value
         return response
+
+    # Starlette's ServerErrorMiddleware sits outside every middleware above, so the 500 for an
+    # unhandled exception never passes through security_headers. This handler builds that
+    # response itself; Starlette still re-raises the exception afterwards so it is logged.
+    @app.exception_handler(Exception)
+    async def server_error(_request: Request, _exc: Exception) -> Response:
+        return PlainTextResponse(
+            "Internal Server Error", status_code=500, headers=dict(SECURITY_HEADERS)
+        )
 
     app.mount("/static", StaticFiles(directory=_STATIC_DIR), name="static")
     app.include_router(router)

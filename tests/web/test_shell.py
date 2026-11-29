@@ -52,6 +52,29 @@ def test_security_headers(client: TestClient, path: str) -> None:
     assert r.headers["x-content-type-options"] == "nosniff"
 
 
+def test_security_headers_on_unhandled_exception_500(tmp_path: Path) -> None:
+    settings = load_settings(
+        {"MEALPLANNER_DATA_DIR": str(tmp_path), "MEALPLANNER_OWNER_LOGIN": "owner@example.com"}
+    )
+    app = create_app(settings)
+
+    @app.get("/boom")
+    async def boom() -> None:
+        raise RuntimeError("boom")
+
+    with TestClient(
+        app,
+        base_url="http://localhost",
+        headers={"Tailscale-User-Login": "owner@example.com"},
+        raise_server_exceptions=False,
+    ) as c:
+        r = c.get("/boom")
+    assert r.status_code == 500
+    assert r.headers["content-security-policy"] == "default-src 'self'; frame-ancestors 'none'"
+    assert r.headers["referrer-policy"] == "no-referrer"
+    assert r.headers["x-content-type-options"] == "nosniff"
+
+
 def test_static_css_served(client: TestClient) -> None:
     r = client.get("/static/app.css")
     assert r.status_code == 200
