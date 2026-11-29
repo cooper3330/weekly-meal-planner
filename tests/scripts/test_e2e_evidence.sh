@@ -89,17 +89,30 @@ if [ -L "$OUT/e2e/home/link.png" ]; then bad "no symlink survives anywhere under
 if find "$OUT" -type l | grep -q .; then bad "find: no symlink under the output"; else ok "find: no symlink under the output"; fi
 assert_grep "$R" '\.agent-tmp/e2e/home/01-goto\.png' "the allowed screenshot is still listed"
 
-echo "e2e-evidence.sh: path tricks are dropped (a ../ path, a dot-leading name, a nested path)"
+echo "e2e-evidence.sh: the feature walk's screenshots (walk/<feature>/<file>.png) are kept"
+setup
+printf 'ok\n' > "$T/artifact/summary.md"
+mkdir -p "$T/artifact/walk/profile-edit"
+png "$T/artifact/home/01-goto.png" 10
+png "$T/artifact/walk/profile-edit/01-goto.png" 10
+png "$T/artifact/walk/profile-edit/final-full.png" 10
+report >/dev/null
+for f in home/01-goto.png walk/profile-edit/01-goto.png walk/profile-edit/final-full.png; do
+  if [ -f "$OUT/e2e/$f" ]; then ok "$f is kept"; else bad "$f is kept"; fi
+  assert_grep "$R" "\\.agent-tmp/e2e/$f" "$f is listed at its final path"
+done
+
+echo "e2e-evidence.sh: path tricks are dropped (a ../ path, a dot-leading name, a path nested too deep)"
 setup
 printf 'ok\n' > "$T/artifact/summary.md"
 png "$T/artifact/home/01-goto.png" 10
 png "$T/artifact/home/..evil.png" 10
 png "$T/artifact/home/.hidden.png" 10
-mkdir -p "$T/artifact/home/deep" "$T/artifact/..up"
-png "$T/artifact/home/deep/02-click.png" 10
+mkdir -p "$T/artifact/home/deep/er" "$T/artifact/..up"
+png "$T/artifact/home/deep/er/02-click.png" 10
 png "$T/artifact/..up/03-step.png" 10
 report >/dev/null
-for f in "..evil.png" ".hidden.png" "deep/02-click.png" "..up/03-step.png"; do
+for f in "..evil.png" ".hidden.png" "deep/er/02-click.png" "..up/03-step.png"; do
   if [ -e "$OUT/e2e/home/$f" ] || [ -e "$OUT/e2e/$f" ]; then bad "$f is not kept"; else ok "$f is not kept"; fi
   if grep -qF -- "$f" "$R"; then ok "$f is listed as dropped"; else bad "$f is listed as dropped"; fi
 done

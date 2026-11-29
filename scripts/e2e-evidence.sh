@@ -11,7 +11,7 @@
 #
 # The artifact was written by the PR's own e2e run, so it is untrusted data. Nothing in it is executed,
 # sourced or interpolated. Only `summary.md` (quoted line by line, cut at 20 KB) and PNG files named
-# <flow>/<name>.png with plain names, at most 1 MB each and at most 60 of them, are kept. Symlinks and
+# <flow>/<name>.png or walk/<feature>/<name>.png with plain names, at most 1 MB each and at most 60 of them, are kept. Symlinks and
 # everything else are deleted and listed as dropped.
 # Works with macOS (BSD) tools and bash 3.2.
 set -uo pipefail
@@ -74,7 +74,7 @@ while IFS= read -r p; do
   [ -n "$p" ] || continue
   rel=${p#"$tmp/dl/"}
   case "$rel" in summary.md) continue ;; esac
-  if ! printf '%s' "$rel" | grep -Eq '^[A-Za-z0-9_-][A-Za-z0-9._-]*/[A-Za-z0-9_-][A-Za-z0-9._-]*\.png$'; then
+  if ! printf '%s' "$rel" | grep -Eq '^[A-Za-z0-9_-][A-Za-z0-9._-]*(/[A-Za-z0-9_-][A-Za-z0-9._-]*)?/[A-Za-z0-9_-][A-Za-z0-9._-]*\.png$'; then
     drop "$rel" "not a screenshot with a plain name"; continue
   fi
   size=$(wc -c < "$p" | tr -d ' ')
