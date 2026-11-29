@@ -95,6 +95,16 @@ jobs:
           mkdir -p .agent-tmp
           if [ -n "$CI_OUTPUT" ]; then printf '%s\n' "$CI_OUTPUT" > .agent-tmp/ci-failure.md; fi
 
+      # The trusted ci-output job's e2e evidence (#107): a quoted summary and plain-named PNGs. It is data;
+      # nothing in it is run. A missing artifact only means review.sh writes "unavailable".
+      - name: Download the e2e evidence for the reviewer
+        if: steps.preflight.outputs.skip != 'true'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        continue-on-error: true
+        with:
+          name: e2e-handoff
+          path: .agent-tmp
+
       - name: Run the reviewer
         if: steps.preflight.outputs.skip != 'true'
         timeout-minutes: 18
@@ -157,6 +167,10 @@ jobs:
   # needs what CI printed. This job runs on base-branch code only (no PR code runs here) and is the
   # only job with `actions: read`, which the review job (it runs the PR's own scripts, #166) must not
   # have. It waits for the `check` job, then scripts/ci-failure.sh quotes the end of the failed log.
+  # It also waits for the `e2e` job and runs scripts/e2e-evidence.sh (#107), which keeps only a quoted
+  # summary and plain-named screenshots from CI's e2e artifact. That goes to the review job as a
+  # same-run artifact (`e2e-handoff`) that the review job downloads as data: a same-run download uses
+  # the run's own token, so the review job still has no `actions:` permission.
   # The text goes to the review job as a job output and is only ever written to a file there, never
   # run or interpolated into a shell command. Every step is continue-on-error, so this job never
   # blocks a review: the review job says the output was unavailable. Until scripts/ci-failure.sh is on
@@ -169,7 +183,7 @@ jobs:
        startsWith(github.event.pull_request.head.ref, 'arch-')) &&
       vars.AGENTS_PAUSED != 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 30
     permissions:
       contents: read
       checks: read
@@ -194,6 +208,17 @@ jobs:
           WAIT_SECONDS: "720"
         run: bash scripts/wait-for-check.sh "$HEAD_SHA"
 
+      - name: Wait for the e2e job on the head SHA
+        timeout-minutes: 12
+        continue-on-error: true
+        if: hashFiles('scripts/wait-for-check.sh') != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          WAIT_SECONDS: "720"
+          CHECK_NAME: "e2e"
+        run: bash scripts/wait-for-check.sh "$HEAD_SHA"
+
       - name: Quote the failing CI output
         id: fetch
         if: hashFiles('scripts/ci-failure.sh') != ''
@@ -210,3 +235,22 @@ jobs:
             printf '%s\n' "$text"
             echo "$delim"
           } >> "$GITHUB_OUTPUT"
+
+      - name: Collect the e2e evidence
+        if: hashFiles('scripts/e2e-evidence.sh') != ''
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: bash scripts/e2e-evidence.sh "$HEAD_SHA" e2e-handoff
+
+      - name: Hand the e2e evidence to the review job
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: hashFiles('scripts/e2e-evidence.sh') != ''
+        continue-on-error: true
+        with:
+          name: e2e-handoff
+          path: e2e-handoff/
+          retention-days: 1
+          if-no-files-found: ignore

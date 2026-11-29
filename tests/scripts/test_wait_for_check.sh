@@ -84,6 +84,19 @@ printf '{"check_runs":[{"name":"check","id":1,"status":"completed"},{"name":"che
 wait_out >/dev/null
 assert_eq "$(calls)" "2" "an old completed run does not end the wait while the re-run is still going"
 
+echo "wait-for-check.sh: another check can be waited for (CHECK_NAME)"
+reset
+printf '{"check_runs":[{"name":"check","id":1,"status":"completed"},{"name":"e2e","id":2,"status":"in_progress"}]}' > "$T/runs_1.json"
+printf '{"check_runs":[{"name":"check","id":1,"status":"completed"},{"name":"e2e","id":2,"status":"completed"}]}' > "$T/runs_2.json"
+CHECK_NAME=e2e wait_out >/dev/null
+assert_eq "$(calls)" "2" "with CHECK_NAME=e2e it ignores the completed check run and waits for e2e"
+reset
+printf '{"check_runs":[{"name":"check","id":1,"status":"completed"}]}' > "$T/runs_1.json"
+CHECK_NAME=e2e MISSING_POLLS=2 wait_out >/dev/null
+assert_eq "$(calls)" "2" "a missing e2e run gives up after MISSING_POLLS polls although check exists"
+rc=0; CHECK_NAME='e2e;rm' bash scripts/wait-for-check.sh "$SHA" >/dev/null 2>&1 || rc=$?
+if [ "$rc" -ne 0 ]; then ok "a check name with odd characters is a usage error"; else bad "a check name with odd characters is a usage error"; fi
+
 echo "wait-for-check.sh: a failing gh call is not a missing run"
 reset; echo "$none" > "$T/runs_1.json"
 rc=0; STUB_GH_FAIL=1 WAIT_SECONDS=2 POLL_SECONDS=1 WAIT_SLEEP=sleep bash scripts/wait-for-check.sh "$SHA" >/dev/null 2>&1 || rc=$?

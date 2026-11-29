@@ -7,6 +7,7 @@
 #        WAIT_SECONDS    longest wait, by wall-clock time (default 720, 12 minutes)
 #        POLL_SECONDS    time between polls (default 20)
 #        MISSING_POLLS   polls in a row with no `check` run at all before giving up (default 6, about 2 minutes)
+#        CHECK_NAME      the check run to wait for (default `check`; the review workflow also waits for `e2e`)
 #        WAIT_SLEEP      the sleep command (default sleep; tests replace it)
 # Always exits 0 once the usage is right: a wait that ends early or times out must never skip the review.
 # The reviewer reads the check's state itself, so a check that is still running is reported there.
@@ -24,10 +25,12 @@ REPO="${REPO:-${GITHUB_REPOSITORY:-$(gh repo view --json nameWithOwner -q .nameW
 WAIT_SECONDS="${WAIT_SECONDS:-720}"
 POLL_SECONDS="${POLL_SECONDS:-20}"
 MISSING_POLLS="${MISSING_POLLS:-6}"
+CHECK_NAME="${CHECK_NAME:-check}"
+grep -Eq '^[A-Za-z0-9_.-]+$' <<<"$CHECK_NAME" || { echo "invalid CHECK_NAME: $CHECK_NAME" >&2; exit 2; }
 WAIT_SLEEP="${WAIT_SLEEP:-sleep}"
 
 # The newest `check` run of this commit (a re-run has a higher id), so an old completed run does not end the wait.
-FILTER='[.check_runs[] | select(.name == "check")] | sort_by(.id) | if length == 0 then "missing" else last | .status end'
+FILTER='[.check_runs[] | select(.name == "'"$CHECK_NAME"'")] | sort_by(.id) | if length == 0 then "missing" else last | .status end'
 
 start=$SECONDS
 waited=0
