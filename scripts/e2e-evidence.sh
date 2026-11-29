@@ -132,8 +132,7 @@ if [ -f "$tmp/dl/summary.json" ] && [ ! -L "$tmp/dl/summary.json" ]; then
   ' "$tmp/dl/summary.json" > "$tmp/prio.txt" 2>/dev/null || : > "$tmp/prio.txt"
 fi
 awk '
-  FNR == 1 { f++ }
-  f == 1 { valid[$0] = 1; all[++k] = $0; next }
+  FILENAME == ARGV[1] { valid[$0] = 1; all[++k] = $0; next }
   { if (($0 in valid) && !($0 in seen)) { seen[$0] = 1; print } }
   END { for (i = 1; i <= k; i++) if (!(all[i] in seen)) { seen[all[i]] = 1; print all[i] } }
 ' "$tmp/valid.txt" "$tmp/prio.txt" > "$tmp/order.txt"
@@ -144,8 +143,8 @@ shots=""
 while IFS= read -r rel; do
   [ -n "$rel" ] || continue
   if [ "$kept" -ge "$MAX_SHOTS" ]; then drop "$rel" "over the limit of $MAX_SHOTS screenshots"; continue; fi
-  mkdir -p "$out/e2e/$(dirname "$rel")"
-  cp -- "$tmp/dl/$rel" "$out/e2e/$rel"
+  mkdir -p "$out/e2e/$(dirname "$rel")" 2>/dev/null || { drop "$rel" "could not be copied"; continue; }
+  cp -- "$tmp/dl/$rel" "$out/e2e/$rel" 2>/dev/null || { drop "$rel" "could not be copied"; continue; }
   kept=$((kept + 1))
   shots="$shots- $FINAL/$rel"
   [ "$kept" -gt "$READ_FIRST" ] || shots="$shots  (read these first)"

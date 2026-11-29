@@ -287,6 +287,14 @@ jq -n '{flows: [{name: "x", status: "failed", steps: [{shows: "AC-2", screenshot
 pr_report >/dev/null
 assert_no_grep "$R" 'passwd|nope' "paths from summary.json that are not kept files are never listed"
 assert_eq "$(shot_lines | wc -l | tr -d ' ')" "4" "and the kept files are all still listed once"
+cov_setup 'UI criteria: #92 AC-2'
+find "$T/artifact" -name '*.png' -delete
+jq -n '{flows: [{name: "x", status: "failed", steps: [{shows: "AC-2", screenshot: "../../etc/passwd"}, {shows: "AC-2", screenshot: "nope/00.png"}, {shows: "AC-2", screenshot: "free text\nmore text"}]}]}' > "$T/artifact/summary.json"
+pr_report >/dev/null
+assert_eq "$(shot_lines | wc -l | tr -d ' ')" "0" "no valid PNG: nothing from summary.json is listed"
+assert_no_grep "$R" 'passwd|nope|free text|more text' "no valid PNG: none of its strings appear"
+assert_grep "$R" 'There are no screenshots in the artifact' "no valid PNG: says there are none"
+assert_eq "$(test -e "$OUT/e2e/nope" && echo yes)" "" "no valid PNG: nothing is created for its paths"
 
 echo "e2e-evidence.sh: without the PR number, or with a bad one"
 cov_setup 'UI criteria: #92 AC-2'
