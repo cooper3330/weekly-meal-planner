@@ -67,4 +67,14 @@ assert_no_grep "$DOC" 'PROJECT_NUMBER.*none' "PROJECT_NUMBER default is not docu
 assert_grep "$CLAUDE_MD" 'risk:high' "CLAUDE.md mentions risk:high"
 assert_grep README.md 'Running the agents' "README.md has a 'Running the agents' note"
 
+echo "docs: README explains how to run the app (#90)"
+run_sec() { awk '/^## Running the app/{f=1; print; next} f && /^## /{exit} f' README.md; }
+assert_grep <(run_sec) '`make run`' "README 'Running the app' names make run"
+assert_grep <(run_sec) '127\.0\.0\.1' "README 'Running the app' says it listens on loopback"
+assert_grep <(run_sec) 'PYTHONPATH=src' "README 'Running the app' says a bare uv run needs PYTHONPATH=src"
+assert_grep <(run_sec) '\.env\.example' "README 'Running the app' points to .env.example"
+for v in $(grep -oE '^MEALPLANNER_[A-Z_]+' .env.example | sort -u); do
+  assert_grep <(run_sec) "$v" "README 'Running the app' lists $v"
+done
+
 finish
