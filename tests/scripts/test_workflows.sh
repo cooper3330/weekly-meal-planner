@@ -593,6 +593,11 @@ if grep -Eq 'uses: actions/upload-artifact@[0-9a-f]{40}' <<<"$rv_ci" && grep -Eq
 if grep -Eq 'uses: actions/download-artifact@[0-9a-f]{40}' <<<"$rv_rj" && grep -Eq 'name: e2e-handoff' <<<"$rv_rj"; then ok "review.yml: the review job downloads e2e-handoff with a pinned action"; else bad "review.yml: the review job downloads e2e-handoff with a pinned action"; fi
 if grep -Eq 'actions:' <<<"$rv_rj"; then bad "review.yml: the review job still has no actions permission"; else ok "review.yml: the review job still has no actions permission"; fi
 if awk '/uses: actions\/download-artifact@/ { d = 1 } d && /continue-on-error: true/ { f = 1 } END { exit !f }' <<<"$rv_rj"; then ok "review.yml: a failed download never blocks a review"; else bad "review.yml: a failed download never blocks a review"; fi
+# The PR number reaches the evidence script (#174): UI scope is computed from the PR's own file list.
+collect_step=$(awk '/- name: Collect the e2e evidence/ { on = 1; print; next } on && /^      - name:/ { exit } on { print }' "$RV")
+if grep -Eq 'PR_NUMBER:[[:space:]]+\$\{\{[[:space:]]*github\.event\.pull_request\.number[[:space:]]*\}\}' <<<"$collect_step"; then ok "review.yml: the collect step passes the PR number by the environment"; else bad "review.yml: the collect step passes the PR number by the environment"; fi
+if grep -Eq 'run: bash scripts/e2e-evidence\.sh "\$HEAD_SHA" e2e-handoff "\$PR_NUMBER"$' <<<"$collect_step"; then ok "review.yml: the collect step calls e2e-evidence.sh with the PR number"; else bad "review.yml: the collect step calls e2e-evidence.sh with the PR number"; fi
+if grep -Eq '^[[:space:]]+run:.*\$\{\{' <<<"$collect_step"; then bad "review.yml: no expression on the collect step's command line"; else ok "review.yml: no expression on the collect step's command line"; fi
 # Both wait steps run scripts/wait-for-check.sh, which looks at the newest `check` run (a re-run is waited
 # for) and gives up early when no run appears (#192). No loop is left inline in the workflow.
 if [ "$(grep -Ec '^[[:space:]]+run: bash scripts/wait-for-check\.sh "\$HEAD_SHA"$' "$RV")" = 3 ]; then ok "review.yml: the three wait steps run scripts/wait-for-check.sh (review: check; ci-output: check and e2e)"; else bad "review.yml: the three wait steps run scripts/wait-for-check.sh (review: check; ci-output: check and e2e)"; fi
