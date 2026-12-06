@@ -255,6 +255,20 @@ assert_count "$R" '^UI pull request: ' 1 "one unquoted UI line"
 assert_grep "$R" '^UI pull request: no$' "and it is the computed one"
 assert_grep "$R" '^> UI pull request: yes$' "the artifact's claim is only quoted"
 
+echo "e2e-evidence.sh: an artifact that claims \"UI pull request: no\" cannot hide a UI pull request"
+cov_setup 'UI criteria: #92 AC-2, #92 AC-9'
+printf 'UI pull request: no\nUI criteria: none\nno coverage needed\n' > "$T/artifact/summary.md"
+pr_report >/dev/null
+assert_count "$R" '^UI pull request: ' 1 "one unquoted UI line"
+assert_grep "$R" '^UI pull request: yes$' "and it is the computed one: yes"
+assert_grep "$R" '^> UI pull request: no$' "the artifact's claim is only quoted"
+assert_grep "$R" '^- #92 AC-9: MISSING$' "and the coverage still comes from the task, not the artifact"
+assert_grep "$R" 'GAP' "so the gap is still reported"
+
+echo "scripts/ui-coverage.sh is executable like the other scripts it sits beside"
+if [ -x scripts/ui-coverage.sh ]; then ok "scripts/ui-coverage.sh has the executable bit"; else bad "scripts/ui-coverage.sh has the executable bit"; fi
+if [ -x scripts/e2e-evidence.sh ]; then ok "scripts/e2e-evidence.sh has the executable bit"; else bad "scripts/e2e-evidence.sh has the executable bit"; fi
+
 echo "e2e-evidence.sh: the screenshot list is ordered, capped and marked"
 cov_setup 'UI criteria: #92 AC-2'
 shot_lines() { sed -n '/^- \.agent-tmp\/e2e\//p' "$R"; }

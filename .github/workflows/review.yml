@@ -243,7 +243,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-        run: bash scripts/e2e-evidence.sh "$HEAD_SHA" e2e-handoff
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: bash scripts/e2e-evidence.sh "$HEAD_SHA" e2e-handoff "$PR_NUMBER"
 
       - name: Hand the e2e evidence to the review job
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
