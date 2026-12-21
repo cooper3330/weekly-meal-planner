@@ -77,4 +77,14 @@ for v in $(grep -oE '^MEALPLANNER_[A-Z_]+' .env.example | sort -u); do
   assert_grep <(run_sec) "$v" "README 'Running the app' lists $v"
 done
 
+echo "docs: the agent-browser document, bug template and PR template (#106)"
+assert_grep "$DOC" 'agent-browser\.md' "workflow.md links docs/agent-browser.md"
+assert_grep .github/pull_request_template.md '^## User-visible behaviour' "PR template has the User-visible behaviour section"
+assert_grep .github/pull_request_template.md 'no user-visible change' "PR template offers 'no user-visible change'"
+assert_grep .github/ISSUE_TEMPLATE/bug.yml 'type:bug' "bug template carries the type:bug label"
+assert_grep .github/ISSUE_TEMPLATE/bug.yml 'render: json' "bug template renders steps as json"
+for t in browser-install app-up app-down browse e2e; do
+  assert_grep docs/agent-browser.md "make $t" "agent-browser.md covers make $t"
+done
+
 finish

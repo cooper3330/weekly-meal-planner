@@ -11,6 +11,7 @@ GitHub issues are the source of truth for specs, plans, and tasks. The repo hold
 | Epics / major objectives | Milestones. Assign feature issues to a milestone. Use a parent issue only if an objective needs its own discussion thread |
 | Architecture decisions | ADR files in `docs/adr/`, merged by PR. Plans and issues link to them |
 | Work state | GitHub Project, built-in `Status` field |
+| Driving and checking the running app (demo mode, flows, `make e2e`, evidence, reproduce first) | [`docs/agent-browser.md`](agent-browser.md) |
 
 ## Project board
 A GitHub Project ("Weekly Meal Planner") using the built-in single-select **Status** field, with exactly these nine options in this order (`scripts/setup-project.sh` checks them):

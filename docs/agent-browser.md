@@ -1,5 +1,86 @@
 # Agent browser
 
+How to start the app, drive it in a phone-sized browser, check it and reproduce a bug, without a Claude sign-in or network (ADR 0028). Everything here runs on loopback with fixture data. `make run` is never used for this.
+
+## Install the browser
+
+`make browser-install` downloads Chromium's headless shell (about 100 MB) through Playwright. Run it once per machine; it is not part of `make check`, which stays offline and browser-free.
+
+## Start and stop the app
+
+- `make app-up` starts a demo app on a free loopback port and prints its URL. `APP_NAME` (default `default`) names the instance, so several can run at once; `SCENARIO` (default `profile`) names the data it starts with.
+- `make app-down APP_NAME=<name>` stops it.
+
+Example: `make app-up APP_NAME=bug SCENARIO=confirmed_week`, then `make app-down APP_NAME=bug`. The instance's URL, port, pid, data directory and log are in `.agent-tmp/app/<name>.json`.
+
+Scenarios are the files in `src/mealplanner/demo/scenarios/`: `empty` (nothing saved), `profile` (a saved profile) and `confirmed_week` (a confirmed week).
+
+## Demo mode
+
+`python -m mealplanner.demo` is the real app (`create_app`) with three things faked:
+
+- **Canned model answers.** A `DemoLLMClient` answers from `src/mealplanner/demo/llm/<Model>.json`, by output model. It never runs out. Its answers go through the same schema validation and the same checks in code (nutrition computed from ingredients, exclusion filters) as real ones.
+- **Fixture data.** The scenario is seeded into a fresh data directory. The only user is `demo-owner@example.test`, sent by the browser as the `Tailscale-User-Login` header; Host, cross-site and header checks stay on.
+- **A fixed clock.** Monday 2026-01-05 12:00 UTC, so dates in the page never change.
+
+No setting switches a real run into demo mode or back.
+
+**The rule: a new page adds its scenario and canned answers.** A task that adds a page which needs saved state adds a scenario file, and one that calls the model adds the canned answers for its output model, in the same pull request. Otherwise the page cannot be reached or its flow cannot pass.
+
+## The flow format
+
+A flow is a JSON file. Flows that guard the app live in `tests/flows/<name>.json` (`<name>` is lower-case letters, digits and hyphens). Fields:
+
+- `proves`: the issue and criteria the flow shows, required in `tests/flows/`.
+- `mode`: `demo` (default) or `wired` (the real supervisor with a stub `claude`).
+- `scenario`: the data to start with (default `profile`).
+- `viewport`: `WIDTHxHEIGHT`, default `360x640`.
+- `steps`: `goto` (a path), `click`, `fill`, `select`, `press` (a key), `expect_text`, `expect_no_text`, and `expect` (an element visible within 5 seconds). A step may add `"shows": "AC-n"`, one of the `proves` criteria, to mark the screenshot that shows it.
+
+There is no skip, expected-failure or retry field; a flaky flow is a bug to fix.
+
+Worked example, a flow that opens the options page from the home page and fills in the form:
+
+```json
+{
+  "proves": [{"issue": 99, "criteria": ["AC-4"]}],
+  "mode": "demo",
+  "scenario": "profile",
+  "viewport": "360x640",
+  "steps": [
+    {"goto": "/"},
+    {"expect_text": "Weekly meal planner"},
+    {"click": {"role": "link", "name": "This week's options"}},
+    {"fill": {"label": "Lunches", "value": "2"}},
+    {"expect_no_text": "Traceback", "shows": "AC-4"}
+  ]
+}
+```
+
+**Locator rules.** An element is found the way a person finds it, never by CSS or an id: `{"role": "link", "name": "Your profile"}` (role and name, both needed), `{"label": "Lunches"}` (a form field by its label) or `{"text": "Generate"}` (by visible text). `fill` and `select` add a `"value"`. Copy names from the templates. When an element is not found, the failure lists the visible links and buttons by role and name.
+
+## Drive the app: `make browse`
+
+`make browse STEPS=<file>` runs a steps file (the same format; `proves` is optional) against the app from `make app-up` (`APP_NAME`), or against `URL=<loopback url>`. It writes the evidence bundle and prints its path (or set `OUT=<dir>`). Use it to look at a page or try a bug's steps.
+
+## Run the checks: `make e2e`
+
+`make e2e` runs every flow in `tests/flows/`, each against its own fresh demo app, then walks every page in the feature map (see "Feature map" below), then the browser tests in `tests/e2e/`. `make e2e FLOW=tests/flows/<name>.json` runs one flow; `make e2e FEATURE=<name>` walks one page. It needs `make browser-install`. Nothing is retried.
+
+## Read the evidence
+
+Every run writes a bundle to `.agent-tmp/e2e/<run-id>/` (the path is printed). Start with `summary.md`: one line per flow, `pass` or `FAIL`, the phone checks, and for a failure the step, what was expected, what happened and the line `Reproduce: make e2e FLOW=tests/flows/<name>.json`. Per flow, in `<flow>/`:
+
+- `NN-<kind>.png`: a screenshot after every step (`NN-<kind>--AC-n.png` where the step says `shows`), and `final-full.png` of the whole page. Open the screenshot of the step before the failure and the failing one.
+- `NN-<kind>.txt`: the page's visible text and accessibility snapshot after the step, for reading without an image.
+- `trace.zip`: the Playwright trace. Open it with `uv run playwright show-trace <flow>/trace.zip` to step through DOM, network and console.
+- `console.json`, `requests.json`, `checks.json`: browser console messages, every request (any non-loopback one fails the run) and the phone-check results per page.
+- `summary.json`: the same as `summary.md` for programs.
+
+## Phone checks
+
+On every page of every run, at 360x640: no horizontal scroll, body text at least 16 px, tap targets at least 44 px (links inside running text are exempt), loopback-only requests, and the security headers. A failing check names the element and its size. Fix the page CSS, never the check. `docs/mobile-checklist.md` lists what stays manual.
+
 ## Reproduce first
 
 For a reported UI bug, the failing flow comes before the fix, and it stays afterwards as the regression test.
@@ -78,3 +159,22 @@ When a task adds or changes a page, in the same pull request:
 - **A screenshot over 1 MB** is not written. Its flow fails with `screenshot <path> is <n> bytes, over the 1 MB limit`, that step's `screenshot` in `summary.json` is `null`, and `oversized` lists `{"path", "bytes"}`. The run goes on with the next flow. A long page's `final-full.png` can hit this: use a shorter page or a smaller fixture.
 - **A cut-off** happens when the time, screenshot or byte budget is reached. No further step or flow starts, a screenshot that would cross the limit is not written (its step's `screenshot` is `null`), the running app is stopped, and the run says `cut off: <limit> reached after <n> flows` (`summary.md`, stderr, and `cut_off` in `summary.json` as `{"limit": "time" | "screenshots" | "bytes", "after_flows": n}`). `n` counts the flows and walk features that started, including the one that was running. The exit status is non-zero and everything already written stays.
 - **`summary.json` values**: flow, feature and step `status` are `passed` or `failed`; the phone checks are `no_horizontal_scroll`, `body_font_size`, `tap_targets`, `loopback_only` and `security_headers`; each flow and the run record their `viewport`.
+
+## Bug reports and pull requests
+
+- The bug report form (`.github/ISSUE_TEMPLATE/bug.yml`) asks for the page, the viewport and a `steps` field pre-filled with `{"viewport": "360x640", "steps": [{"goto": "/"}]}`. What the reporter pastes there saves unchanged as a steps file for `make browse`, and becomes the start of the reproducing flow (see "Reproduce first").
+- The pull request template has a "User-visible behaviour" section: the flow files added or changed with the criteria each proves, and the result of your last `make e2e` run, or "no user-visible change".
+
+## How the reviewer gets the evidence
+
+The reviewer never runs the browser. CI's `e2e` job runs the flows, uploads the bundle as `e2e-evidence`, and a trusted job turns it into data for the review: the report `.agent-tmp/e2e-report.md` (the quoted `summary.md` plus the paths of the screenshots, kept under `.agent-tmp/e2e/`). The reviewer reads that report and opens the screenshots. A missing report says `unavailable` or `no runtime change` and never blocks a review. See `docs/workflow.md` for the details.
+
+## What CI's `e2e` does
+
+One job, `e2e` in `.github/workflows/ci.yml`, with no secrets and a read-only token. It first decides from the changed files whether a runtime path changed: a docs-only or process-only pull request passes in seconds without a browser. Otherwise it installs the browser (cached), runs `python -m agentbrowser e2e` (every flow and the walk, the same as `make e2e`) and the tests in `tests/e2e/`, and uploads the evidence even when the run fails. A failed `e2e` is handled like a failed `check`: the developer reruns the `Reproduce:` command from the log.
+
+## What none of this can show
+
+- **A real phone.** The browser is desktop Chromium with a phone-sized viewport: touch, the on-screen keyboard, real fonts and browser chrome are not tested. `docs/mobile-checklist.md` has the manual checks.
+- **Other browsers.** Only Chromium's headless shell runs; Safari and Firefox may differ.
+- **Real model output.** Demo and wired runs use canned answers, so they show that the page handles a valid answer, not what Claude really says. `make bridge-smoke` is the owner's check against the real CLI.

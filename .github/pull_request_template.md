@@ -5,6 +5,10 @@ Closes #
 ## Acceptance criteria verification
 <!-- One line per AC: how it is verified (test name / manual step) -->
 
+## User-visible behaviour
+<!-- The flows added or changed (file names in tests/flows/) and the criteria each proves, plus the result of
+your last `make e2e` run (see docs/agent-browser.md). If nothing the user sees changed, write "no user-visible change". -->
+
 ## Deviations from plan
 <!-- None, or explain -->
 
