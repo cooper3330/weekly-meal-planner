@@ -573,8 +573,14 @@ report_run() {
 # the run leaves unfinished is saved by salvage_worktree before the worktree is deleted.
 ready_pass() {
   local all ready count i item n waiting prot wt out rc salvaged guard_kind guard_number
-  all=$(gh_project item-list "$PROJECT_NUMBER" --owner "$OWNER" --limit 200 --format json \
-    | jq -c '[.items[] | select(.status=="Ready" and .content.number != null)
+  # The board read returns the first N cards only (BOARD_ITEM_LIMIT, as scripts/board.sh): a Ready card past N
+  # was never seen and so never dispatched (#224). A read that fills the limit is said so in the log.
+  local board_limit="${BOARD_ITEM_LIMIT:-2000}" board_json
+  board_json=$(gh_project item-list "$PROJECT_NUMBER" --owner "$OWNER" --limit "$board_limit" --format json)
+  if [ "$(jq --argjson l "$board_limit" '(.items | length) >= $l' <<<"$board_json")" = true ]; then
+    echo "$(ts) warning: the board read returned $board_limit cards (the limit); Ready cards past it are not seen. Raise BOARD_ITEM_LIMIT" >&2
+  fi
+  all=$(jq -c <<<"$board_json"  '[.items[] | select(.status=="Ready" and .content.number != null)
               | {item_id: .id, number: .content.number, title: .content.title, labels: (.labels // [])}]')
   count=$(jq length <<<"$all")
   ready="[]"

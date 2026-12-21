@@ -99,6 +99,21 @@ assert_no_grep "$T/gh.log" 'project (view|field-list)' "no project view or field
 PR_REVISE='[{"id":1,"created_at":"2026-10-26T10:00:00Z","body":"Please change ADR 0004 /revise","author_association":"OWNER"}]'
 PRS15='[{"number":15,"headRefName":"arch-5-architecture-baseline"}]'
 
+echo "coordinator: a Ready card past the 200th on the board is seen and dispatched (#224)"
+new_sandbox; echo "$STATUS_FIELDS" > "$T/fields.json"
+jq -n '{items: ([range(1; 260) | {id: "PVTI_\(.)", status: "Done", content: {number: ., title: "old", url: "https://github.com/cooper3330/weekly-meal-planner/issues/\(.)"}, labels: []}]
+  + [{id: "PVTI_new", status: "Ready", content: {number: 777, title: "late card", url: "https://github.com/cooper3330/weekly-meal-planner/issues/777"}, labels: ["type:task"]}])}' > "$T/items.json"
+PROJECT_NUMBER=1 bash "$SCRIPT" --once > "$T/out" 2>&1; rc=$?
+assert_eq "$rc" "0" "exits 0"
+assert_count "$T/claude.calls" "called" 1 "the card past the 200th is dispatched"
+assert_grep "$T/claude.args" '"number":777' "and is in the prompt"
+assert_no_grep "$T/gh.log" 'item-list .*--limit [0-9]{1,3}( |$)' "the board is never read with a small limit"
+echo "coordinator: a read that fills the limit is reported"
+new_sandbox; echo "$STATUS_FIELDS" > "$T/fields.json"
+jq -n '{items: [range(1; 30) | {id: "PVTI_\(.)", status: "Done", content: {number: ., title: "old", url: "u"}, labels: []}]}' > "$T/items.json"
+BOARD_ITEM_LIMIT=10 PROJECT_NUMBER=1 bash "$SCRIPT" --once > "$T/out" 2>&1; rc=$?
+assert_eq "$rc" "0" "exits 0 (nothing to dispatch)"
+assert_grep "$T/out" 'limit' "the log says the board read hit the limit"
 echo "coordinator: dispatches the architect to revise a PR with feedback"
 new_sandbox; echo "$PRS15" > "$T/prs.json"; echo "$PR_REVISE" > "$T/issue_comments_15.json"
 PROJECT_NUMBER=1 bash "$SCRIPT" --once > "$T/out" 2>&1; rc=$?

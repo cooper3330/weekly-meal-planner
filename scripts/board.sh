@@ -27,6 +27,11 @@ done
 # The board's built-in single-select Status field must have these options (see docs/workflow.md).
 STATUSES=("Backlog" "Spec Review" "Ready" "Architecture" "Plan Review" "Implementation" "In Review" "Done" "Blocked")
 
+# How many cards one read of the board asks for. `gh project item-list` returns only the first N, so a
+# board that grew past N silently hid its newest cards (they read as "no card", and a Ready card was never
+# dispatched, #224). The default is far above the board's size; a read that fills it is reported.
+LIMIT="${BOARD_ITEM_LIMIT:-2000}"
+
 ts() { date '+%Y-%m-%dT%H:%M:%S%z'; }
 die() { echo "$(ts) board.sh: $*" >&2; exit 1; }
 
@@ -73,7 +78,7 @@ board_ids() {
 # Adding an issue that is already there returns the existing item, so this is idempotent.
 item_id_for_url() {
   local url="$1" id
-  id=$(gp item-list "$PROJECT_NUMBER" --owner "$OWNER" --limit 200 --format json \
+  id=$(gp item-list "$PROJECT_NUMBER" --owner "$OWNER" --limit "$LIMIT" --format json \
     | jq -r --arg u "$url" '[.items[] | select(.content.url == $u) | .id] | first // empty')
   if [ -z "$id" ]; then
     id=$(gp item-add "$PROJECT_NUMBER" --owner "$OWNER" --url "$url" --format json -q .id)
@@ -109,12 +114,18 @@ case "$cmd" in
     number="$2"
     case "$number" in ''|*[!0-9]*) die "issue number must be numeric, got '$number'" ;; esac
     resolve_repo
-    items=$(gp item-list "$PROJECT_NUMBER" --owner "$OWNER" --limit 200 --format json) \
+    items=$(gp item-list "$PROJECT_NUMBER" --owner "$OWNER" --limit "$LIMIT" --format json) \
       || die "could not read project #$PROJECT_NUMBER"
     # A card in the list prints its Status name (empty if it has none). Exit 3 means "no card", so a
     # caller can tell that apart from a failed read (exit 1).
+    full=$(jq -r --argjson l "$LIMIT" '(.items | length) >= $l' <<<"$items")
     found=$(jq -r --argjson n "$number" --arg repo "$REPO" \
       '[.items[] | select(.content.number == $n and ((.content.repository // $repo) == $repo))] | first // empty | "card\t\(.status // "")"' <<<"$items")
+    if [ -z "$found" ] && [ "$full" = true ]; then
+      # Not finding the card in a list that is full proves nothing: it may be past the limit.
+      echo "$(ts) board.sh: the board read returned $LIMIT cards (the limit), so the list may be truncated and #$number may be past it; raise BOARD_ITEM_LIMIT" >&2
+      exit 1
+    fi
     [ -n "$found" ] || exit 3
     printf '%s\n' "${found#card	}"
     ;;
