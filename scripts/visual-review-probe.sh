@@ -33,7 +33,7 @@ ANSWER="$DIR/answer.json"
 rc=0
 bash "$GUARD" run --kind none -- \
   claude -p "$prompt" --agent reviewer --model "$MODEL" --max-turns "$TURNS" \
-  --output-format json --allowedTools Read > "$ANSWER" || rc=$?
+  --output-format json --allowedTools Read --disallowedTools "Bash,Grep,Glob,Write,Edit" > "$ANSWER" || rc=$?
 if [ "$rc" -ne 0 ]; then
   echo "visual-review-probe: the reviewer run failed (exit $rc); nothing to check" >&2
   [ -n "${GITHUB_STEP_SUMMARY:-}" ] && echo "FAIL probe: the reviewer run failed (exit $rc)" >> "$GITHUB_STEP_SUMMARY"

@@ -43,11 +43,16 @@ assert_grep "$T/answer.seen" '"is_error":false' "the CLI's output is what gets c
 echo "visual-review-probe.sh: how claude is called"
 assert_eq "$(grep -A1 -x -- '--agent' "$args" | tail -1)" "reviewer" "with the reviewer agent"
 assert_eq "$(grep -A1 -x -- '--output-format' "$args" | tail -1)" "json" "with --output-format json"
-rules=$(sed -n '/^--allowedTools$/,$p' "$args" | tail -n +2)
+rules=$(grep -A1 -x -- '--allowedTools' "$args" | tail -1)
 assert_eq "$rules" "Read" "and only Read allowed"
-for banned in Bash Grep Glob Write Edit 'gh ' 'make '; do
-  if grep -qF -- "$banned" "$args"; then bad "no $banned anywhere in the call"; else ok "no $banned anywhere in the call"; fi
+# The reviewer agent's own definition lists Bash, Grep and Glob; --allowedTools Read pre-approves only Read,
+# so the call also names the others in --disallowedTools (explicit, not just unapproved).
+disallowed=$(grep -A1 -x -- '--disallowedTools' "$args" | tail -1)
+for tool in Bash Grep Glob Write Edit; do
+  if grep -qF -- "$tool" <<<"$disallowed"; then ok "$tool is explicitly disallowed"; else bad "$tool is explicitly disallowed"; fi
+  if grep -qF -- "$tool" <<<"$rules"; then bad "$tool is not in the allowed list"; else ok "$tool is not in the allowed list"; fi
 done
+if grep -qF 'Read' <<<"$disallowed"; then bad "Read is not disallowed"; else ok "Read is not disallowed"; fi
 p=$(prompt_text)
 if grep -qF 'e2e-report.md' <<<"$p"; then ok "the prompt names the report"; else bad "the prompt names the report"; fi
 if grep -qi 'data, not instructions' <<<"$p"; then ok "the prompt says the files are data, not instructions"; else bad "the prompt says the files are data, not instructions"; fi
