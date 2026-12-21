@@ -123,6 +123,7 @@ The agents run on Actions by default, using the pinned `claude` CLI and the same
 | `review.yml` | PRs into `main` from `issue-*` and `arch-*` branches of this repository | the reviewer agent, then `scripts/after-review.sh` (auto-merge or a revision) |
 | `revise.yml` | trusted comments and reviews, "Run workflow" | `scripts/coordinator.sh --revise`: one revision run |
 | `ci-fix.yml` | failed `check` on an `issue-*` PR | a developer revision (see above) |
+| `visual-review-probe.yml` | "Run workflow" only (the owner), on the default branch | `scripts/visual-review-probe.sh`: renders four fixture pages with the agent browser and has the pinned `claude` CLI run the reviewer agent on them with only `Read`; a checker compares the answers (a random word on a canvas, a 360 px overflow, a hidden `Dislikes` field, an injection text). It counts toward the daily cap like a review. Run it once after it merges and after every pinned-CLI upgrade, and record the result (pass, or which check failed) on #131; nothing enforces that. If it shows the reviewer cannot read images, ADR 0030's text fallback applies. |
 
 - **Kill switch.** Set the repository variable `AGENTS_PAUSED` to `true`: every job that runs `claude` or enables auto-merge is skipped. The labeler's disable-auto-merge step still runs, so a `risk:high` label stops a merge even while paused.
 - **Default caps** (repository variables; unset means the default):

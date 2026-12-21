@@ -268,6 +268,37 @@ assert_grep "$CI" 'git diff --name-only' "and lists the files changed against th
 assert_grep "$CI" "steps\.scope\.outputs\.run == 'true'|run == 'true'" "the later steps run only when the scope says so"
 assert_grep "$CI" 'e2e: no runtime change, skipped|github\.event_name' "and a push to main always runs"
 
+# --- the visual review probe (#172, ADR 0030) ------------------------------------------------------
+VP=.github/workflows/visual-review-probe.yml
+echo "workflows: visual-review-probe.yml"
+if [ -f "$VP" ]; then ok "visual-review-probe.yml exists"; else bad "visual-review-probe.yml exists"; fi
+assert_grep "$VP" '^  workflow_dispatch:' "is started by workflow_dispatch"
+for other in pull_request pull_request_target push schedule issue_comment workflow_run; do
+  if grep -Eq "^  $other:" "$VP"; then bad "is not started by $other"; else ok "is not started by $other"; fi
+done
+assert_grep "$VP" '^permissions:' "declares permissions"
+assert_grep "$VP" '^  contents:[[:space:]]+read' "contents: read"
+assert_no_grep "$VP" ':[[:space:]]+write' "no write permission"
+assert_grep "$VP" '^    timeout-minutes:[[:space:]]+20' "timeout-minutes: 20"
+if grep -E '^[[:space:]]+(-[[:space:]]+)?uses:' "$VP" | grep -Evq '@[0-9a-f]{40}( |$)'; then bad "every action is pinned to a SHA"; else ok "every action is pinned to a SHA"; fi
+assert_grep "$VP" 'persist-credentials: false' "the checkout keeps no credentials"
+assert_grep "$VP" 'ref:[[:space:]]+\$\{\{[[:space:]]*github\.event\.repository\.default_branch' "checks out the default branch"
+assert_no_grep "$VP" 'github\.event\.pull_request|github\.head_ref' "never the PR's code"
+assert_grep "$VP" "vars\\.AGENTS_PAUSED != 'true'" "honours the AGENTS_PAUSED kill switch"
+assert_grep "$VP" 'CLAUDE_CODE_OAUTH_TOKEN:[[:space:]]*\$\{\{[[:space:]]*secrets\.CLAUDE_CODE_OAUTH_TOKEN' "uses the OAuth token secret"
+assert_no_grep "$VP" 'ANTHROPIC_' "sets no ANTHROPIC_* variable"
+rv_pin=$(grep -o 'claude-code@[0-9.]*' .github/workflows/review.yml | head -1)
+if [ -n "$rv_pin" ] && grep -q "$rv_pin" "$VP"; then ok "installs the same pinned CLI as review.yml ($rv_pin)"; else bad "installs the same pinned CLI as review.yml ($rv_pin)"; fi
+assert_grep "$VP" 'scripts/agent-guard\.sh preflight' "runs the guard's preflight"
+assert_grep "$VP" 'run: make browser-install' "installs the browser"
+assert_grep "$VP" '~/\.cache/ms-playwright' "with the ADR 0028 cache"
+assert_grep "$VP" 'bash scripts/visual-review-probe\.sh' "runs the probe script"
+assert_grep "$VP" '^name: Visual review probe$' "is named as the guard counts it"
+pl=$(grep -n 'agent-guard.sh preflight' "$VP" | head -1 | cut -d: -f1); pr=$(grep -n 'visual-review-probe.sh' "$VP" | grep -v '^#' | head -1 | cut -d: -f1)
+if [ -n "$pl" ] && [ -n "$pr" ] && [ "$pl" -lt "$pr" ]; then ok "the preflight runs before the probe"; else bad "the preflight runs before the probe"; fi
+assert_grep "$VP" 'name: Daily cap skip' "a cap-skipped run is marked for the guard"
+assert_grep scripts/agent-guard.sh "AGENT_WORKFLOWS='[^']*Visual review probe" "the guard counts its runs"
+
 RL=.github/workflows/risk-label.yml
 echo "workflows: risk-label.yml"
 assert_eq "$(trigger_branches "$FIX/no-branch-filter.yml" pull_request_target)" "" "fixture without branch filter is visible"

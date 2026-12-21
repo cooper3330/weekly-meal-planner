@@ -58,6 +58,11 @@ out=$(AGENT_DAILY_RUNS=12 pf); rc=$?; assert_eq "$rc" "0" "skipped runs are not 
 out=$(AGENT_DAILY_RUNS=12 pf); rc=$?; assert_eq "$rc" "78" "cancelled Coordinator runs are counted (a timed-out or hand-cancelled run called claude; a run cannot be told apart from a superseded pending one)"
 { mkruns 11 "$today" success; mkruns 5 "$today" cancelled Review; } | jq -s add > "$T/run_list.json"
 out=$(AGENT_DAILY_RUNS=12 pf); rc=$?; assert_eq "$rc" "78" "cancelled Review runs (cancel-in-progress, they called claude) are counted"
+# The visual review probe (#172) is a manual workflow that calls claude like a review does: it counts too.
+{ mkruns 11 "$today" success; mkruns 5 "$today" cancelled "Visual review probe"; } | jq -s add > "$T/run_list.json"
+out=$(AGENT_DAILY_RUNS=12 pf); rc=$?; assert_eq "$rc" "78" "Visual review probe runs are counted toward the daily cap"
+{ mkruns 11 "$today" success; mkruns 5 "$today" skipped "Visual review probe"; } | jq -s add > "$T/run_list.json"
+out=$(AGENT_DAILY_RUNS=12 pf); rc=$?; assert_eq "$rc" "0" "skipped Visual review probe runs (the kill switch) are not counted"
 # A Review run that concluded success but skipped the reviewer step was cap-skipped: not counted.
 mkrr() { jq -n --argjson n "$1" --argjson id "$2" --arg d "$today" '[range($n) | {databaseId:($id + .), workflowName:"Review", conclusion:"success", status:"completed", createdAt:($d + "T10:00:00Z")}]'; }
 for i in 901 902 903 904 905; do
