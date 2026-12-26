@@ -56,7 +56,7 @@ def steps_payload(meal: Any, marker: str, *, prep: int = 10) -> dict[str, Any]:
 
 def set_llm(client: TestClient, responses: list[Any]) -> FakeLLMClient:
     fake = FakeLLMClient(responses)
-    client.app.state.llm_client = fake  # type: ignore[attr-defined]
+    client.app.state.llm_client = fake  # type: ignore[attr-defined]  # app.state is dynamic
     return fake
 
 
@@ -101,7 +101,7 @@ def option_id(tmp_path: Path, name: str) -> int:
         ).fetchall()
     finally:
         conn.close()
-    return next(r["id"] for r in rows if f'"{name}"' in r["data"])
+    return int(next(r["id"] for r in rows if f'"{name}"' in r["data"]))
 
 
 def pick_confirm(client: TestClient, tmp_path: Path, *names: str) -> None:
@@ -135,7 +135,7 @@ def generate(client: TestClient) -> None:
 
 
 def calls(client: TestClient) -> int:
-    return len(client.app.state.llm_client.calls)  # type: ignore[attr-defined]
+    return len(client.app.state.llm_client.calls)  # type: ignore[attr-defined]  # app.state is dynamic
 
 
 def li_texts(html: str, css_class: str) -> list[str]:

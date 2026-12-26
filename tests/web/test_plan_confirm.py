@@ -1,7 +1,9 @@
 import re
 from pathlib import Path
+from typing import Any
 
 from fastapi.testclient import TestClient
+from httpx import Response
 
 from mealplanner.profile.models import DEFAULT_PROFILE
 from mealplanner.profile.store import save_profile
@@ -15,12 +17,14 @@ from tests.web.test_plan_selection import (
 )
 
 
-def confirm(client: TestClient, **kwargs: object) -> object:
-    return client.post("/plan/confirm", follow_redirects=False, **kwargs)  # type: ignore[arg-type]
+def confirm(client: TestClient, **kwargs: Any) -> Response:
+    response: Response = client.post("/plan/confirm", follow_redirects=False, **kwargs)
+    return response
 
 
-def reopen(client: TestClient, **kwargs: object) -> object:
-    return client.post("/plan/reopen", follow_redirects=False, **kwargs)  # type: ignore[arg-type]
+def reopen(client: TestClient, **kwargs: Any) -> Response:
+    response: Response = client.post("/plan/reopen", follow_redirects=False, **kwargs)
+    return response
 
 
 def text(html: str) -> str:
@@ -49,8 +53,8 @@ def test_confirm_flow(make: Make, tmp_path: Path) -> None:
     open_page = client.get("/plan").text
     assert 'action="/plan/confirm"' in open_page
     r = confirm(client)
-    assert r.status_code == 303  # type: ignore[attr-defined]
-    assert r.headers["location"] == "/plan"  # type: ignore[attr-defined]
+    assert r.status_code == 303
+    assert r.headers["location"] == "/plan"
     page = client.get("/plan").text
     assert "This week&#39;s plan is confirmed" in page or "This week's plan is confirmed" in page
     shown = cards(page)
@@ -72,7 +76,7 @@ def test_reopen_flow(make: Make, tmp_path: Path) -> None:
     chosen = pick_some(client, tmp_path)
     confirm(client)
     r = reopen(client)
-    assert r.status_code == 303  # type: ignore[attr-defined]
+    assert r.status_code == 303
     page = client.get("/plan").text
     assert 'class="pick"' in page or 'class="unpick"' in page
     assert len(cards(page)) == 16
@@ -82,7 +86,7 @@ def test_reopen_flow(make: Make, tmp_path: Path) -> None:
     assert 'action="/plan/confirm"' in page
     # Changing a pick and reconfirming works.
     client.post(f"/plan/options/{chosen[0]}/unpick")
-    assert confirm(client).status_code == 303  # type: ignore[attr-defined]
+    assert confirm(client).status_code == 303
     assert 'data-summary="count">2<' in client.get("/plan").text
 
 
@@ -117,7 +121,7 @@ def test_no_downstream_links_while_open(make: Make, tmp_path: Path) -> None:
 def test_confirm_empty_flow(make: Make) -> None:
     client = make()
     r = confirm(client)
-    assert r.status_code == 303  # type: ignore[attr-defined]
+    assert r.status_code == 303
     page = client.get("/plan").text
     assert "No meals planned this week" in page
     assert 'data-summary="count">0<' in page
@@ -221,6 +225,6 @@ def test_offline(make: Make, tmp_path: Path) -> None:
     # The model client is empty and fails on any call; confirm and reopen never reach it.
     client = make()
     pick_some(client, tmp_path)
-    assert confirm(client).status_code == 303  # type: ignore[attr-defined]
+    assert confirm(client).status_code == 303
     assert client.get("/plan").status_code == 200
-    assert reopen(client).status_code == 303  # type: ignore[attr-defined]
+    assert reopen(client).status_code == 303

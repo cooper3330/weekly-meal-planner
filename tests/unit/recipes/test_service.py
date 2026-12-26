@@ -56,6 +56,7 @@ from tests.unit.recipes.recipe_support import (
     confirmed_week,
     current_plan,
     fake_for,
+    oid,
     open_week,
     option_ids,
     payload_with_text,
@@ -192,7 +193,7 @@ def test_rejected_meal_reported(tmp_path: Path) -> None:
     assert "peanut" in report.failed[0].message
     assert m[1].option_id not in {r[2] for r in rows(conn)}
     items = ready(conn).items
-    assert items[1] == Missing(option_id=m[1].option_id, name=m[1].draft.name)
+    assert items[1] == Missing(option_id=oid(m[1]), name=m[1].draft.name)
     assert all(isinstance(i, Recipe) for i in (items[0], *items[2:]))
 
 
@@ -317,7 +318,7 @@ def test_regenerate_changes_only_one(tmp_path: Path) -> None:
     before = rows(conn)
     target = plan.meals[1]
     llm = FakeLLMClient([valid_payload(target, prep=3)])
-    recipe = regenerate_recipe(conn, llm, PCAT, 1, target.option_id, now=LATEST)
+    recipe = regenerate_recipe(conn, llm, PCAT, 1, oid(target), now=LATEST)
     assert recipe.prep_minutes == 3
     after = rows(conn)
     changed = [b[2] for b, a in zip(before, after, strict=True) if a != b]
@@ -335,20 +336,18 @@ def test_regenerate_same_checks(tmp_path: Path) -> None:
     before = rows(conn)
     adversarial = payload_with_text(target, "Stir in some peanut butter.")
     with pytest.raises(RecipeGenerationError):
-        regenerate_recipe(
-            conn, FakeLLMClient([adversarial] * 3), PCAT, 1, target.option_id, now=LATEST
-        )
+        regenerate_recipe(conn, FakeLLMClient([adversarial] * 3), PCAT, 1, oid(target), now=LATEST)
     assert rows(conn) == before
     invalid: dict[str, Any] = {"prep_minutes": 1, "steps": []}
     with pytest.raises(LLMOutputError):
-        regenerate_recipe(conn, FakeLLMClient([invalid] * 3), PCAT, 1, target.option_id, now=LATEST)
+        regenerate_recipe(conn, FakeLLMClient([invalid] * 3), PCAT, 1, oid(target), now=LATEST)
     assert rows(conn) == before
 
 
 def test_regenerate_without_stored_recipe_creates_it(tmp_path: Path) -> None:
     conn, plan = confirmed_week(tmp_path)
     target = plan.meals[0]
-    regenerate_recipe(conn, fake_for(target), PCAT, 1, target.option_id, now=GEN_NOW)
+    regenerate_recipe(conn, fake_for(target), PCAT, 1, oid(target), now=GEN_NOW)
     assert [r[2] for r in rows(conn)] == [target.option_id]
 
 
@@ -388,14 +387,14 @@ def test_regenerate_in_open_week(tmp_path: Path) -> None:
     llm = no_calls()
     for meal in plan.meals:
         with pytest.raises(RecipeNotFoundError):
-            regenerate_recipe(conn, llm, PCAT, 1, meal.option_id, now=LATEST)
+            regenerate_recipe(conn, llm, PCAT, 1, oid(meal), now=LATEST)
     assert llm.calls == []
 
 
 def test_regenerate_unpicked_after_reconfirm(tmp_path: Path) -> None:
     conn, plan = generated_week(tmp_path)
     reopen_selection(conn, 1, WEEK, now=LATEST)
-    gone = plan.meals[0].option_id
+    gone = oid(plan.meals[0])
     unpick_option(conn, 1, gone, now=LATEST)
     confirm_selection(conn, PCAT, 1, WEEK, now=LATEST)
     llm = no_calls()
@@ -409,7 +408,7 @@ def test_regenerate_unavailable_week(tmp_path: Path) -> None:
     with_exclusions(conn, NO_POULTRY)
     llm = no_calls()
     with pytest.raises(MealNoLongerFitsError):
-        regenerate_recipe(conn, llm, PCAT, 1, plan.meals[0].option_id, now=LATEST)
+        regenerate_recipe(conn, llm, PCAT, 1, oid(plan.meals[0]), now=LATEST)
     assert llm.calls == []
 
 
@@ -436,7 +435,7 @@ def test_unsafe_withholds_all(tmp_path: Path) -> None:
     assert not hasattr(result, "items")
     assert result.unavailable
     with pytest.raises(MealNoLongerFitsError):
-        get_week_recipe(conn, PCAT, 1, WEEK, plan.meals[0].option_id)
+        get_week_recipe(conn, PCAT, 1, WEEK, oid(plan.meals[0]))
 
 
 def test_steps_fail_on_read(tmp_path: Path) -> None:
@@ -444,9 +443,9 @@ def test_steps_fail_on_read(tmp_path: Path) -> None:
     target, other = plan.meals[0], plan.meals[1]
     text = "Stir in a spoon of peanut butter at the end."
     stale = RecipeDraft.model_validate(payload_with_text(target, text))
-    save_recipe(conn, 1, target.option_id, stale, now=GEN_NOW)
+    save_recipe(conn, 1, oid(target), stale, now=GEN_NOW)
     fine = RecipeDraft.model_validate(valid_payload(other))
-    save_recipe(conn, 1, other.option_id, fine, now=GEN_NOW)
+    save_recipe(conn, 1, oid(other), fine, now=GEN_NOW)
     assert isinstance(ready(conn).items[0], Recipe)
     with_exclusions(conn, NO_PEANUTS)
     items = ready(conn).items
@@ -455,7 +454,7 @@ def test_steps_fail_on_read(tmp_path: Path) -> None:
     assert items[0].reason
     assert not hasattr(items[0], "steps")
     assert isinstance(items[1], Recipe)
-    assert isinstance(get_week_recipe(conn, PCAT, 1, WEEK, target.option_id), StepsNoLongerFit)
+    assert isinstance(get_week_recipe(conn, PCAT, 1, WEEK, oid(target)), StepsNoLongerFit)
     # Generating again replaces the stored steps that no longer pass, and only those.
     llm = fake_for(target, *plan.meals[2:])
     report = generate(conn, llm, now=LATEST)
@@ -470,7 +469,7 @@ def test_stored_steps_that_break_the_schema_fail_on_read(tmp_path: Path) -> None
     junk = RecipeDraft.model_validate(
         {"prep_minutes": 1, "steps": [{"text": "Do it.", "ingredient_ids": ["not_in_meal"]}]}
     )
-    save_recipe(conn, 1, target.option_id, junk, now=GEN_NOW)
+    save_recipe(conn, 1, oid(target), junk, now=GEN_NOW)
     assert isinstance(ready(conn).items[0], StepsNoLongerFit)
 
 
@@ -497,7 +496,7 @@ def test_reconfirm_unchanged_reuses(tmp_path: Path) -> None:
 def test_reconfirm_swapped(tmp_path: Path) -> None:
     conn, plan = generated_week(tmp_path)
     reopen_selection(conn, 1, WEEK, now=LATEST)
-    dropped = plan.meals[1].option_id
+    dropped = oid(plan.meals[1])
     unpick_option(conn, 1, dropped, now=LATEST)
     picked = {m.option_id for m in plan.meals}
     new_id = next(i for i in option_ids(conn, "lunch") if i not in picked)
@@ -517,7 +516,7 @@ def test_reconfirm_swapped(tmp_path: Path) -> None:
 def test_old_recipe_not_shown(tmp_path: Path) -> None:
     conn, plan = generated_week(tmp_path)
     reopen_selection(conn, 1, WEEK, now=LATEST)
-    dropped = plan.meals[0].option_id
+    dropped = oid(plan.meals[0])
     unpick_option(conn, 1, dropped, now=LATEST)
     confirm_selection(conn, PCAT, 1, WEEK, now=LATEST)
     assert len(rows(conn)) == 5
@@ -529,17 +528,17 @@ def test_old_recipe_not_shown(tmp_path: Path) -> None:
 def test_get_week_recipe_states(tmp_path: Path) -> None:
     conn, plan = confirmed_week(tmp_path)
     first, second = plan.meals[0], plan.meals[1]
-    missing = get_week_recipe(conn, PCAT, 1, WEEK, first.option_id)
-    assert missing == Missing(option_id=first.option_id, name=first.draft.name)
+    missing = get_week_recipe(conn, PCAT, 1, WEEK, oid(first))
+    assert missing == Missing(option_id=oid(first), name=first.draft.name)
     generate(conn, fake_for(*plan.meals))
-    one = get_week_recipe(conn, PCAT, 1, WEEK, second.option_id)
+    one = get_week_recipe(conn, PCAT, 1, WEEK, oid(second))
     assert isinstance(one, Recipe)
     assert one == ready(conn).items[1]
     with pytest.raises(RecipeNotFoundError):
         get_week_recipe(conn, PCAT, 1, WEEK, 99999)
     reopen_selection(conn, 1, WEEK, now=LATEST)
     with pytest.raises(RecipeNotFoundError):
-        get_week_recipe(conn, PCAT, 1, WEEK, second.option_id)
+        get_week_recipe(conn, PCAT, 1, WEEK, oid(second))
 
 
 def test_second_user_isolated(tmp_path: Path) -> None:
@@ -553,9 +552,9 @@ def test_second_user_isolated(tmp_path: Path) -> None:
     assert [type(i) for i in ready(conn, 2).items] == [Missing, Missing]
     llm = no_calls()
     with pytest.raises(RecipeNotFoundError):
-        regenerate_recipe(conn, llm, PCAT, 2, plan.meals[0].option_id, now=LATEST)
+        regenerate_recipe(conn, llm, PCAT, 2, oid(plan.meals[0]), now=LATEST)
     with pytest.raises(RecipeNotFoundError):
-        get_week_recipe(conn, PCAT, 2, WEEK, plan.meals[0].option_id)
+        get_week_recipe(conn, PCAT, 2, WEEK, oid(plan.meals[0]))
     assert llm.calls == []
     before = rows(conn)
     generate(conn, fake_for(*plan2.meals), user_id=2, now=LATEST)
@@ -572,7 +571,7 @@ def test_survives_reconnect(tmp_path: Path) -> None:
     again = connect(tmp_path / "app.sqlite3")
     try:
         assert [type(i) for i in ready(again).items] == [Recipe] * 5
-        assert get_recipe_steps(again, 1, plan.meals[0].option_id) is not None
+        assert get_recipe_steps(again, 1, oid(plan.meals[0])) is not None
     finally:
         again.close()
 

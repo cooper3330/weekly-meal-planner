@@ -81,7 +81,7 @@ def option_id(tmp_path: Path, name: str) -> int:
         ).fetchall()
     finally:
         conn.close()
-    return next(r["id"] for r in rows if f'"{name}"' in r["data"])
+    return int(next(r["id"] for r in rows if f'"{name}"' in r["data"]))
 
 
 def pick_confirm(client: TestClient, tmp_path: Path, *names: str) -> None:

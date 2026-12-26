@@ -116,7 +116,10 @@ def test_external_request_is_aborted_recorded_and_fails(
 def test_missing_button_lists_what_the_page_offered(
     site: _Server, tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    steps = [{"goto": "/clean.html"}, {"click": {"role": "button", "name": "Delete everything"}}]
+    steps: list[dict[str, Any]] = [
+        {"goto": "/clean.html"},
+        {"click": {"role": "button", "name": "Delete everything"}},
+    ]
     code, out = _browse(tmp_path, site.url, steps)
     assert code == 1
     err = capsys.readouterr().err

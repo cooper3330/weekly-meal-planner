@@ -313,5 +313,5 @@ def test_page_mobile_baseline(make: Make, tmp_path: Path) -> None:
 def test_offline(make: Make, tmp_path: Path) -> None:
     # The autouse network guard is on and no key is set: the flow passes on the fake.
     client, oid = previewed(make, tmp_path)
-    assert isinstance(client.app.state.llm_client, FakeLLMClient)  # type: ignore[attr-defined]
+    assert isinstance(client.app.state.llm_client, FakeLLMClient)  # type: ignore[attr-defined]  # app.state is dynamic
     assert "alpha style" in client.get(f"/plan/options/{oid}/recipe").text

@@ -145,7 +145,7 @@ def test_excluded_option_replaced_by_top_up(conn: sqlite3.Connection) -> None:
     assert len(view.options[MealType.lunch]) == 4
     for mt in MealType:
         for o in view.options[mt]:
-            assert "soy_sauce" not in {line.ingredient_id for line in o.draft.ingredients}  # type: ignore[union-attr]
+            assert "soy_sauce" not in {line.ingredient_id for line in o.draft.ingredients}
 
 
 def test_top_up_asks_for_exactly_the_shortfall(conn: sqlite3.Connection) -> None:
@@ -162,9 +162,12 @@ def test_top_up_asks_for_exactly_the_shortfall(conn: sqlite3.Connection) -> None
 
 def test_adversarial_every_batch_excluded(conn: sqlite3.Connection) -> None:
     with_profile(conn, exclusions=frozenset({ExclusionTerm.soy}))
-    bad = lambda start: batch(  # noqa: E731
-        *(option(i, extra=[("soy_sauce", 1, "tbsp")]) for i in range(start, start + 2))
-    )
+
+    def bad(start: int) -> dict[str, Any]:
+        return batch(
+            *(option(i, extra=[("soy_sauce", 1, "tbsp")]) for i in range(start, start + 2))
+        )
+
     llm = FakeLLMClient([bad(1), bad(10), bad(20)])
     with pytest.raises(SlateGenerationError) as err:
         run(conn, llm, lunches=2, dinners=2)
@@ -370,13 +373,16 @@ def test_cook_time_enforced(conn: sqlite3.Connection) -> None:
         ]
     )
     view = run(conn, llm, lunches=2, dinners=2)
-    assert all(o.draft.cook_minutes <= 30 for mt in MealType for o in view.options[mt])  # type: ignore[union-attr]
+    assert all(o.draft.cook_minutes <= 30 for mt in MealType for o in view.options[mt])
     assert len(llm.calls) == 3
 
 
 def test_top_up_bound(conn: sqlite3.Connection) -> None:
     with_profile(conn, max_cook_minutes=30)
-    slow = lambda start: batch(option(start, cook_minutes=90))  # noqa: E731
+
+    def slow(start: int) -> dict[str, Any]:
+        return batch(option(start, cook_minutes=90))
+
     llm = FakeLLMClient([slow(1), slow(2), slow(3), slow(4)])
     with pytest.raises(SlateGenerationError):
         run(conn, llm, lunches=1, dinners=1)

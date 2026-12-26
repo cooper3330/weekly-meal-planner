@@ -68,11 +68,11 @@ def test_option_and_rejection_are_frozen() -> None:
     result = check(draft(("rice", 200, "g")))
     assert isinstance(result, MealOption)
     with pytest.raises(AttributeError):
-        result.servings = 3  # type: ignore[misc]
+        result.servings = 3  # type: ignore[misc]  # the model is frozen: assigning must fail
     rejection = check(draft(("rice", 200, "g"), cook_minutes=90))
     assert isinstance(rejection, Rejection)
     with pytest.raises(AttributeError):
-        rejection.reason = "x"  # type: ignore[misc]
+        rejection.reason = "x"  # type: ignore[misc]  # the model is frozen: assigning must fail
 
 
 def test_excluded_ingredient_by_allergen() -> None:

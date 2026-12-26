@@ -42,7 +42,7 @@ def numbers(fragment: str) -> tuple[str, str, str, str]:
         for k in ("kcal", "protein", "carbs", "fat")
     ]
     assert all(found)
-    return tuple(m.group(1) for m in found if m)  # type: ignore[return-value]
+    return tuple(m.group(1) for m in found if m)  # type: ignore[return-value]  # all four matched (asserted above)
 
 
 FIELDS = ("kcal", "protein_g", "carbs_g", "fat_g")

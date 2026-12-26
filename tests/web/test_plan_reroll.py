@@ -78,7 +78,7 @@ def test_reroll_redirects_and_shows_new(make: Make, tmp_path: Path) -> None:
 
 @pytest.mark.parametrize("term", [ExclusionTerm.soy, ExclusionTerm.wheat])
 def test_reroll_error_keeps_slate(make: Make, tmp_path: Path, term: ExclusionTerm) -> None:
-    bad = batch(option(9, extra=[("soy_sauce", 1, "tbsp")]))
+    bad = batch(option(9, extra=(("soy_sauce", 1, "tbsp"),)))
     client, _ = make([bad, bad, bad])
     conn = db(tmp_path)
     try:
