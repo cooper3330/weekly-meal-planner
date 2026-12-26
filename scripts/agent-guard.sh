@@ -21,7 +21,7 @@ LIMIT_PATTERNS='usage limit reached|5-hour limit reached|you.ve hit your (usage 
 # The reset time, when reported, is only a time phrase such as "resets at 5pm" or "resets 17:00 UTC".
 RESET_PATTERN='resets?( at)?[[:space:]]+([0-9]{1,2}:[0-9]{2}|[0-9]{1,2} ?[ap]m)( ?\(?UTC\)?)?'
 # Workflow names whose runs count toward the daily cap, kept in one place (ADR 0015).
-AGENT_WORKFLOWS='Coordinator Revise Review'
+AGENT_WORKFLOWS='Coordinator|Revise|Review|Visual review probe'   # `|`-separated: a name may hold spaces
 # The comment signature the review loop uses to recognise this guard's comments.
 LIMIT_MARKER='<!-- agent:limit -->'
 SKIP_EXIT=78
@@ -42,7 +42,7 @@ count_runs() {
   local today names runs counted ids id n jobs repo_args=()
   [ -n "${REPO:-}" ] && repo_args=(--repo "$REPO")
   today=$(date -u +%Y-%m-%d)
-  names=$(printf '%s\n' $AGENT_WORKFLOWS | jq -R . | jq -s .)
+  names=$(printf '%s\n' "$AGENT_WORKFLOWS" | tr '|' '\n' | jq -R . | jq -s .)
   if ! runs=$(gh run list ${repo_args[@]+"${repo_args[@]}"} --created ">=$today" --limit 200 \
         --json databaseId,workflowName,conclusion,status,createdAt 2>/dev/null); then
     echo "agent-guard: could not list today's workflow runs with gh run list" >&2

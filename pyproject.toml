@@ -24,10 +24,11 @@ src = ["src", "tests"]
 extend-exclude = ["docs", "README.md"]
 
 [tool.ruff.lint]
-select = ["E", "F", "I", "B", "UP"]
+select = ["E", "F", "I", "B", "UP", "RUF100", "PGH"]
 
 [tool.mypy]
 strict = true
+enable_error_code = ["ignore-without-code"]
 files = ["src"]
 mypy_path = "src"
 

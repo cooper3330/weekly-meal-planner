@@ -105,9 +105,52 @@ def test_step_needs_exactly_one_kind(tmp_path: Path) -> None:
     _fails(tmp_path, _flow(steps=[{"shows": "AC-1"}]), "steps.0")
 
 
-@pytest.mark.parametrize("viewport", ["360", "0x640", "360x0", "axb", "360x640x2", "-1x640"])
+@pytest.mark.parametrize(
+    "viewport",
+    [
+        "360",
+        "0x640",
+        "360x0",
+        "axb",
+        "360x640x2",
+        "-1x640",
+        "5x5",
+        "9x9",
+        "12345x6789",
+        "10000x10000",
+        "360x",
+        "x640",
+        "360X640",
+        "360x640\n",
+        " 360x640",
+    ],
+)
 def test_bad_viewport(tmp_path: Path, viewport: str) -> None:
     _fails(tmp_path, _flow(viewport=viewport), "viewport")
+
+
+@pytest.mark.parametrize(
+    ("viewport", "size"),
+    [
+        ("360x640", (360, 640)),
+        ("1280x800", (1280, 800)),
+        ("10x10", (10, 10)),
+        ("9999x9999", (9999, 9999)),
+    ],
+)
+def test_good_viewport(tmp_path: Path, viewport: str, size: tuple[int, int]) -> None:
+    loaded = flow.load(_write(tmp_path, _flow(viewport=viewport)))
+    assert (loaded.width, loaded.height) == size
+
+
+def test_viewport_pattern_is_the_publishers_and_the_adrs() -> None:
+    root = Path(__file__).resolve().parents[3]
+    pattern = r"^[0-9]{2,4}x[0-9]{2,4}$"
+    assert flow.VIEWPORT == pattern
+    adr = (root / "docs/adr/0030-visual-review-evidence-on-pull-requests.md").read_text()
+    assert f"viewport `{pattern}`" in adr
+    publisher = (root / "tests/e2e/publisher_rules.py").read_text()
+    assert f're.compile(r"{pattern}")' in publisher
 
 
 def test_step_limit(tmp_path: Path) -> None:

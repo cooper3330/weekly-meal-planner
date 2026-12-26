@@ -112,6 +112,24 @@ def _scope(args: argparse.Namespace) -> int:
     return 0
 
 
+def _probe(args: argparse.Namespace) -> int:
+    """The visual-review probe's two halves (#172): fixtures for the reviewer, then the check."""
+    from agentbrowser import probe
+
+    if args.probe_cmd == "make-fixtures":
+        try:
+            probe.make_fixtures(Path(args.dir))
+        except Exception as exc:  # the browser may be missing; say so plainly, not with a trace
+            print(f"probe: could not make the fixtures: {exc}", file=sys.stderr)
+            return 1
+        print(f"Fixtures: {args.dir}")
+        return 0
+    lines = probe.check(Path(args.answer), Path(args.dir))
+    for line in lines:
+        print(line)
+    return 0 if all(line.startswith("PASS") for line in lines) else 1
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="agentbrowser")
     sub = parser.add_subparsers(dest="cmd", required=True)
@@ -134,6 +152,15 @@ def build_parser() -> argparse.ArgumentParser:
         "--map", default="", help="feature map file (default tests/e2e/feature-map.json)"
     )
     e2e.add_argument("--out", default="", help="artifact directory")
+    probe = sub.add_parser("probe", help="the visual-review probe (ADR 0030)")
+    probe_sub = probe.add_subparsers(dest="probe_cmd", required=True)
+    make = probe_sub.add_parser(
+        "make-fixtures", help="write the four pages' screenshots and report"
+    )
+    make.add_argument("dir")
+    check = probe_sub.add_parser("check", help="compare the reviewer's answer with the pages")
+    check.add_argument("answer", help="the CLI's --output-format json output")
+    check.add_argument("dir")
     sub.add_parser(
         "scope",
         help="read changed file names on stdin; print whether the CI e2e job runs "
@@ -148,6 +175,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         return _e2e(args)
     if args.cmd == "scope":
         return _scope(args)
+    if args.cmd == "probe":
+        return _probe(args)
     try:
         if args.cmd == "up":
             handle = lifecycle.start(args.name, args.scenario)
