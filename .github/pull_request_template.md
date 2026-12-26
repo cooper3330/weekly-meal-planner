@@ -7,7 +7,7 @@ Closes #
 
 ## User-visible behaviour
 <!-- The flows added or changed (file names in tests/flows/) and the criteria each proves, plus the result of
-your last `make e2e` run (see docs/agent-browser.md). If nothing the user sees changed, write "no user-visible change". -->
+your last `make e2e` run (see docs/agent-browser.md), the feature-map entries you read or updated (tests/e2e/feature-map.json), and the result of the walk. If nothing the user sees changed, write "no user-visible change". -->
 
 ## Deviations from plan
 <!-- None, or explain -->

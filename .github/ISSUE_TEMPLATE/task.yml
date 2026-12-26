@@ -16,7 +16,13 @@ body:
     validations: { required: true }
   - type: textarea
     id: tests
-    attributes: { label: Tests to write first, description: "Specific tests, including edge cases, to write and see fail before implementing" }
+    attributes: { label: Tests to write first, description: "Specific tests, including edge cases, to write and see fail before implementing. For each user-visible criterion also list the flow (the file in tests/flows/ and the criterion it proves) and the demo scenario it needs" }
+    validations: { required: true }
+  - type: textarea
+    id: ui_criteria
+    attributes:
+      label: UI criteria
+      description: "One line the reviewer reads: 'UI criteria: #N AC-n, #N AC-m' naming the parent's user-visible criteria this task covers, or 'UI criteria: none'. For a UI task also name its map entry in tests/e2e/feature-map.json (or say the entry is new) and the flows that belong to it (the feature map)."
     validations: { required: true }
   - type: textarea
     id: deps
