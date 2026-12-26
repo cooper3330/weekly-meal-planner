@@ -177,7 +177,8 @@ def test_each_feature_gets_its_own_app_with_its_scenario_in_demo_mode(env: Env) 
     assert env.run() == 0
     assert [e[0] for e in env.life.events] == ["start", "stop"] * 4
     names = [e[1] for e in env.life.events[::2]]
-    assert len(set(names)) == 4 and all(n.startswith("e2e-") for n in names)
+    assert len(set(names)) == 4
+    assert all(n.startswith("e2e-") for n in names)
     assert [(s[1], s[2]) for s in env.life.starts] == [
         ("empty", "demo"),
         ("profile", "demo"),
@@ -255,8 +256,10 @@ def test_an_unknown_feature_fails_with_a_message_and_starts_nothing(
 ) -> None:
     assert env.run(feature="nope") == 2
     err = capsys.readouterr().err
-    assert "nope" in err and "profile-edit" in err  # names the known ones
-    assert env.life.events == [] and env.drv.browsers_opened == 0
+    assert "nope" in err
+    assert "profile-edit" in err
+    assert env.life.events == []
+    assert env.drv.browsers_opened == 0
 
 
 def test_flow_option_runs_no_walk(env: Env) -> None:
@@ -280,7 +283,8 @@ def test_a_map_with_no_features_and_no_flows_prints_no_flows(
     env.map_path.write_text(json.dumps({"internal": [], "features": []}))
     assert env.run() == 0
     assert "no flows" in capsys.readouterr().out
-    assert env.life.events == [] and env.drv.browsers_opened == 0
+    assert env.life.events == []
+    assert env.drv.browsers_opened == 0
 
 
 def test_an_invalid_map_fails_with_the_loader_message(
@@ -308,7 +312,8 @@ def test_a_failing_feature_exits_1_with_the_full_block(
     assert "FAIL feature profile" in err
     assert "feature profile: step 2 (click) failed" in err
     assert "expected: a visible, enabled link named 'Your profile'" in err
-    assert "actual: not found" in err and "link: Home" in err
+    assert "actual: not found" in err
+    assert "link: Home" in err
     assert "console error: boom" in err
     assert str(env.out / "walk" / "profile") in err
     lines = [line for line in err.splitlines() if line.strip()]
@@ -414,7 +419,8 @@ def test_cli_passes_feature_and_map_to_the_runner(
         cli.main(["e2e", "--feature", "profile", "--map", "m.json", "--out", str(tmp_path / "o")])
         == 0
     )
-    assert seen["feature"] == "profile" and seen["map_path"] == Path("m.json")
+    assert seen["feature"] == "profile"
+    assert seen["map_path"] == Path("m.json")
     assert seen["flow"] is None
 
 

@@ -212,7 +212,7 @@ def test_empty_meals() -> None:
 
 @pytest.mark.parametrize("servings", [0, -1])
 def test_invalid_servings(servings: int) -> None:
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="servings must be at least 1"):
         build([make_meal([("rice", 100, "g")])], servings=servings)
 
 

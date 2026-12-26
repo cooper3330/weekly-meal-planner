@@ -49,7 +49,7 @@ def test_unit_enum_closed() -> None:
     assert {u.value for u in Unit} == {
         "g", "kg", "ml", "l", "tsp", "tbsp", "cup", "oz", "lb", "each"
     }  # fmt: skip
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="'pinch' is not a valid Unit"):
         Unit("pinch")
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="'G' is not a valid Unit"):
         Unit("G")

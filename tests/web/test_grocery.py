@@ -291,7 +291,8 @@ def test_week_heading(make: Make, tmp_path: Path) -> None:
     pick_confirm(client, tmp_path, MEAL_1)
     plan_week = re.search(r'<p class="week">(.*?)</p>', client.get("/plan").text, re.S)
     grocery_week = re.search(r'<p class="week">(.*?)</p>', client.get("/grocery").text, re.S)
-    assert plan_week and grocery_week
+    assert plan_week
+    assert grocery_week
     assert plan_week.group(1) == grocery_week.group(1)
     assert "<h1>Grocery list</h1>" in client.get("/grocery").text
 

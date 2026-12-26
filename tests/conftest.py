@@ -2,7 +2,6 @@
 
 import ipaddress
 import socket
-from collections.abc import Iterator
 from typing import Any
 
 import pytest
@@ -43,7 +42,7 @@ def _is_local_host(host: Any) -> bool:
 
 
 @pytest.fixture(autouse=True)
-def offline_guard(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
+def offline_guard(monkeypatch: pytest.MonkeyPatch) -> None:
     real_connect = socket.socket.connect
     real_connect_ex = socket.socket.connect_ex
     real_getaddrinfo = socket.getaddrinfo
@@ -69,4 +68,3 @@ def offline_guard(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
     monkeypatch.setattr(socket.socket, "connect_ex", connect_ex)
     monkeypatch.setattr(socket, "getaddrinfo", getaddrinfo)
     monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
-    yield

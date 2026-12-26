@@ -54,7 +54,8 @@ def test_clean_page_writes_every_artifact_and_exits_0(
     for number, kind in enumerate(kinds, 1):
         suffix = "--AC-3" if number == 2 else ""
         shot = flow_dir / f"{number:02d}-{kind}{suffix}.png"
-        assert shot.is_file() and 0 < shot.stat().st_size <= 1_048_576
+        assert shot.is_file()
+        assert 0 < shot.stat().st_size <= 1_048_576
     for name in ("final-full.png", "page.txt", "console.json", "requests.json", "trace.zip"):
         assert (flow_dir / name).is_file(), name
     assert "Second page" in (flow_dir / "page.txt").read_text()
@@ -96,7 +97,8 @@ def test_404_image_fails_and_is_named(
     code, out = _browse(tmp_path, site.url, [{"goto": "/bad_image.html"}])
     assert code == 1
     err = capsys.readouterr().err
-    assert "/missing.png" in err and "404" in err
+    assert "/missing.png" in err
+    assert "404" in err
     requests = json.loads((out / "case" / "requests.json").read_text())
     assert any(r["url"].endswith("/missing.png") and r["status"] == 404 for r in requests)
 
@@ -120,9 +122,11 @@ def test_missing_button_lists_what_the_page_offered(
     code, out = _browse(tmp_path, site.url, steps)
     assert code == 1
     err = capsys.readouterr().err
-    assert "step 2" in err and "click" in err
+    assert "step 2" in err
+    assert "click" in err
     assert "Delete everything" in err  # expected
-    assert "Save" in err and "Next page" in err  # the page's buttons and links
+    assert "Save" in err
+    assert "Next page" in err
     assert "step 2" in (out / "summary.md").read_text()
     assert (out / "case" / "02-click.png").is_file()
     assert (out / "case" / "trace.zip").is_file()
@@ -134,7 +138,9 @@ def test_failed_expectation_reports_expected_and_actual(
     code, _ = _browse(tmp_path, site.url, [{"goto": "/clean.html"}, {"expect_text": "Nope"}])
     assert code == 1
     err = capsys.readouterr().err
-    assert "expected" in err and "Nope" in err and "actual" in err
+    assert "expected" in err
+    assert "Nope" in err
+    assert "actual" in err
 
 
 def test_expect_no_text_fails_when_text_stays(
@@ -159,7 +165,8 @@ def test_invalid_flow_is_rejected_before_the_browser_starts(
     assert code == 1
     assert "goto" in capsys.readouterr().err
     summary = (out / "summary.md").read_text()
-    assert "FAIL" in summary and "goto" in summary
+    assert "FAIL" in summary
+    assert "goto" in summary
     assert not (out / "case").exists()
 
 
@@ -225,7 +232,8 @@ def test_screenshots_are_held_to_one_megabyte(
     code, out = _browse(tmp_path, site.url, [{"goto": "/clean.html"}])
     assert code == 1
     text = (out / "summary.md").read_text()
-    assert "screenshot case/01-goto.png is " in text and "over the 1 MB limit" in text
+    assert "screenshot case/01-goto.png is " in text
+    assert "over the 1 MB limit" in text
     assert "screenshot case/final-full.png is " in text
     assert not list((out / "case").glob("*.png"))
 
@@ -287,7 +295,8 @@ def test_demo_app_home_heading_and_identity_header(tmp_path: Path) -> None:
             browser = p.chromium.launch()
             page = browser.new_context().new_page()
             response = page.goto(handle.url + "/")
-            assert response is not None and response.status == 403
+            assert response is not None
+            assert response.status == 403
             browser.close()
     finally:
         lifecycle.stop("e2e-driver-test", state_dir=tmp_path / "state")

@@ -62,9 +62,11 @@ def test_servings_missing() -> None:
 
 def test_servings_trimmed_and_sign() -> None:
     result = parse_profile_form(good(servings=[" 4 "]))
-    assert isinstance(result, Profile) and result.servings == 4
+    assert isinstance(result, Profile)
+    assert result.servings == 4
     result = parse_profile_form(good(servings=["+4"]))
-    assert isinstance(result, Profile) and result.servings == 4
+    assert isinstance(result, Profile)
+    assert result.servings == 4
 
 
 @pytest.mark.parametrize("value", ["", "abc", "0", "241", "30.0", "-1", "9" * 5000])
@@ -80,7 +82,8 @@ def test_cook_minutes_missing() -> None:
 
 def test_repeat_zero_accepted() -> None:
     result = parse_profile_form(good(repeat_after_weeks=["0"]))
-    assert isinstance(result, Profile) and result.repeat_after_weeks == 0
+    assert isinstance(result, Profile)
+    assert result.repeat_after_weeks == 0
 
 
 @pytest.mark.parametrize("value", ["-1", "13", "x"])

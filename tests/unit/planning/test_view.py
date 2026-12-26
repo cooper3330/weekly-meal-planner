@@ -107,7 +107,7 @@ def test_corrupt_row_raises(conn: sqlite3.Connection) -> None:
     generate(conn)
     conn.execute("UPDATE slate_options SET data = '{\"name\": 1}' WHERE id = 2")
     conn.commit()
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="validation error"):
         load_slate_view(conn, CAT, 1, WEEK)
 
 

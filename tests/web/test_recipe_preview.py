@@ -256,9 +256,11 @@ def test_plan_open_still_has_no_downstream_links(make: Make, tmp_path: Path) -> 
 
     def check(html: str, when: str) -> None:
         low = html.lower()
-        assert "/grocery" not in low and "grocery" not in text(low), f"grocery {when}"
+        assert "/grocery" not in low, f"grocery {when}"
+        assert "grocery" not in text(low), f"grocery {when}"
         assert "/recipes" not in low, f"recipes link {when}"
-        assert "style, then serve" not in low and "get everything ready" not in low, when
+        assert "style, then serve" not in low, when
+        assert "get everything ready" not in low, when
         assert not re.search(r"\bstep\s*1\b|method", text(low)), f"steps {when}"
         forms = re.findall(r'(?:href|action)="[^"]*/recipe[^"]*"', low)
         assert all(re.fullmatch(r'action="/plan/options/\d+/recipe"', f) for f in forms), when

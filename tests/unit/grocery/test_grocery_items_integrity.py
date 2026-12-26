@@ -78,7 +78,8 @@ def test_water_not_purchased() -> None:
 @pytest.mark.parametrize("id", [i for i in CATALOG.ids() if i not in NOT_PURCHASED_ALLOWLIST])
 def test_pack_grams_plausible(id: str) -> None:
     item = INFO.get(id)
-    assert item.pack_quantity is not None and item.pack_unit is not None
+    assert item.pack_quantity is not None
+    assert item.pack_unit is not None
     grams = to_grams(item.pack_quantity, item.pack_unit, CATALOG.get(id))
     if id in PACK_GRAMS_EXCEPTIONS:
         return
