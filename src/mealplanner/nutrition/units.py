@@ -9,7 +9,7 @@ class Unit(StrEnum):
     g = "g"
     kg = "kg"
     ml = "ml"
-    l = "l"  # noqa: E741
+    l = "l"  # noqa: E741 - litre; the member name is the unit symbol
     tsp = "tsp"
     tbsp = "tbsp"
     cup = "cup"

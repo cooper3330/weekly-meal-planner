@@ -142,9 +142,9 @@ def test_summary_coverage_is_the_declared_list(tmp_path: Path) -> None:
 
 
 def _options(parser: argparse.ArgumentParser) -> set[str]:
-    found = set(parser._option_string_actions)  # noqa: SLF001
-    for action in parser._actions:  # noqa: SLF001
-        if isinstance(action, argparse._SubParsersAction):  # noqa: SLF001
+    found = set(parser._option_string_actions)
+    for action in parser._actions:
+        if isinstance(action, argparse._SubParsersAction):
             for sub in action.choices.values():
                 found |= _options(sub)
     return found

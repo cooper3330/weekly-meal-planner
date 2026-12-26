@@ -228,7 +228,7 @@ def snapshot(conn: sqlite3.Connection) -> dict[str, int]:
     tables = [
         r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type = 'table'").fetchall()
     ]
-    return {t: conn.execute(f"SELECT COUNT(*) FROM {t}").fetchone()[0] for t in tables}  # noqa: S608
+    return {t: conn.execute(f"SELECT COUNT(*) FROM {t}").fetchone()[0] for t in tables}
 
 
 def test_nothing_written(conn: sqlite3.Connection) -> None:
