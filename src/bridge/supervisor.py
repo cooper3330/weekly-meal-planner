@@ -101,7 +101,7 @@ def _stop_all(procs: list["subprocess.Popen[bytes]"], stop_grace: float) -> None
     for proc in procs:
         try:
             proc.wait(timeout=5)
-        except Exception:  # noqa: BLE001 - nothing more can be done for an unkillable child
+        except Exception:  # nothing more can be done for an unkillable child
             pass
         for stream in (proc.stdin,):
             if stream is not None:
