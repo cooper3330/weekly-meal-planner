@@ -5,13 +5,13 @@ from datetime import date
 from pathlib import Path
 
 import pytest
-from slate_support import CAT, NOW, WEEK, count_rows, open_db, option
 
 from mealplanner.planning.checks import check_option
 from mealplanner.planning.errors import SlateExistsError
 from mealplanner.planning.models import MealOption, MealType
 from mealplanner.planning.schema import MealOptionDraft
 from mealplanner.planning.store import get_slate, recent_meals, save_slate
+from tests.unit.planning.slate_support import CAT, NOW, WEEK, count_rows, open_db, option
 
 
 @pytest.fixture

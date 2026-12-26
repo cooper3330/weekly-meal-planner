@@ -7,18 +7,6 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from slate_support import (
-    CAT,
-    DINNER_START,
-    NOW,
-    WEEK,
-    batch,
-    count_rows,
-    good_slate_responses,
-    open_db,
-    option,
-    plain_batch,
-)
 
 from mealplanner.llm.client import Request, Response
 from mealplanner.llm.errors import LLMOutputError, LLMUnavailableError
@@ -35,6 +23,18 @@ from mealplanner.planning.models import MealOption, MealType
 from mealplanner.planning.store import get_slate, save_slate
 from mealplanner.profile.models import DEFAULT_PROFILE, Profile
 from mealplanner.profile.store import save_profile
+from tests.unit.planning.slate_support import (
+    CAT,
+    DINNER_START,
+    NOW,
+    WEEK,
+    batch,
+    count_rows,
+    good_slate_responses,
+    open_db,
+    option,
+    plain_batch,
+)
 
 
 class RecordingFake(FakeLLMClient):

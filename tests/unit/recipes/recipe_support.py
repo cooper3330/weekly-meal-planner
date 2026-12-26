@@ -6,9 +6,6 @@ from datetime import timedelta
 from pathlib import Path
 from typing import Any
 
-from planning.slate_support import CAT as PCAT
-from planning.slate_support import NOW, WEEK, good_slate_responses, migrated
-
 from mealplanner.db.connection import connect
 from mealplanner.llm.fake import FakeLLMClient
 from mealplanner.nutrition.catalog import load_catalog
@@ -23,6 +20,8 @@ from mealplanner.planning.selection import (
 )
 from mealplanner.profile.models import DEFAULT_PROFILE
 from mealplanner.profile.store import save_profile
+from tests.unit.planning.slate_support import CAT as PCAT
+from tests.unit.planning.slate_support import NOW, WEEK, good_slate_responses, migrated
 
 ROOT = Path(__file__).resolve().parents[3]
 CAT = load_catalog(ROOT / "tests" / "fixtures" / "catalog" / "recipes.csv")

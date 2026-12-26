@@ -5,7 +5,6 @@ from datetime import timedelta
 from pathlib import Path
 
 import pytest
-from slate_support import CAT, DINNER_START, NOW, WEEK, batch, migrated, option, plain_batch
 
 from mealplanner.db.connection import connect
 from mealplanner.llm.fake import FakeLLMClient
@@ -33,6 +32,16 @@ from mealplanner.planning.selection import (
 )
 from mealplanner.profile.models import DEFAULT_PROFILE
 from mealplanner.profile.store import save_profile
+from tests.unit.planning.slate_support import (
+    CAT,
+    DINNER_START,
+    NOW,
+    WEEK,
+    batch,
+    migrated,
+    option,
+    plain_batch,
+)
 
 LATER = NOW + timedelta(minutes=5)
 NO_SOY = DEFAULT_PROFILE.model_copy(update={"exclusions": frozenset({ExclusionTerm.soy})})

@@ -7,7 +7,7 @@ from mealplanner.recipes.build import build_recipe
 from mealplanner.recipes.checks import check_recipe
 from mealplanner.recipes.models import RecipeSteps
 from mealplanner.recipes.schema import recipe_draft_model
-from recipes.recipe_support import CAT, make_meal, valid_payload
+from tests.unit.recipes.recipe_support import CAT, make_meal, valid_payload
 
 # Awkward floats on purpose: 0.1 * 3 / 3 is not 0.1.
 MEAL = make_meal(("chicken", "olive_oil"), servings=3, quantity=0.1, option_id=7, cook_minutes=40)

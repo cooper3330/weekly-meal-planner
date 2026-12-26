@@ -7,7 +7,7 @@ from mealplanner.llm.client import Request, Response
 from mealplanner.llm.errors import LLMOutputError
 from mealplanner.llm.fake import FakeLLMClient
 from mealplanner.recipes.schema import RecipeDraft, recipe_draft_model
-from recipes.recipe_support import (
+from tests.unit.recipes.recipe_support import (
     CAT,
     make_meal,
     meal_ids,

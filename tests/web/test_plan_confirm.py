@@ -2,20 +2,17 @@ import re
 from pathlib import Path
 
 from fastapi.testclient import TestClient
-from test_plan_selection import (
-    DAY_NAMES,
-    FORBIDDEN,
-    THURSDAY,
-    Make,
-    cards,
-    db,
-    make,  # noqa: F401  (pytest fixture)
-    option_ids,
-    pick,
-)
 
 from mealplanner.profile.models import DEFAULT_PROFILE
 from mealplanner.profile.store import save_profile
+from tests.web.plan_support import THURSDAY, Make, db
+from tests.web.test_plan_selection import (
+    DAY_NAMES,
+    FORBIDDEN,
+    cards,
+    option_ids,
+    pick,
+)
 
 
 def confirm(client: TestClient, **kwargs: object) -> object:
@@ -46,7 +43,7 @@ def hit_exclusion(tmp_path: Path) -> None:
         conn.close()
 
 
-def test_confirm_flow(make: Make, tmp_path: Path) -> None:  # noqa: F811
+def test_confirm_flow(make: Make, tmp_path: Path) -> None:
     client = make()
     chosen = pick_some(client, tmp_path)
     open_page = client.get("/plan").text
@@ -70,7 +67,7 @@ def test_confirm_flow(make: Make, tmp_path: Path) -> None:  # noqa: F811
     assert 'action="/plan/confirm"' not in page
 
 
-def test_reopen_flow(make: Make, tmp_path: Path) -> None:  # noqa: F811
+def test_reopen_flow(make: Make, tmp_path: Path) -> None:
     client = make()
     chosen = pick_some(client, tmp_path)
     confirm(client)
@@ -89,13 +86,13 @@ def test_reopen_flow(make: Make, tmp_path: Path) -> None:  # noqa: F811
     assert 'data-summary="count">2<' in client.get("/plan").text
 
 
-def test_confirm_button_size(make: Make) -> None:  # noqa: F811
+def test_confirm_button_size(make: Make) -> None:
     css = (Path(__file__).resolve().parents[2] / "src/mealplanner/web/static/app.css").read_text()
     assert re.search(r"button\.confirm[^{]*\{[^}]*min-height:\s*44px", css, re.S)
     assert 'class="confirm"' in make().get("/plan").text
 
 
-def test_no_downstream_links_while_open(make: Make, tmp_path: Path) -> None:  # noqa: F811
+def test_no_downstream_links_while_open(make: Make, tmp_path: Path) -> None:
     client = make()
     pick_some(client, tmp_path)
 
@@ -117,7 +114,7 @@ def test_no_downstream_links_while_open(make: Make, tmp_path: Path) -> None:  # 
     check(client.get("/plan").text, "after reopening")
 
 
-def test_confirm_empty_flow(make: Make) -> None:  # noqa: F811
+def test_confirm_empty_flow(make: Make) -> None:
     client = make()
     r = confirm(client)
     assert r.status_code == 303  # type: ignore[attr-defined]
@@ -133,7 +130,7 @@ def test_confirm_empty_flow(make: Make) -> None:  # noqa: F811
     assert all(float(n) == 0 for n in values)
 
 
-def test_confirm_with_unavailable_pick_409(make: Make, tmp_path: Path) -> None:  # noqa: F811
+def test_confirm_with_unavailable_pick_409(make: Make, tmp_path: Path) -> None:
     client = make()
     lunch = option_ids(tmp_path, "lunch")
     pick(client, lunch[0])
@@ -151,7 +148,7 @@ def test_confirm_with_unavailable_pick_409(make: Make, tmp_path: Path) -> None: 
         conn.close()
 
 
-def test_pick_while_confirmed_409(make: Make, tmp_path: Path) -> None:  # noqa: F811
+def test_pick_while_confirmed_409(make: Make, tmp_path: Path) -> None:
     client = make()
     lunch = option_ids(tmp_path, "lunch")
     pick(client, lunch[0])
@@ -164,13 +161,13 @@ def test_pick_while_confirmed_409(make: Make, tmp_path: Path) -> None:  # noqa: 
     assert client.post("/plan/confirm").status_code == 409
 
 
-def test_reopen_when_open_409(make: Make) -> None:  # noqa: F811
+def test_reopen_when_open_409(make: Make) -> None:
     r = make().post("/plan/reopen")
     assert r.status_code == 409
     assert "not confirmed" in r.text
 
 
-def test_confirmed_unavailable_notice(make: Make, tmp_path: Path) -> None:  # noqa: F811
+def test_confirmed_unavailable_notice(make: Make, tmp_path: Path) -> None:
     client = make()
     lunch = option_ids(tmp_path, "lunch")
     pick(client, lunch[0])
@@ -183,7 +180,7 @@ def test_confirmed_unavailable_notice(make: Make, tmp_path: Path) -> None:  # no
     assert "data-nutrient" not in next(c for c in cards(page) if f'id="option-{lunch[0]}"' in c)
 
 
-def test_no_target_language(make: Make, tmp_path: Path) -> None:  # noqa: F811
+def test_no_target_language(make: Make, tmp_path: Path) -> None:
     client = make()
     pick_some(client, tmp_path)
     confirm(client)
@@ -197,7 +194,7 @@ def test_no_target_language(make: Make, tmp_path: Path) -> None:  # noqa: F811
             assert word not in body
 
 
-def test_no_day_names(make: Make, tmp_path: Path) -> None:  # noqa: F811
+def test_no_day_names(make: Make, tmp_path: Path) -> None:
     client = make()
     pick_some(client, tmp_path)
     confirm(client)
@@ -205,7 +202,7 @@ def test_no_day_names(make: Make, tmp_path: Path) -> None:  # noqa: F811
     assert not DAY_NAMES.search(page.replace("Week of Mon 2 Nov", ""))
 
 
-def test_cross_site_post_refused(make: Make, tmp_path: Path) -> None:  # noqa: F811
+def test_cross_site_post_refused(make: Make, tmp_path: Path) -> None:
     client = make()
     pick_some(client, tmp_path)
     cross = {"Sec-Fetch-Site": "cross-site"}
@@ -220,7 +217,7 @@ def test_cross_site_post_refused(make: Make, tmp_path: Path) -> None:  # noqa: F
     assert 'action="/plan/reopen"' in client.get("/plan").text
 
 
-def test_offline(make: Make, tmp_path: Path) -> None:  # noqa: F811
+def test_offline(make: Make, tmp_path: Path) -> None:
     # The model client is empty and fails on any call; confirm and reopen never reach it.
     client = make()
     pick_some(client, tmp_path)

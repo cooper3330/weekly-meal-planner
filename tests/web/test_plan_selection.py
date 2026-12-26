@@ -1,73 +1,18 @@
 import re
-import sqlite3
-from collections.abc import Callable, Iterator
-from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
-from plan_support import CAT, good_slate
 
-from mealplanner.app import DB_FILENAME, create_app
-from mealplanner.config import load_settings
-from mealplanner.llm.fake import FakeLLMClient
 from mealplanner.nutrition.compute import Nutrition, compute_nutrition, display_nutrition
-from mealplanner.planning.generate import generate_slate
 from mealplanner.planning.schema import MealOptionDraft
-from mealplanner.planning.week import week_start_for
 from mealplanner.profile.models import DEFAULT_PROFILE
 from mealplanner.profile.store import save_profile
+from tests.web.plan_support import CAT, THURSDAY, Make, db
 
-OWNER = {"Tailscale-User-Login": "owner@example.com", "Sec-Fetch-Site": "same-origin"}
-THURSDAY = datetime(2026, 10, 29, 12, 0, 0, tzinfo=UTC)
 DAY_NAMES = re.compile(r"\b(monday|tuesday|wednesday|thursday|friday|saturday|sunday)\b", re.I)
 FORBIDDEN = ("target", "goal", "too many calories", "too few calories", "warning")
-
-Make = Callable[..., TestClient]
-
-
-def db(tmp_path: Path) -> sqlite3.Connection:
-    conn = sqlite3.connect(tmp_path / DB_FILENAME)
-    conn.row_factory = sqlite3.Row
-    return conn
-
-
-@pytest.fixture
-def make(tmp_path: Path) -> Iterator[Make]:
-    clients: list[TestClient] = []
-
-    def factory() -> TestClient:
-        # A client that fails on any call: selection never reaches the model.
-        fake = FakeLLMClient([])
-        settings = load_settings(
-            {
-                "MEALPLANNER_DATA_DIR": str(tmp_path),
-                "MEALPLANNER_OWNER_LOGIN": "owner@example.com",
-            }
-        )
-        app = create_app(settings, llm_client=fake, catalog=CAT, clock=lambda: THURSDAY)
-        client = TestClient(app, base_url="http://localhost", headers=OWNER)
-        client.__enter__()
-        clients.append(client)
-        conn = db(tmp_path)
-        try:
-            save_profile(conn, 1, DEFAULT_PROFILE, now=THURSDAY)
-            conn.execute("INSERT INTO users (id, created_at) VALUES (2, '2026-01-01T00:00:00Z')")
-            conn.commit()
-            week = week_start_for(THURSDAY.astimezone().date())
-            for uid in (1, 2):
-                if uid == 2:
-                    save_profile(conn, 2, DEFAULT_PROFILE, now=THURSDAY)
-                seed = FakeLLMClient(good_slate())
-                generate_slate(conn, seed, CAT, uid, week_start=week, now=THURSDAY)
-        finally:
-            conn.close()
-        return client
-
-    yield factory
-    for c in clients:
-        c.__exit__(None, None, None)
 
 
 def option_ids(tmp_path: Path, meal_type: str, user: int = 1) -> list[int]:

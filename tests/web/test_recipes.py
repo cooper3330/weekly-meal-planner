@@ -8,8 +8,6 @@ from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
-from plan_support import CAT, ROOT, plain_batch
-from test_plan_selection import DAY_NAMES, FORBIDDEN, OWNER, db
 
 from mealplanner.app import create_app
 from mealplanner.config import load_settings
@@ -22,6 +20,8 @@ from mealplanner.planning.week import week_start_for
 from mealplanner.profile.models import DEFAULT_PROFILE
 from mealplanner.profile.store import save_profile
 from mealplanner.recipes.display import format_amount
+from tests.web.plan_support import CAT, OWNER, ROOT, db, plain_batch
+from tests.web.test_plan_selection import DAY_NAMES, FORBIDDEN
 
 THURSDAY = datetime(2026, 10, 29, 12, 0, 0, tzinfo=UTC)
 WEEK = week_start_for(THURSDAY.astimezone().date())

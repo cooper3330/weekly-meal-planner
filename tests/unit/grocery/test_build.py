@@ -2,7 +2,6 @@ import random
 from pathlib import Path
 
 import pytest
-from grocery_support import CAT, INFO, make_meal
 
 from mealplanner.grocery.aisles import Aisle
 from mealplanner.grocery.build import build_grocery_list
@@ -13,6 +12,7 @@ from mealplanner.nutrition.units import G_PER_LB, ML_PER_CUP, ML_PER_TBSP
 from mealplanner.planning.checks import check_option
 from mealplanner.planning.models import Rejection
 from mealplanner.planning.schema import MealOptionDraft
+from tests.unit.grocery.grocery_support import CAT, INFO, make_meal
 
 
 def build(meals, servings: int = 2) -> GroceryList:

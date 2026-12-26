@@ -7,6 +7,7 @@ fails when a rule family is dropped from ``pyproject.toml``. Later tasks add one
 import json
 import subprocess
 import sys
+import tomllib
 from pathlib import Path
 from typing import Any
 
@@ -83,3 +84,43 @@ def test_mypy_requires_a_code_on_type_ignore(tmp_path: Path) -> None:
     )
     assert proc.returncode != 0
     assert "ignore-without-code" in proc.stdout + proc.stderr
+
+
+def test_mypy_strict_flags_an_unannotated_test_function(tmp_path: Path) -> None:
+    package = tmp_path / "sample_tests"
+    package.mkdir()
+    (package / "__init__.py").write_text("")
+    sample = package / "test_sample.py"
+    sample.write_text("def test_x(client):\n    assert client\n")
+    proc = subprocess.run(
+        [sys.executable, "-m", "mypy", "--config-file", "pyproject.toml", str(sample)],
+        cwd=ROOT,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert proc.returncode != 0
+    assert "no-untyped-def" in proc.stdout + proc.stderr
+
+
+def test_mypy_files_include_tests() -> None:
+    config = tomllib.loads((ROOT / "pyproject.toml").read_text())["tool"]["mypy"]
+    assert "tests" in config["files"]
+    assert "src" in config["files"]
+    assert config["strict"] is True
+
+
+def test_every_tests_directory_with_python_is_a_package() -> None:
+    tests_dir = ROOT / "tests"
+    missing = sorted(
+        str(d.relative_to(ROOT))
+        for d in {p.parent for p in tests_dir.rglob("*.py")}
+        if "__pycache__" not in d.parts and not (d / "__init__.py").exists()
+    )
+    assert missing == [], f"add an __init__.py to: {missing}"
+
+
+def test_tests_package_resolves_to_this_repository() -> None:
+    import tests
+
+    assert Path(tests.__file__ or "").resolve() == ROOT / "tests" / "__init__.py"

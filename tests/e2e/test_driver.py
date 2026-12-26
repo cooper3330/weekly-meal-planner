@@ -10,10 +10,10 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from fixture_server import Server as _Server
 
 from agentbrowser import __main__ as cli
 from agentbrowser import lifecycle
+from tests.e2e.fixture_server import Server as _Server
 
 
 def _png_size(path: Path) -> tuple[int, int]:

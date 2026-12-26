@@ -1,9 +1,8 @@
-from slate_support import CAT, option
-
 from mealplanner.nutrition.compute import Nutrition, compute_nutrition, display_nutrition
 from mealplanner.planning.models import MealOption
 from mealplanner.planning.schema import MealOptionDraft
 from mealplanner.planning.selection import summarize
+from tests.unit.planning.slate_support import CAT, option
 
 ZERO = Nutrition(0.0, 0.0, 0.0, 0.0)
 

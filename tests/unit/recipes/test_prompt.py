@@ -1,7 +1,7 @@
 from mealplanner.nutrition.exclusions import ExclusionTerm
 from mealplanner.planning.models import Rejection
 from mealplanner.recipes.prompt import build_recipe_request, build_recipe_system
-from recipes.recipe_support import CAT, make_meal
+from tests.unit.recipes.recipe_support import CAT, make_meal
 
 MEAL = make_meal(("chicken", "olive_oil"), servings=3, quantity=12.5, cook_minutes=35)
 
