@@ -52,11 +52,26 @@ POSITIVE = [
     pytest.param("x = 1  # noqa: S608\n", "RUF100", 1, id="RUF100-disabled-rule"),
     pytest.param("x = 1  # noqa\n", "PGH004", 1, id="PGH004-blanket-noqa"),
     pytest.param('x: int = "a"  # type: ignore\n', "PGH003", 1, id="PGH003-bare-type-ignore"),
+    pytest.param("try:\n    f()\nexcept OSError:\n    pass\n", "SIM105", 1, id="SIM105"),
+    pytest.param("y = list(x for x in z)\n", "C400", 1, id="C4-C400"),
+    pytest.param('s = "q"\nt = s.startswith("a") or s.startswith("b")\n', "PIE810", 2, id="PIE810"),
+    pytest.param(
+        "out = []\nfor v in range(3):\n    out.append(v * 2)\n", "PERF401", 3, id="PERF401"
+    ),
+    pytest.param('x = ["a" "b"]\n', "ISC004", 1, id="ISC004"),
+    pytest.param("id = 1\n", "A001", 1, id="A001"),
+    pytest.param("def f(id):\n    return id\n", "A002", 1, id="A002"),
 ]
 
 CLEAN = [
     pytest.param("x = 1\n", id="clean"),
     pytest.param("import os  # noqa: F401\n", id="used-named-noqa"),
+    pytest.param(
+        "import contextlib\n\nwith contextlib.suppress(OSError):\n    print(1)\n",
+        id="suppress-not-reported",
+    ),
+    pytest.param('x = [\n    (\n        "a"\n        "b"\n    ),\n]\n', id="parenthesized-concat"),
+    pytest.param("def f(item_id):\n    return item_id\n", id="descriptive-name"),
 ]
 
 

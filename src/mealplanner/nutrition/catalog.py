@@ -56,14 +56,14 @@ class CatalogRow:
 class Catalog:
     _rows: tuple[CatalogRow, ...]
 
-    def get(self, id: str) -> CatalogRow:
+    def get(self, ingredient_id: str) -> CatalogRow:
         for row in self._rows:
-            if row.id == id:
+            if row.id == ingredient_id:
                 return row
-        raise KeyError(id)
+        raise KeyError(ingredient_id)
 
-    def __contains__(self, id: object) -> bool:
-        return any(row.id == id for row in self._rows)
+    def __contains__(self, ingredient_id: object) -> bool:
+        return any(row.id == ingredient_id for row in self._rows)
 
     def ids(self) -> tuple[str, ...]:
         return tuple(sorted(row.id for row in self._rows))
@@ -132,12 +132,12 @@ def _rows(reader: csv.DictReader[str]) -> Iterator[CatalogRow]:
         for column in _REQUIRED_COLUMNS:
             if record.get(column) is None:
                 raise CatalogError(f"line {line}, column {column}: missing value")
-        id = record["id"].strip()
-        if not _ID_RE.match(id):
-            raise CatalogError(f"line {line}, column id: not a valid slug: {id!r}")
-        if id in seen_ids:
-            raise CatalogError(f"line {line}, column id: duplicate id {id!r}")
-        seen_ids.add(id)
+        ingredient_id = record["id"].strip()
+        if not _ID_RE.match(ingredient_id):
+            raise CatalogError(f"line {line}, column id: not a valid slug: {ingredient_id!r}")
+        if ingredient_id in seen_ids:
+            raise CatalogError(f"line {line}, column id: duplicate id {ingredient_id!r}")
+        seen_ids.add(ingredient_id)
         aliases = tuple(_pipe_list(record["aliases"]))
         for alias in aliases:
             if alias in seen_aliases:
@@ -150,7 +150,7 @@ def _rows(reader: csv.DictReader[str]) -> Iterator[CatalogRow]:
                 f"line {line}, column fdc_id: not an integer: {record['fdc_id']!r}"
             ) from None
         yield CatalogRow(
-            id=id,
+            id=ingredient_id,
             name=record["name"].strip(),
             aliases=aliases,
             fdc_id=fdc_id,

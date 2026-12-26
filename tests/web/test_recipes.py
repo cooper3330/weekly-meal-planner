@@ -431,8 +431,10 @@ def test_steps_no_longer_fit(make: Make, tmp_path: Path) -> None:
         conn.execute(
             "UPDATE recipes SET data = ? WHERE slate_option_id = ?",
             (
-                '{"prep_minutes": 5, "steps": [{"text": "Stir in peanut butter.", '
-                '"ingredient_ids": []}]}',
+                (
+                    '{"prep_minutes": 5, "steps": [{"text": "Stir in peanut butter.", '
+                    '"ingredient_ids": []}]}'
+                ),
                 meal.option_id,
             ),
         )

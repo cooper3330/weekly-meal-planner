@@ -132,18 +132,16 @@ def test_no_dev_warning_when_unset(tmp_path: Path, caplog: pytest.LogCaptureFixt
 
 def test_startup_requires_owner_or_dev_login(tmp_path: Path) -> None:
     app = create_app(load_settings({"MEALPLANNER_DATA_DIR": str(tmp_path)}))
-    with pytest.raises(ConfigError, match="MEALPLANNER_OWNER_LOGIN"):
-        with TestClient(app):
-            pass
+    with pytest.raises(ConfigError, match="MEALPLANNER_OWNER_LOGIN"), TestClient(app):
+        pass
 
 
 def test_blank_owner_login_counts_as_unset(tmp_path: Path) -> None:
     app = create_app(
         load_settings({"MEALPLANNER_DATA_DIR": str(tmp_path), "MEALPLANNER_OWNER_LOGIN": "  "})
     )
-    with pytest.raises(ConfigError):
-        with TestClient(app):
-            pass
+    with pytest.raises(ConfigError), TestClient(app):
+        pass
 
 
 def _logins(tmp_path: Path) -> list[tuple[int, str]]:

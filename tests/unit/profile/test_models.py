@@ -21,7 +21,7 @@ def make(**overrides: Any) -> Profile:
 
 
 def test_default_profile() -> None:
-    assert DEFAULT_PROFILE == make()
+    assert make() == DEFAULT_PROFILE
     assert DEFAULT_PROFILE.exclusions == frozenset()
 
 

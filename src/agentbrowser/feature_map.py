@@ -112,12 +112,16 @@ class Feature(_Strict):
                 problems.append(
                     f"reach[{i}]: reach steps must be {', '.join(NAVIGATION)}, not {step.kind}"
                 )
-        for i, loc in enumerate(self.landmarks):
-            if loc.value is not None:
-                problems.append(f"landmarks[{i}]: a landmark takes no value")
-        for src in self.sources:
-            if Path(src).name in SHARED_LAYOUT:
-                problems.append(f"sources must not list the shared layout file {src}")
+        problems.extend(
+            f"landmarks[{i}]: a landmark takes no value"
+            for i, loc in enumerate(self.landmarks)
+            if loc.value is not None
+        )
+        problems.extend(
+            f"sources must not list the shared layout file {src}"
+            for src in self.sources
+            if Path(src).name in SHARED_LAYOUT
+        )
         if problems:
             raise ValueError("; ".join(problems))
         return self
@@ -194,12 +198,16 @@ def parse(
         seen.add(name)
         if feature.scenario not in known:
             errors.append(f"{name}: scenario {feature.scenario!r} does not exist")
-        for flow in feature.flows:
-            if not (flows_dir / f"{flow}.json").is_file():
-                errors.append(f"{name}: flows: no file tests/flows/{flow}.json")
-        for src in feature.sources:
-            if not (root / src).is_file():
-                errors.append(f"{name}: sources: {src} does not exist")
+        errors.extend(
+            f"{name}: flows: no file tests/flows/{flow}.json"
+            for flow in feature.flows
+            if not (flows_dir / f"{flow}.json").is_file()
+        )
+        errors.extend(
+            f"{name}: sources: {src} does not exist"
+            for src in feature.sources
+            if not (root / src).is_file()
+        )
     if errors:
         raise FeatureMapError(errors)
     return fmap
@@ -272,9 +280,12 @@ def _parent(fmap: FeatureMap, feature: Feature) -> Feature | None:
     best: Feature | None = None
     for other in sorted(fmap.features, key=lambda f: f.name):
         theirs = _key(other)
-        if len(theirs) < len(mine) and mine[: len(theirs)] == theirs:
-            if best is None or len(theirs) > len(best.reach):
-                best = other
+        if (
+            len(theirs) < len(mine)
+            and mine[: len(theirs)] == theirs
+            and (best is None or len(theirs) > len(best.reach))
+        ):
+            best = other
     return best
 
 

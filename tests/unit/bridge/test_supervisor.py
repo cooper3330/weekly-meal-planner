@@ -16,6 +16,7 @@ import textwrap
 import threading
 import time
 from collections.abc import Iterator
+from contextlib import suppress
 from pathlib import Path
 
 import pytest
@@ -78,10 +79,8 @@ def reap_stubs(tmp_path: Path) -> Iterator[None]:
 
 
 def kill_quietly(pid_file: Path) -> None:
-    try:
+    with suppress(ProcessLookupError, ValueError, OSError):
         os.kill(int(pid_file.read_text()), signal.SIGKILL)
-    except (ProcessLookupError, ValueError, OSError):
-        pass
 
 
 def pid_of(tmp_path: Path, name: str, suffix: str = "pid") -> int:
@@ -501,10 +500,8 @@ def test_supervisor_sigkill_leaves_no_orphan(tmp_path: Path) -> None:
         assert wait_for(lambda: pid_gone(bridge_pid) and pid_gone(app_pid), timeout=10.0)
     finally:
         for pid in (bridge_pid, app_pid):
-            try:
+            with suppress(ProcessLookupError):
                 os.kill(pid, signal.SIGKILL)
-            except ProcessLookupError:
-                pass
         proc.communicate()
 
 
@@ -522,10 +519,8 @@ def test_real_run_never_prints_token_or_bridge_port(tmp_path: Path) -> None:
         assert not re.search(rf"(?<!\d){port}(?!\d)", everything)
     finally:
         for pid in (bridge_pid, app_pid):
-            try:
+            with suppress(ProcessLookupError):
                 os.kill(pid, signal.SIGKILL)
-            except ProcessLookupError:
-                pass
         proc.kill()
         proc.communicate()
 
@@ -566,9 +561,7 @@ def test_real_run_kill_bridge_stops_app(tmp_path: Path) -> None:
         assert wait_for(lambda: pid_gone(app_pid), timeout=10.0)
     finally:
         for pid in (bridge_pid, app_pid):
-            try:
+            with suppress(ProcessLookupError):
                 os.kill(pid, signal.SIGKILL)
-            except ProcessLookupError:
-                pass
         proc.kill()
         proc.communicate()
