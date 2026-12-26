@@ -75,14 +75,16 @@ def test_water_not_purchased() -> None:
     assert unbought == NOT_PURCHASED_ALLOWLIST
 
 
-@pytest.mark.parametrize("id", [i for i in CATALOG.ids() if i not in NOT_PURCHASED_ALLOWLIST])
-def test_pack_grams_plausible(id: str) -> None:
-    item = INFO.get(id)
+@pytest.mark.parametrize(
+    "ingredient_id", [i for i in CATALOG.ids() if i not in NOT_PURCHASED_ALLOWLIST]
+)
+def test_pack_grams_plausible(ingredient_id: str) -> None:
+    item = INFO.get(ingredient_id)
     assert item.pack_quantity is not None and item.pack_unit is not None
-    grams = to_grams(item.pack_quantity, item.pack_unit, CATALOG.get(id))
-    if id in PACK_GRAMS_EXCEPTIONS:
+    grams = to_grams(item.pack_quantity, item.pack_unit, CATALOG.get(ingredient_id))
+    if ingredient_id in PACK_GRAMS_EXCEPTIONS:
         return
-    assert 1 <= grams <= 5000, f"{id}: {grams:.1f} g"
+    assert 1 <= grams <= 5000, f"{ingredient_id}: {grams:.1f} g"
 
 
 def test_packaged_path_exists() -> None:

@@ -33,8 +33,10 @@ class ExclusionTerm(StrEnum):
     egg = (
         "egg",
         "Eggs",
-        "Eggs, whites and yolks, and anything made with them (mayonnaise, many pastas and "
-        "baked goods)",
+        (
+            "Eggs, whites and yolks, and anything made with them (mayonnaise, many pastas and "
+            "baked goods)"
+        ),
         "allergen",
     )
     fish = (
@@ -52,8 +54,10 @@ class ExclusionTerm(StrEnum):
     tree_nuts = (
         "tree_nuts",
         "Tree nuts",
-        "Walnuts, almonds, cashews, pecans, pistachios, hazelnuts, macadamias, Brazil nuts, "
-        "and their butters, oils and flours",
+        (
+            "Walnuts, almonds, cashews, pecans, pistachios, hazelnuts, macadamias, Brazil nuts, "
+            "and their butters, oils and flours"
+        ),
         "allergen",
     )
     peanuts = (
@@ -65,8 +69,10 @@ class ExclusionTerm(StrEnum):
     wheat = (
         "wheat",
         "Wheat",
-        "Wheat in any form (flour, semolina, spelt, couscous, most breads and pastas, "
-        "soy sauce brewed with wheat)",
+        (
+            "Wheat in any form (flour, semolina, spelt, couscous, most breads and pastas, "
+            "soy sauce brewed with wheat)"
+        ),
         "allergen",
     )
     soy = (
