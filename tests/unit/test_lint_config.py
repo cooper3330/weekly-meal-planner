@@ -81,4 +81,5 @@ def test_mypy_requires_a_code_on_type_ignore(tmp_path: Path) -> None:
         text=True,
         check=False,
     )
+    assert proc.returncode != 0
     assert "ignore-without-code" in proc.stdout + proc.stderr
