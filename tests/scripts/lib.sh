@@ -106,7 +106,10 @@ if [ "$1" = "api" ]; then
 fi
 case "$1 $2" in
   "repo view")           echo "${STUB_REPO:-cooper3330/weekly-meal-planner}" ;;
-  "project item-list")   emit "$STUB_DIR/items.json" ;;
+  "project item-list")   # honours --limit like gh does (the first N cards), so a board with more cards than the limit is testable
+    lim=""
+    for ((i = 0; i < ${#args[@]}; i++)); do [ "${args[$i]}" = "--limit" ] && lim="${args[$((i + 1))]}"; done
+    if [ -n "$lim" ] && [ -f "$STUB_DIR/items.json" ]; then jq --argjson l "$lim" '.items |= .[0:$l]' "$STUB_DIR/items.json"; else emit "$STUB_DIR/items.json"; fi ;;
   "project list")        emit "$STUB_DIR/projects.json" ;;
   "project view")        emit "$STUB_DIR/project.json" ;;
   "project field-list")  emit "$STUB_DIR/fields.json" ;;
