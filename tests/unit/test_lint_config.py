@@ -52,11 +52,22 @@ POSITIVE = [
     pytest.param("x = 1  # noqa: S608\n", "RUF100", 1, id="RUF100-disabled-rule"),
     pytest.param("x = 1  # noqa\n", "PGH004", 1, id="PGH004-blanket-noqa"),
     pytest.param('x: int = "a"  # type: ignore\n', "PGH003", 1, id="PGH003-bare-type-ignore"),
+    pytest.param("def test_x():\n    assert a and b\n", "PT018", 2, id="PT018-compound-assert"),
+    pytest.param(
+        "import pytest\n\nwith pytest.raises(ValueError):\n    pass\n",
+        "PT011",
+        3,
+        id="PT011-broad-raises",
+    ),
 ]
 
 CLEAN = [
     pytest.param("x = 1\n", id="clean"),
     pytest.param("import os  # noqa: F401\n", id="used-named-noqa"),
+    pytest.param(
+        'import pytest\n\nwith pytest.raises(ValueError, match="bad"):\n    pass\n',
+        id="raises-with-match",
+    ),
 ]
 
 

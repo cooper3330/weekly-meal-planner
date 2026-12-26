@@ -92,8 +92,10 @@ def test_create_profile_shown_back_unchanged(client: TestClient, db: sqlite3.Con
     assert "&lt;script&gt;alert(1)&lt;/script&gt;" in page
     assert "<script" not in page
     assert "Line one &lt;script&gt;alert(1)&lt;/script&gt;\nLine two &amp; more" in page
-    assert "Allergies" in page and "Other things I never eat" in page
-    assert "Milk" in page and "Pork" in page
+    assert "Allergies" in page
+    assert "Other things I never eat" in page
+    assert "Milk" in page
+    assert "Pork" in page
     assert "Version 1" in page
     assert "2026-11-01T12:00:00Z" in page
     assert 'href="/profile/edit"' in page
@@ -132,7 +134,8 @@ def test_invalid_post_rejected_nothing_stored(client: TestClient, db: sqlite3.Co
     assert "&lt;script&gt;" in r.text  # text kept, escaped
     ticked = re.findall(r'<input[^>]*name="exclusions"[^>]*checked[^>]*>', r.text)
     assert sorted(re.findall(r'value="(\w+)"', " ".join(ticked))) == ["milk", "pork"]
-    assert "servings" in r.text.lower() and "error" in r.text.lower()
+    assert "servings" in r.text.lower()
+    assert "error" in r.text.lower()
 
 
 def test_invalid_edit_keeps_previous_profile(client: TestClient, db: sqlite3.Connection) -> None:
@@ -151,13 +154,16 @@ def test_edit_updates_current(client: TestClient, db: sqlite3.Connection) -> Non
     assert "Version 2" in page
     assert re.search(r"Servings.*?6", page, re.S)
     old = get_profile_version(db, 1, 1)
-    assert old is not None and old.profile.servings == 4
+    assert old is not None
+    assert old.profile.servings == 4
 
 
 def test_edit_form_prefilled_with_current(client: TestClient) -> None:
     client.post("/profile", data=form())
     text = client.get("/profile/edit").text
-    assert 'value="4"' in text and 'value="50"' in text and 'value="3"' in text
+    assert 'value="4"' in text
+    assert 'value="50"' in text
+    assert 'value="3"' in text
     assert "&lt;script&gt;" in text
     ticked = re.findall(r'<input[^>]*name="exclusions"[^>]*checked[^>]*>', text)
     assert len(ticked) == 2

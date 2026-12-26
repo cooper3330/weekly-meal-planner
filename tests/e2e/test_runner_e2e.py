@@ -59,7 +59,8 @@ def test_home_passes_and_a_broken_flow_fails_for_its_reason_and_nothing_is_left(
     err = capsys.readouterr().err
     assert "FAIL broken-home" in err
     assert "This text is not on the home page" in err
-    assert "expected:" in err and "actual:" in err
+    assert "expected:" in err
+    assert "actual:" in err
     assert str(out / "bad" / "broken-home") in err
     last = [line for line in err.splitlines() if line.strip()][-1]
     assert last == f"Reproduce: make e2e FLOW={BROKEN.relative_to(lifecycle.REPO_ROOT)}"

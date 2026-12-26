@@ -67,7 +67,9 @@ def _pump(proc: subprocess.Popen[bytes], data: bytes, deadline: float, max_out: 
 
     Raises RunError for a timeout or an over-cap stdout; the caller kills the group.
     """
-    assert proc.stdin is not None and proc.stdout is not None and proc.stderr is not None
+    assert proc.stdin is not None
+    assert proc.stdout is not None
+    assert proc.stderr is not None
     sel = selectors.DefaultSelector()
     stdout_buf = bytearray()
     stderr_kept = 0

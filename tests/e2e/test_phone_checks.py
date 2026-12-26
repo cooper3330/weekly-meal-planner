@@ -65,9 +65,13 @@ def test_each_broken_rule_fails_and_names_page_check_and_element(
     assert pages[0]["screenshot"] == "case/01-goto.png"
     assert (out / "case" / "01-goto.png").is_file()
     err = capsys.readouterr().err
-    assert check in err and path in err and element in err
+    assert check in err
+    assert path in err
+    assert element in err
     summary = (out / "summary.md").read_text()
-    assert check in summary and element in summary and "case/01-goto.png" in summary
+    assert check in summary
+    assert element in summary
+    assert "case/01-goto.png" in summary
     assert (
         json.loads((out / "summary.json").read_text())["flows"][0]["checks"][0]["status"]
         == "failed"

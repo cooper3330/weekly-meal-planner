@@ -101,7 +101,8 @@ def test_no_downstream_links_while_open(make: Make, tmp_path: Path) -> None:  # 
 
     def check(html: str, when: str) -> None:
         low = html.lower()
-        assert "/grocery" not in low and "grocery" not in text(low), f"grocery shown {when}"
+        assert "/grocery" not in low, f"grocery shown {when}"
+        assert "grocery" not in text(low), f"grocery shown {when}"
         assert "/recipes" not in low, f"recipes link shown {when}"
         assert not re.search(r"\bstep\s*1\b|method", text(low)), f"recipe steps shown {when}"
         # Narrowed by ADR 0026 (the owner's choice B on #10, task #157): the only recipe-related

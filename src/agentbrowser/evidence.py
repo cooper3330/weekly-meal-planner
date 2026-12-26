@@ -180,7 +180,8 @@ def _coverage(results: list[FlowResult]) -> list[dict[str, object]]:
         for item in result.proves:
             issue = item["issue"]
             criteria = item["criteria"]
-            assert isinstance(issue, int) and isinstance(criteria, list)
+            assert isinstance(issue, int)
+            assert isinstance(criteria, list)
             for criterion in criteria:
                 found.setdefault((issue, str(criterion)), set()).add(result.name)
     keys = sorted(found, key=lambda k: (k[0], _num(k[1])))

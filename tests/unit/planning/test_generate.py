@@ -101,11 +101,11 @@ def test_counts_at_the_bounds(conn: sqlite3.Connection, n: int) -> None:
     assert len(view.options[MealType.dinner]) == n
 
 
-@pytest.mark.parametrize("lunches,dinners", [(0, 8), (15, 8), (8, 0), (8, 15), (-1, 8)])
+@pytest.mark.parametrize(("lunches", "dinners"), [(0, 8), (15, 8), (8, 0), (8, 15), (-1, 8)])
 def test_counts_out_of_range(conn: sqlite3.Connection, lunches: int, dinners: int) -> None:
     with_profile(conn)
     llm = FakeLLMClient([])
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="must be a whole number from"):
         run(conn, llm, lunches=lunches, dinners=dinners)
     assert llm.calls == []
     assert count_rows(conn) == 0
