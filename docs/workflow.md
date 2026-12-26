@@ -189,6 +189,14 @@ When the `check` or `e2e` job of `CI` fails on an `issue-*` PR from this reposit
 - You resolve threads. You merge only `risk:high` PRs; the reviewer and the merge gate handle the rest.
 - **Revision budget and `needs-human`.** Reviewer-requested and CI-fix rounds count together against `REVISION_BUDGET` (default 3). When it is spent, the PR gets the `needs-human` label and one comment asking for you. Your own `/revise` rounds never count.
 
+## Definition of done for user-visible work
+A task whose criteria the user can see (its `UI criteria:` line names them) is done only when:
+- each such criterion has a flow in `tests/flows/` whose `proves` names it, and the step that demonstrates it carries `shows`;
+- `make e2e` (every flow, then the walk of `tests/e2e/feature-map.json`) and the phone checks pass, and the pull request's "User-visible behaviour" section names the flows and the last run;
+- CI's `e2e` job is green on the head commit. The reviewer never starts the app: it reads CI's evidence as data. UI criteria are judged from the screenshots on the pull request's evidence comment, one screenshot file per criterion, and a missing, failed, unavailable or rejected piece of evidence is never "met".
+
+The developer escalates to the owner only after the flows and the walk are green, and only for taste, the real phone or real model output, which no demo run can show. How to run the app, write a flow and read the evidence: `docs/agent-browser.md`.
+
 ## Manual repository settings
 Agents cannot make these. Do each once as the repository owner. `tests/scripts/test_docs.sh` fails if a workflow uses a secret or variable that is not named here.
 
