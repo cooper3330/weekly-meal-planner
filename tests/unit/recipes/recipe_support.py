@@ -1,13 +1,28 @@
 """Helpers for the recipe tests: meals built through ``check_option``, and step payloads."""
 
+import sqlite3
 from collections.abc import Sequence
+from datetime import timedelta
 from pathlib import Path
 from typing import Any
 
+from planning.slate_support import CAT as PCAT
+from planning.slate_support import NOW, WEEK, good_slate_responses, migrated
+
+from mealplanner.db.connection import connect
+from mealplanner.llm.fake import FakeLLMClient
 from mealplanner.nutrition.catalog import load_catalog
 from mealplanner.planning.checks import check_option
-from mealplanner.planning.models import MealOption, Rejection
+from mealplanner.planning.generate import generate_slate
+from mealplanner.planning.models import ConfirmedPlan, MealOption, Rejection
 from mealplanner.planning.schema import MealOptionDraft
+from mealplanner.planning.selection import (
+    confirm_selection,
+    get_confirmed_plan,
+    pick_option,
+)
+from mealplanner.profile.models import DEFAULT_PROFILE
+from mealplanner.profile.store import save_profile
 
 ROOT = Path(__file__).resolve().parents[3]
 CAT = load_catalog(ROOT / "tests" / "fixtures" / "catalog" / "recipes.csv")
@@ -73,24 +88,6 @@ def payload_with_text(meal: MealOption, text: str, *, ids: Sequence[str] | None 
 
 # --- A confirmed week through the real stores (the recipe service tests) ---------------------
 # The slate catalog is the planning one, because that is the catalog the fixture slates use.
-
-import sqlite3  # noqa: E402
-from datetime import timedelta  # noqa: E402
-
-from planning.slate_support import CAT as PCAT  # noqa: E402
-from planning.slate_support import NOW, WEEK, good_slate_responses, migrated  # noqa: E402
-
-from mealplanner.db.connection import connect  # noqa: E402
-from mealplanner.llm.fake import FakeLLMClient  # noqa: E402
-from mealplanner.planning.generate import generate_slate  # noqa: E402
-from mealplanner.planning.models import ConfirmedPlan  # noqa: E402
-from mealplanner.planning.selection import (  # noqa: E402
-    confirm_selection,
-    get_confirmed_plan,
-    pick_option,
-)
-from mealplanner.profile.models import DEFAULT_PROFILE  # noqa: E402
-from mealplanner.profile.store import save_profile  # noqa: E402
 
 LATER = NOW + timedelta(minutes=5)
 GEN_NOW = NOW + timedelta(minutes=10)
