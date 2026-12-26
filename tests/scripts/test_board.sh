@@ -153,4 +153,37 @@ assert_no_grep "$T/out" 'sentinel-secret-123' "not in stdout"
 assert_no_grep "$T/err" 'sentinel-secret-123' "not in stderr"
 assert_no_grep "$T/gh.log" 'sentinel-secret-123' "not on any gh command line"
 
+# --- a board with more cards than one read returns (#224) ---
+# gh project item-list returns the first --limit cards. The board grew past 200, so a newer card was
+# reported as "no card" and a Ready card was never dispatched. The limit is now large, and a read that
+# fills it is reported, never treated as "no card".
+big_items() { # N TARGET: N cards; card TARGET is the last one, Ready
+  jq -n --argjson n "$1" --argjson t "$2" '{items: ([range(1; $n) | {id: "PVTI_\(.)", status: "Done", content: {number: ., title: "t\(.)", url: "https://github.com/cooper3330/weekly-meal-planner/issues/\(.)"}}]
+    + [{id: "PVTI_target", status: "Ready", content: {number: $t, title: "target", url: "https://github.com/cooper3330/weekly-meal-planner/issues/\($t)"}}])}'
+}
+echo "board: a card past the 200th is found"
+new_sandbox; big_items 260 999 > "$T/items.json"; echo "$STATUS_FIELDS" > "$T/fields.json"
+run current 999
+assert_eq "$(cat "$T/rc")" "0" "current finds card #999 among 260 cards"
+assert_eq "$(cat "$T/out")" "Ready" "and prints its Status"
+run status 999 "In Review"
+assert_eq "$(cat "$T/rc")" "0" "status finds it too"
+assert_no_grep "$T/gh.log" 'project item-add' "without adding a second card"
+assert_grep "$T/gh.log" 'project item-list .*--limit [0-9]{4,}' "every read asks for at least 1000 cards"
+if grep 'item-list' "$T/gh.log" | grep -Eq -- '--limit [0-9]{1,3}( |$)'; then bad "no read asks for fewer than 1000"; else ok "no read asks for fewer than 1000"; fi
+
+echo "board: a full read is not mistaken for 'no card'"
+new_sandbox; big_items 30 999 > "$T/items.json"; echo "$STATUS_FIELDS" > "$T/fields.json"
+BOARD_ITEM_LIMIT=10 run current 999
+assert_eq "$(cat "$T/rc")" "1" "a card missing from a read that hit the limit is an error (exit 1), not exit 3"
+assert_grep "$T/err" 'limit|truncated' "and the message says the list may be cut"
+BOARD_ITEM_LIMIT=10 run current 5
+assert_eq "$(cat "$T/rc")" "0" "a card inside the limit is still found"
+new_sandbox; echo "$ITEMS" > "$T/items.json"
+run current 99
+assert_eq "$(cat "$T/rc")" "3" "with a short board, a missing card is still exit 3"
+
+echo "scripts: nothing reads the board with a small limit"
+if grep -n 'item-list' "$ROOT"/scripts/*.sh | grep -v 'BOARD_ITEM_LIMIT' | grep -Eq -- '--limit [0-9]+'; then bad "every item-list call uses BOARD_ITEM_LIMIT"; else ok "every item-list call uses BOARD_ITEM_LIMIT"; fi
+
 finish
