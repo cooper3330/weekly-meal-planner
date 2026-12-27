@@ -171,8 +171,10 @@ def test_get_missing_version_returns_none(conn: sqlite3.Connection) -> None:
     "data",
     [
         "not json",
-        '{"exclusions": [], "servings": 0, "max_cook_minutes": 45, "skill": "beginner",'
-        ' "repeat_after_weeks": 1, "preferences": ""}',
+        (
+            '{"exclusions": [], "servings": 0, "max_cook_minutes": 45, "skill": "beginner",'
+            ' "repeat_after_weeks": 1, "preferences": ""}'
+        ),
     ],
 )
 def test_corrupt_row_raises(conn: sqlite3.Connection, data: str) -> None:

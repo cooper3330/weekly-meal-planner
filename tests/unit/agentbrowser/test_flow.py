@@ -146,7 +146,7 @@ def test_good_viewport(tmp_path: Path, viewport: str, size: tuple[int, int]) -> 
 def test_viewport_pattern_is_the_publishers_and_the_adrs() -> None:
     root = Path(__file__).resolve().parents[3]
     pattern = r"^[0-9]{2,4}x[0-9]{2,4}$"
-    assert flow.VIEWPORT == pattern
+    assert pattern == flow.VIEWPORT
     adr = (root / "docs/adr/0030-visual-review-evidence-on-pull-requests.md").read_text()
     assert f"viewport `{pattern}`" in adr
     publisher = (root / "tests/e2e/publisher_rules.py").read_text()

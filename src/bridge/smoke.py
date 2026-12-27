@@ -9,6 +9,7 @@ import subprocess
 import sys
 import tempfile
 from collections.abc import Mapping
+from contextlib import suppress
 from pathlib import Path
 
 from bridge.config import load_parent_env, resolve_home
@@ -51,10 +52,8 @@ def run_smoke(registry: Registry, *, home: str, parent_env: Mapping[str, str]) -
         return 1
 
     envelope: object = None
-    try:
+    with suppress(json.JSONDecodeError):
         envelope = json.loads(result.stdout)
-    except json.JSONDecodeError:
-        pass
     envelope_ok = isinstance(envelope, dict)
     is_error = envelope.get("is_error") if isinstance(envelope, dict) else None
 
@@ -63,10 +62,8 @@ def run_smoke(registry: Registry, *, home: str, parent_env: Mapping[str, str]) -
         text = envelope["result"].strip()
         if text.startswith("```"):
             text = text.strip("`").removeprefix("json").strip()
-        try:
+        with suppress(json.JSONDecodeError):
             result_ok = json.loads(text) == {"ok": True}
-        except json.JSONDecodeError:
-            pass
 
     print(f"exit code: {result.exit_code}")
     print(f"envelope parsed: {envelope_ok}")

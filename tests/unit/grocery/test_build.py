@@ -227,10 +227,12 @@ def test_deterministic() -> None:
     shuffled = list(meals)
     random.Random(1).shuffle(shuffled)
     other = items(build(shuffled))
-    for id, item in items(first).items():
-        assert other[id].aisle is item.aisle
-        assert other[id].buy_count == item.buy_count
-        assert [n.dimension for n in other[id].needs] == [n.dimension for n in item.needs]
-        for a, b in zip(other[id].needs, item.needs, strict=True):
+    for ingredient_id, item in items(first).items():
+        assert other[ingredient_id].aisle is item.aisle
+        assert other[ingredient_id].buy_count == item.buy_count
+        assert [n.dimension for n in other[ingredient_id].needs] == [
+            n.dimension for n in item.needs
+        ]
+        for a, b in zip(other[ingredient_id].needs, item.needs, strict=True):
             assert a.amount == pytest.approx(b.amount)
-        assert set(other[id].meals) == set(item.meals)
+        assert set(other[ingredient_id].meals) == set(item.meals)

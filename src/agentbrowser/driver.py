@@ -9,7 +9,7 @@ import hashlib
 import json
 import time
 from collections.abc import Iterator
-from contextlib import contextmanager
+from contextlib import contextmanager, suppress
 from pathlib import Path
 from typing import Any, cast
 from urllib.parse import urlsplit
@@ -166,10 +166,8 @@ def _run_step(
             else:
                 target.select_option(loc.value or "", timeout=left())
         if kind in ("click", "press", "fill", "select"):
-            try:
+            with suppress(PlaywrightError):
                 page.wait_for_load_state("load", timeout=left())
-            except PlaywrightError:
-                pass
     except PlaywrightTimeoutError as exc:
         return _timeout_message(page, step, seconds, exc, offered)
     except PlaywrightError as exc:
@@ -485,10 +483,8 @@ def _path_error(page: Page, check: PathCheck) -> str | None:
 
 def _stop_loading(context: BrowserContext, page: Page) -> None:
     """Cancel a page that is still loading, or reading its text would wait for it (no timeout)."""
-    try:
+    with suppress(PlaywrightError):
         context.new_cdp_session(page).send("Page.stopLoading")
-    except PlaywrightError:
-        pass
 
 
 def _budget_ms(deadline: float) -> int:
@@ -584,7 +580,5 @@ def _finish(
 
 
 def _save_trace(context: BrowserContext, out_dir: Path) -> None:
-    try:
+    with suppress(PlaywrightError):
         context.tracing.stop(path=out_dir / "trace.zip")
-    except PlaywrightError:
-        pass

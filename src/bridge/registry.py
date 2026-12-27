@@ -152,7 +152,7 @@ def _parse_command(name: object, table: object) -> Command:
     program = table.get("program")
     if not isinstance(program, str):
         raise RegistryError(f"{where}: program must be a string")
-    if not (program.startswith("/") or program.startswith("~/")) or program in ("/", "~/"):
+    if not program.startswith(("/", "~/")) or program in ("/", "~/"):
         raise RegistryError(f"{where}: program must be absolute or start with '~/'")
 
     args = _str_list(table, "args", where)

@@ -14,6 +14,7 @@ import subprocess
 import sys
 import time
 from collections.abc import Callable, Mapping, Sequence
+from contextlib import suppress
 from types import FrameType
 
 from bridge.config import HOST_VAR, PORT_VAR, TOKEN_VAR
@@ -77,10 +78,8 @@ def _group_alive(pgid: int) -> bool:
 
 
 def _signal_group(pgid: int, sig: int) -> None:
-    try:
+    with suppress(ProcessLookupError, PermissionError):
         os.killpg(pgid, sig)
-    except (ProcessLookupError, PermissionError):
-        pass
 
 
 def _stop_all(procs: list["subprocess.Popen[bytes]"], stop_grace: float) -> None:
@@ -99,16 +98,13 @@ def _stop_all(procs: list["subprocess.Popen[bytes]"], stop_grace: float) -> None
     for pgid in groups:
         _signal_group(pgid, signal.SIGKILL)
     for proc in procs:
-        try:
+        # nothing more can be done for an unkillable child
+        with suppress(Exception):
             proc.wait(timeout=5)
-        except Exception:  # nothing more can be done for an unkillable child
-            pass
         for stream in (proc.stdin,):
             if stream is not None:
-                try:
+                with suppress(OSError):
                     stream.close()
-                except OSError:
-                    pass
 
 
 def supervise(
