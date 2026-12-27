@@ -88,7 +88,9 @@ def test_an_error_names_the_entry_and_the_indexed_field() -> None:
     with pytest.raises(fm.FeatureMapError) as info:
         fm.parse(build(bad))
     text = str(info.value)
-    assert "home" in text and "reach[1]" in text and "goto" in text
+    assert "home" in text
+    assert "reach[1]" in text
+    assert "goto" in text
 
 
 def test_every_problem_is_listed() -> None:
@@ -97,7 +99,8 @@ def test_every_problem_is_listed() -> None:
     with pytest.raises(fm.FeatureMapError) as info:
         fm.parse(build(one, two))
     text = "\n".join(info.value.errors)
-    assert "one: landmarks" in text and "two: sources" in text
+    assert "one: landmarks" in text
+    assert "two: sources" in text
 
 
 def test_extra_keys_are_rejected_everywhere() -> None:
@@ -115,7 +118,8 @@ def test_to_walk_flow_is_the_reach_steps_then_one_expect_per_landmark() -> None:
     flow = entry_flow = fm.to_walk_flow(entry)
     assert entry_flow.mode == "demo"
     assert flow.scenario == entry.scenario == "profile"
-    assert flow.viewport == "360x640" and (flow.width, flow.height) == (360, 640)
+    assert flow.viewport == "360x640"
+    assert (flow.width, flow.height) == (360, 640)
     reach = len(entry.reach)
     assert flow.steps[:reach] == entry.reach
     expects = flow.steps[reach:]

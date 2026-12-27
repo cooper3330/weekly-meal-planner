@@ -50,7 +50,7 @@ def test_servings_divides(servings: int) -> None:
 
 @pytest.mark.parametrize("servings", [0, -1])
 def test_servings_zero_rejected(servings: int) -> None:
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="servings must be at least 1"):
         compute_nutrition([("rice", 100, Unit.g)], CAT, servings)
 
 

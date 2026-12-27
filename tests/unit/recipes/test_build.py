@@ -82,11 +82,11 @@ def test_title_from_meal() -> None:
 
 @pytest.mark.parametrize("servings", [0, -1])
 def test_invalid_servings(servings: int) -> None:
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="profile_servings must be at least 1"):
         build_recipe(MEAL, steps_for(), profile_servings=servings, catalog=CAT)
 
 
 def test_prep_over_total_is_refused() -> None:
     steps = RecipeSteps(prep_minutes=41, steps=steps_for().steps)
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="prep_minutes 41 is outside 0 to"):
         build_recipe(MEAL, steps, profile_servings=2, catalog=CAT)

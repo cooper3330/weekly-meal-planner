@@ -131,7 +131,8 @@ def test_two_flows_one_failing_prints_the_full_block_and_exits_1(
     text = captured.out + captured.err
     assert "FAIL b-bad" in text
     assert "step 2 (expect_text)" in text
-    assert "expected: the text 'x'" in text and "actual: not found" in text
+    assert "expected: the text 'x'" in text
+    assert "actual: not found" in text
     assert "console error: boom" in text
     assert "external request (aborted)" in text
     assert str(env.out / "b-bad") in text
@@ -159,7 +160,9 @@ def test_each_flow_gets_its_own_app_started_with_its_mode_and_scenario_then_stop
     assert env.run() == 0
     assert [e[0] for e in env.life.events] == ["start", "stop", "start", "stop"]
     names = [e[1] for e in env.life.events]
-    assert names[0] == names[1] and names[2] == names[3] and names[0] != names[2]
+    assert names[0] == names[1]
+    assert names[2] == names[3]
+    assert names[0] != names[2]
     assert [(s[1], s[2]) for s in env.life.starts] == [("empty", "demo"), ("profile", "demo")]
 
 

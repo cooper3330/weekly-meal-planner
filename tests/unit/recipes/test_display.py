@@ -25,5 +25,5 @@ def test_format_amount(quantity: float, shown: str) -> None:
 
 @pytest.mark.parametrize("bad", [-1.0, float("nan"), float("inf")])
 def test_format_amount_rejects_bad_values(bad: float) -> None:
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="quantity must be finite and not negative"):
         format_amount(bad)
