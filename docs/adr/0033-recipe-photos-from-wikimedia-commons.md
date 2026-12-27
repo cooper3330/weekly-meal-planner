@@ -60,8 +60,8 @@ Today P1 says "The only outbound call is to the Claude API". The spec proposes W
    - `generate_slate`, `fill_options`, `reroll_option` and the demo seed's planning calls stay photo-free. The planning tests and nutrition checks are untouched.
    - Options are looked up one at a time, in slate order.
    - The **first failure** (a `PhotoLookupError`) ends the run, and the remaining options are skipped.
-   - An empty result, or bytes Pillow refuses, is "no photo" for that option, not a failure, and the run goes on.
-   - No new lookup starts once **60 s** have passed in the run.
+   - An empty result, or bytes Pillow refuses, is "no photo" for that option, not a failure, and the run goes on. This follows the spec's own split: AC-17 lists "returns nothing, errors or times out" as separate outcomes, and the requirements name a "failed, slow or empty lookup". So AC-21's "stop after the first failure" applies to errors and timeouts, not to a search that found nothing.
+   - No new lookup starts once **60 s** have passed in the run. The requirements say a "slow lookup never blocks ... generating options", and this cap is what bounds a run of many slow but successful answers. AC-16 ("a photo source that answers") holds: a source answering at its normal speed fills 16 options in about 35 to 50 s, inside the cap (see Consequences). Only a source that is slow on every request leaves later options on the tile, the same outcome AC-17 gives a timeout.
    - `attach_photos` never raises for a lookup, image or file error. It logs one warning line per run (counts and the error type, never the response body) to the app log and returns.
    - The redirect to `/plan` happens whatever it returns. An option without a photo shows the plate tile and is never retried later.
 7. **Storage (AC-19, P10).**

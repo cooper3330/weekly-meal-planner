@@ -1,8 +1,8 @@
-# ADR 0032: One design system in the one stylesheet (Fresh Market), a bottom tab bar on every page, and no JavaScript
+# ADR 0032: One design system in the one stylesheet (Fresh Market), a bottom tab bar on every page, and JavaScript only for loading placeholders
 - Status: Proposed
 - Date: 2026-12-27
 - Amends: ADR 0024 and ADR 0026 (one sentence each: `/plan` may carry the tab bar's Groceries and Recipes links while the week is open, see Decision 6)
-- Builds on: ADR 0005 (server-rendered, one hand-written stylesheet, no build step, no external assets, works without JavaScript), ADR 0012 (Content-Security-Policy `default-src 'self'`)
+- Builds on: ADR 0005 (server-rendered, one hand-written stylesheet, no build step, no external assets, works without JavaScript, and "small, page-specific vanilla JS is allowed only as progressive enhancement"), ADR 0012 (Content-Security-Policy `default-src 'self'`)
 
 ## Context
 Issue #234 restyles every server-rendered page in the Fresh Market direction the owner chose. It adds a bottom tab bar, meal cards with a four-column nutrition strip, a sticky pick bar, a data-driven home page and grocery rows that can be checked off. It also adopts 19 UI rules ("How to unslop your UI"). The spec requires no change to what data is shown or how it is computed. Everything must keep working with JavaScript off, at 360 x 640, with 44 px tap targets, 16 px body text and WCAG AA contrast.
@@ -12,7 +12,7 @@ Some things the spec leaves to the plan, or that touch Accepted ADRs:
 - The tab bar puts links to `/grocery` and `/recipes` on `/plan` while the week is open. ADR 0024 and ADR 0026 say `/plan` shows no such link then, and three web tests enforce that.
 - The spec's open question on plate tiles: one generic drawing recoloured per meal, or a dish shape chosen by the model.
 - Whether checked-off grocery items are remembered.
-- What "placeholders hold the space" (AC-12) means when every flow works without JavaScript.
+- How to meet AC-12 ("while a slate loads or an option is rerolled, then placeholders of the final size hold the space and nothing below moves") and rule 7 ("generating shows placeholders of the final size") when every flow must also work without JavaScript (AC-9).
 
 ## Decision
 1. **Tokens and one skeleton (rules 10, 11, 17).** `src/mealplanner/web/static/app.css` stays the only stylesheet. It opens with a `:root` block of custom properties, which are the only place a colour or font size is written:
@@ -35,7 +35,8 @@ Some things the spec leaves to the plan, or that touch Accepted ADRs:
    - `tests/web/test_ui_rules.py` renders every page through `TestClient` and fails on:
      - an emoji or decorative glyph, scanned by Unicode ranges (U+2190 to U+2BFF, U+1F000 and up, and their `&#...;` entities such as today's `&#10003;`)
      - a `style=` attribute (the CSP blocks inline styles anyway)
-     - a `<script>`
+     - any `<script>` other than exactly `<script src="/static/app.js" defer></script>`, or that one on any page but `/plan` (Decision 8)
+     - a `<script>` with inline content, or any `on*=` event-handler attribute
      - a button whose label is "Submit", "OK", "Go" or "Send"
      - two links or buttons on one page with the same accessible name (the flow driver's locators are strict)
 3. **Icons and the plate tile (rule 12; settles the spec's plate-tile question).**
@@ -65,11 +66,30 @@ Some things the spec leaves to the plan, or that touch Accepted ADRs:
    - `input:checked + .row-text` strikes the text through and sets it to `--muted`. The muted text still meets AA, and is in the contrast table.
    - The item stays in its aisle. Nothing is posted or stored: the spec adds no data ("no new features or data"), so the ticks reset on reload.
    - Print hides the checkboxes and prints every item in plain black.
-8. **AC-12 without JavaScript.**
-   - Every media box (photo or tile) has a fixed `aspect-ratio: 8 / 5` (the spec's 4:2.5). Every `<img>` carries `width` and `height` attributes. The bars have reserved heights.
-   - Generating and replacing are full-page form posts: while one runs, the browser keeps the current page unchanged, and the response renders cards at their final size. Nothing loads into the page later, so nothing moves.
-   - A browser test measures it: zero cumulative layout shift (Chromium's `layout-shift` entries) on `/plan` with photos.
-   - No JavaScript skeleton swap is added. It would be the app's first script, for a moment the no-JS page already handles.
+8. **AC-12: loading placeholders of the final size, as a progressive enhancement (ADR 0005).**
+   - **The no-JavaScript base already holds the space.**
+     - Every media box (photo or tile) has a fixed `aspect-ratio: 8 / 5` (the spec's 4:2.5). Every `<img>` carries `width` and `height` attributes. The bars have reserved heights.
+     - Generating and replacing stay full-page form posts. With JavaScript off, the browser keeps the current page until the finished one replaces it, and every flow works (AC-9).
+   - **The script.**
+     - One hand-written file, `src/mealplanner/web/static/app.js`, shows the placeholders while a slate loads or an option is rerolled.
+     - Only `plan.html` loads it, as `<script src="/static/app.js" defer></script>`.
+     - It is served from the app's own `/static`, so the CSP (`default-src 'self'`) allows it and still blocks inline script. The CSP does not change.
+     - There is no inline script, no `on*=` attribute, no library and no build step.
+   - **One skeleton (rule 10).**
+     - The placeholder markup is server-rendered. `plan.html` holds one `<template id="card-placeholder">`: a `.card.is-placeholder` built from the same `.card`, `.card-media` box, strip and action row as a real card.
+     - Its text lines and strip are empty `--line` blocks, with no digits and no made-up text (rule 19).
+   - **Generate.** On submit of the generate form, the script reads the Lunches and Dinners counts from the form. It appends that many clones under "Lunches" and "Dinners" headings below the form. Nothing sits below the form except the fixed tab bar, so nothing moves.
+   - **Replace.** On submit of a card's Replace form, the script adds `is-loading` to that card. CSS sets the card's children to `visibility: hidden` and fills the same box with the placeholder look. `visibility` keeps the card's exact size, so the cards below do not move.
+   - **Safety.**
+     - The handler never removes or replaces the submitting `<form>`, because a disconnected form cancels its submission. It only adds classes and appends nodes.
+     - The region gets `aria-busy="true"`, the placeholders are `aria-hidden="true"`, and the visible "Generating can take a minute" text stays.
+     - On `pageshow` with `event.persisted` (back/forward cache), the script removes the placeholders and `is-loading`, so Back never shows a page stuck loading.
+     - Placeholders are static fills, with no shimmer, pulse, animation or transition (Decision 1, rule 13). So `prefers-reduced-motion` needs nothing extra.
+   - **Tests.**
+     - Web tests check the template: it reuses `.card` and `.card-media`, is `aria-hidden` and has no digits. They also check that only `/plan` carries the script tag, and that `GET /static/app.js` has a JavaScript content type (`nosniff` would block a wrong one).
+     - A browser test with JavaScript on holds the generate and replace POSTs open with Playwright routing. It checks that the lunch plus dinner count of placeholders appears, each with an 8:5 media box, and that the replaced card's box and the next card's top do not move. It also checks that the navigation still completes.
+     - A browser test with `java_script_enabled=False` generates and replaces with no script.
+     - A browser test measures zero cumulative layout shift (Chromium's `layout-shift` entries) on `/plan` with photos.
 9. **Home becomes a page with data.**
    - `GET /` reads the current week through `load_selection_view`, the same read as `/plan`.
    - It shows "This week", the week label, the picked count, the average per meal (`view.summary.average`), the primary action "Choose this week's meals" (to `/plan`), and the picks as full-row links: the recipe preview `/plan/options/{id}/recipe` while open, `/recipes/{id}` once confirmed.
@@ -83,12 +103,14 @@ Some things the spec leaves to the plan, or that touch Accepted ADRs:
 - **Hiding the Groceries and Recipes tabs while the week is open.** It keeps ADR 0024's wording, but the bar would change shape between states (rule 7) and the spec asks for four tabs on every page.
 - **Saving grocery ticks** (a form post per tick, or local storage). The first adds data and a table. The second needs JavaScript and is lost per device anyway. Neither is in the spec.
 - **A model-chosen plate shape.** See Decision 3.
-- **A small `app.js` that shows skeleton cards on submit.** Allowed by ADR 0005 as an enhancement, but not needed to meet AC-12 as defined above.
+- **No JavaScript, reading AC-12 as "nothing loads in later".** Full-page posts keep the old page until the new one arrives, so nothing moves. But the page would show no placeholders, and AC-12 and rule 7 ask for them in so many words. An ADR does not reword an approved acceptance criterion (P6).
+- **Placeholders without JavaScript** (redirect to an interim "generating" page that refreshes itself with `<meta http-equiv="refresh">`). It needs a background worker and a stored job state, for a moment a short script covers. The repeated reloads are also page loads the user did not ask for.
 
 ## Consequences
 - Every page changes, so every feature-map entry's `actions` (the old "Home" links), several `reach` steps ("This week's options" on home, "Recipes" on the confirmed plan) and `tests/flows/home.json` are updated by the tasks that change them.
 - The stylesheet test makes later styling stricter: a new colour, size or weight needs a token and, for text, a row in the contrast table.
 - Grocery ticks are not remembered. If the owner wants them kept, that is a new spec.
+- The app gets its first script, `app.js`. It is an enhancement only: every flow works with it off (AC-9). The UI-rules test keeps any later script to a same-origin file on the page that needs it.
 - The sticky pick bar and fixed tab bar cover the bottom of the viewport. The reserved padding and a browser test of the last card (AC-5) guard it, but a real phone's browser chrome is still a manual check (`docs/mobile-checklist.md`).
 
 ## Constitution check
@@ -96,5 +118,6 @@ Some things the spec leaves to the plan, or that touch Accepted ADRs:
 - P2 Nutrition transparent: the strip and the bars show only values computed in code (`display_nutrition`, `view.summary`); nothing is invented (rule 19).
 - P4 The user decides: no grocery list or week's recipes before confirmation. Only the tab links are newly allowed (Decision 6).
 - P7 Tests first, never weakened: the three narrowed tests keep every assertion about content and gain one about the tab bar.
-- P8 Simple over clever: no new dependency, no JavaScript, no build step.
+- P6 Spec before code: AC-12 and rule 7 are met as worded, with placeholders of the final size. No acceptance criterion is reinterpreted.
+- P8 Simple over clever: no new dependency and no build step. One small hand-written `app.js`, a progressive enhancement on `/plan` only, as ADR 0005 allows.
 - P10 One user first: no user data added.
