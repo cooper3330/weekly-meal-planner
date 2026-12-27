@@ -1,0 +1,100 @@
+# ADR 0032: One design system in the one stylesheet (Fresh Market), a bottom tab bar on every page, and no JavaScript
+- Status: Proposed
+- Date: 2026-12-27
+- Amends: ADR 0024 and ADR 0026 (one sentence each: `/plan` may carry the tab bar's Groceries and Recipes links while the week is open, see Decision 6)
+- Builds on: ADR 0005 (server-rendered, one hand-written stylesheet, no build step, no external assets, works without JavaScript), ADR 0012 (Content-Security-Policy `default-src 'self'`)
+
+## Context
+Issue #234 restyles every server-rendered page in the Fresh Market direction the owner chose. It adds a bottom tab bar, meal cards with a four-column nutrition strip, a sticky pick bar, a data-driven home page and grocery rows that can be checked off. It also adopts 19 UI rules ("How to unslop your UI"). The spec requires no change to what data is shown or how it is computed. Everything must keep working with JavaScript off, at 360 x 640, with 44 px tap targets, 16 px body text and WCAG AA contrast.
+
+Some things the spec leaves to the plan, or that touch Accepted ADRs:
+- How the rules are enforced, so a later change cannot quietly break them (AC-8, AC-11, AC-14).
+- The tab bar puts links to `/grocery` and `/recipes` on `/plan` while the week is open. ADR 0024 and ADR 0026 say `/plan` shows no such link then, and three web tests enforce that.
+- The spec's open question on plate tiles: one generic drawing recoloured per meal, or a dish shape chosen by the model.
+- Whether checked-off grocery items are remembered.
+- What "placeholders hold the space" (AC-12) means when every flow works without JavaScript.
+
+## Decision
+1. **Tokens and one skeleton (rules 10, 11, 17).** `src/mealplanner/web/static/app.css` stays the only stylesheet. It opens with a `:root` block of custom properties, which are the only place a colour or font size is written:
+   - Colours: `--green` `#12402B`, `--lime` `#C6F36B`, the off-white `--ground`, `--card` (white), `--ink`, `--muted`, `--line` and `--danger`. The task picks the exact neutral values; the contrast test (Decision 2) decides whether they pass.
+   - Font sizes: `--fs-small` 13px, `--fs-body` 16px, `--fs-title` 20px, `--fs-display` 32px. Weights are 400 and 700 only.
+   - Spacing steps, and the two reserved bar heights `--tabbar-h` and `--pickbar-h`.
+   - One page frame in `base.html` (title, content, tab bar), one `.card`, one `.row`, and one `.button` with a primary (filled) and a secondary (outline) variant. Every page and every placeholder reuses them.
+   - Existing class hooks that tests and templates rely on (`button.confirm`, `button.pick`, `.aisle`, `.item`, `data-nutrient`, `data-summary` and the others) are kept. They are added to the shared rule's selector list rather than renamed, so the tests that pin them keep passing unchanged.
+   - Flat fills and 1px borders only: no `box-shadow`, no gradients, no animation or transition (so `prefers-reduced-motion` needs no special case), and one visible `:focus-visible` outline style for every control.
+   - `body` stays at 16px. 13px is only for the small labels under the nutrition numbers and the tab labels.
+2. **The rules are tests, not taste.** Two offline tests run in `make check`.
+   - `tests/unit/web/test_stylesheet.py` parses `app.css` and fails on:
+     - a `font-size` that is not one of the four tokens
+     - a `font-weight` other than 400 or 700
+     - `box-shadow` or `gradient(`
+     - `text-transform: uppercase`
+     - `border-left`, `border-right`, `border-inline-start` or `border-inline-end` (rule 1: a card has a full outline or none). `border-top` and `border-bottom` are allowed only as `1px solid var(--line)`, the neutral row divider real grocery lists use.
+     - a colour literal outside `:root`
+   - The same test file holds the **contrast table**: every text-on-background token pair the stylesheet uses (for example `--ink` on `--ground`, `--ink` on `--card`, `--muted` on `--card`, `--green` on `--lime`, `--lime` on `--green`, `--card` on `--green`, `--danger` on `--card`, and the greyed checked-off grocery text on `--card`). It computes WCAG 2.x contrast from the parsed `:root` values: 4.5:1, or 3:1 for 24px+ text and for control outlines (WCAG 1.4.11). A new pair in the CSS is added to the table in the same PR. The reviewer checks that the table matches the CSS.
+   - `tests/web/test_ui_rules.py` renders every page through `TestClient` and fails on:
+     - an emoji or decorative glyph, scanned by Unicode ranges (U+2190 to U+2BFF, U+1F000 and up, and their `&#...;` entities such as today's `&#10003;`)
+     - a `style=` attribute (the CSP blocks inline styles anyway)
+     - a `<script>`
+     - a button whose label is "Submit", "OK", "Go" or "Send"
+     - two links or buttons on one page with the same accessible name (the flow driver's locators are strict)
+3. **Icons and the plate tile (rule 12; settles the spec's plate-tile question).**
+   - One inline-SVG icon set lives as Jinja macros in `templates/_icons.html`: check, plus, home, basket, book, person, clock. Inline `<svg>` markup is not a fetched resource, so the CSP is unaffected. Icons are `aria-hidden="true"`; the text label beside each one carries the meaning.
+   - The fallback tile is **one generic plate drawing** (an SVG partial) recoloured by class. There are six classes `.tile-0` to `.tile-5`, chosen by `option_id % 6` in code.
+   - No model call, no schema change, and no inline style. The same meal keeps its colour across reloads.
+   - A model-chosen dish shape was not adopted: it would need a schema field, a prompt change and validation (P5) for decoration only.
+4. **Tab bar and pick bar without JavaScript.**
+   - The tab bar is `<nav class="tabbar" aria-label="Main">` in `base.html`, fixed to the bottom with the reserved height `--tabbar-h`. It has four links: This week (`/`), Groceries (`/grocery`), Recipes (`/recipes`), Profile (`/profile`).
+   - Each page template sets `{% set tab = "week" %}` (or `"groceries"`, `"recipes"`, `"profile"`). The current tab gets `aria-current="page"` and differs by more than colour: a filled indicator plus bold text.
+   - The "Home" text links on the pages go; the tab bar replaces them.
+   - In-page links may not repeat a tab's name. The confirmed `/plan`'s "Recipes" link becomes "This week's recipes".
+   - On the open `/plan`, the pick bar is `position: sticky; bottom: var(--tabbar-h)`. It shows "N meals picked", the four totals and a "Review picks" link to `#summary`. N and the totals come from `view.summary`, the same computation as the summary section.
+   - `main` gets `padding-bottom` equal to both bar heights, so the last card is never hidden (AC-5).
+5. **Content stays; it moves (rules 2 and 5, "no change to what data is shown").**
+   - The card shows the photo or tile, the name, the description, one plain line ("30 min, quick, high protein": cook time then tags, comma-separated, no chips), the nutrition strip, and the actions.
+   - The ingredients and "Written for N servings" move into a native `<details><summary>Ingredients</summary>` on the card. They are still on the page with JavaScript off, and nothing is a modal (rule 3).
+   - "per serving" is said once per page, above the cards, not on every card. The recipe pages keep their own "per serving" text.
+6. **Tab links on `/plan` while the week is open (amends ADR 0024 and ADR 0026).**
+   - Those ADRs say `/plan` shows no grocery link and no `/recipes` link while the week is open. That sentence now reads: **apart from the tab bar's own two links**.
+   - Constitution P4 and #8 AC-4 are about what is *generated*: "no grocery list exists" before confirmation, and the only recipes are previews the user asked for. That does not change. `/grocery` already answers an open week with "Confirm your week's meals to get a grocery list", and `/recipes` with "Confirm your week's plan to get recipes". Neither generates anything.
+   - The three tests are **narrowed, not deleted**: `test_no_downstream_links_while_open` (`tests/web/test_plan_confirm.py`), `test_plan_open_still_has_no_downstream_links` (`tests/web/test_recipe_preview.py`) and `test_plan_no_grocery_link_while_open` (`tests/web/test_grocery.py`).
+     - Each removes exactly the `<nav class="tabbar" aria-label="Main">...</nav>` block before its existing checks, which stay as they are.
+     - Each also asserts that the removed block holds exactly the four tab links and nothing else, so the exemption cannot hide grocery content, step text or a recipe form.
+7. **Grocery check-off is browser-only state (AC-15).**
+   - Each grocery row is a `<label class="row">` wrapping a 44px checkbox and the item text. A tap anywhere on the row toggles it (AC-13).
+   - `input:checked + .row-text` strikes the text through and sets it to `--muted`. The muted text still meets AA, and is in the contrast table.
+   - The item stays in its aisle. Nothing is posted or stored: the spec adds no data ("no new features or data"), so the ticks reset on reload.
+   - Print hides the checkboxes and prints every item in plain black.
+8. **AC-12 without JavaScript.**
+   - Every media box (photo or tile) has a fixed `aspect-ratio: 8 / 5` (the spec's 4:2.5). Every `<img>` carries `width` and `height` attributes. The bars have reserved heights.
+   - Generating and replacing are full-page form posts: while one runs, the browser keeps the current page unchanged, and the response renders cards at their final size. Nothing loads into the page later, so nothing moves.
+   - A browser test measures it: zero cumulative layout shift (Chromium's `layout-shift` entries) on `/plan` with photos.
+   - No JavaScript skeleton swap is added. It would be the app's first script, for a moment the no-JS page already handles.
+9. **Home becomes a page with data.**
+   - `GET /` reads the current week through `load_selection_view`, the same read as `/plan`.
+   - It shows "This week", the week label, the picked count, the average per meal (`view.summary.average`), the primary action "Choose this week's meals" (to `/plan`), and the picks as full-row links: the recipe preview `/plan/options/{id}/recipe` while open, `/recipes/{id}` once confirmed.
+   - With no profile or no slate it shows an empty state with the same primary action.
+   - No new computation and no new route.
+
+## Alternatives considered
+- **A CSS framework or utility classes.** Rejected by ADR 0005, and it would bring many font sizes and shadows the rules forbid.
+- **Checking the rules by eye in review only.** The rules are exact enough to test, and a test keeps holding after this feature ships.
+- **Contrast checked in the browser on every element.** More complete, but slow and flaky to keep in `make check`. The token pair table is exact for a token-only stylesheet, which the same test enforces.
+- **Hiding the Groceries and Recipes tabs while the week is open.** It keeps ADR 0024's wording, but the bar would change shape between states (rule 7) and the spec asks for four tabs on every page.
+- **Saving grocery ticks** (a form post per tick, or local storage). The first adds data and a table. The second needs JavaScript and is lost per device anyway. Neither is in the spec.
+- **A model-chosen plate shape.** See Decision 3.
+- **A small `app.js` that shows skeleton cards on submit.** Allowed by ADR 0005 as an enhancement, but not needed to meet AC-12 as defined above.
+
+## Consequences
+- Every page changes, so every feature-map entry's `actions` (the old "Home" links), several `reach` steps ("This week's options" on home, "Recipes" on the confirmed plan) and `tests/flows/home.json` are updated by the tasks that change them.
+- The stylesheet test makes later styling stricter: a new colour, size or weight needs a token and, for text, a row in the contrast table.
+- Grocery ticks are not remembered. If the owner wants them kept, that is a new spec.
+- The sticky pick bar and fixed tab bar cover the bottom of the viewport. The reserved padding and a browser test of the last card (AC-5) guard it, but a real phone's browser chrome is still a manual check (`docs/mobile-checklist.md`).
+
+## Constitution check
+- P1 Local first: no external assets; icons are inline markup. The photos are ADR 0033.
+- P2 Nutrition transparent: the strip and the bars show only values computed in code (`display_nutrition`, `view.summary`); nothing is invented (rule 19).
+- P4 The user decides: no grocery list or week's recipes before confirmation. Only the tab links are newly allowed (Decision 6).
+- P7 Tests first, never weakened: the three narrowed tests keep every assertion about content and gain one about the tab bar.
+- P8 Simple over clever: no new dependency, no JavaScript, no build step.
+- P10 One user first: no user data added.
