@@ -9,10 +9,10 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from fixture_server import Server
 
 from agentbrowser import __main__ as cli
 from agentbrowser import lifecycle
+from tests.e2e.fixture_server import Server
 
 
 def _browse(tmp_path: Path, url: str, steps: list[dict[str, Any]]) -> tuple[int, Path]:

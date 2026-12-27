@@ -7,7 +7,7 @@ from mealplanner.planning.models import MealOption, Rejection
 from mealplanner.recipes.checks import check_recipe
 from mealplanner.recipes.models import RecipeSteps
 from mealplanner.recipes.schema import RecipeDraft, RecipeStep, recipe_draft_model
-from recipes.recipe_support import CAT, make_meal, payload_with_text, valid_payload
+from tests.unit.recipes.recipe_support import CAT, make_meal, payload_with_text, valid_payload
 
 MEAL = make_meal()
 

@@ -117,7 +117,7 @@ def test_other_fields_remain_strict() -> None:
 
 def test_frozen() -> None:
     with pytest.raises(ValidationError):
-        make().servings = 3  # type: ignore[misc]
+        make().servings = 3
 
 
 def test_preferences_trimmed_and_newlines_normalized() -> None:

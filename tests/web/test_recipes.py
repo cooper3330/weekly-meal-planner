@@ -8,8 +8,6 @@ from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
-from plan_support import CAT, ROOT, plain_batch
-from test_plan_selection import DAY_NAMES, FORBIDDEN, OWNER, db
 
 from mealplanner.app import create_app
 from mealplanner.config import load_settings
@@ -22,6 +20,8 @@ from mealplanner.planning.week import week_start_for
 from mealplanner.profile.models import DEFAULT_PROFILE
 from mealplanner.profile.store import save_profile
 from mealplanner.recipes.display import format_amount
+from tests.web.plan_support import CAT, OWNER, ROOT, db, plain_batch
+from tests.web.test_plan_selection import DAY_NAMES, FORBIDDEN
 
 THURSDAY = datetime(2026, 10, 29, 12, 0, 0, tzinfo=UTC)
 WEEK = week_start_for(THURSDAY.astimezone().date())
@@ -56,7 +56,7 @@ def steps_payload(meal: Any, marker: str, *, prep: int = 10) -> dict[str, Any]:
 
 def set_llm(client: TestClient, responses: list[Any]) -> FakeLLMClient:
     fake = FakeLLMClient(responses)
-    client.app.state.llm_client = fake  # type: ignore[attr-defined]
+    client.app.state.llm_client = fake  # type: ignore[attr-defined]  # app.state is dynamic
     return fake
 
 
@@ -101,7 +101,7 @@ def option_id(tmp_path: Path, name: str) -> int:
         ).fetchall()
     finally:
         conn.close()
-    return next(r["id"] for r in rows if f'"{name}"' in r["data"])
+    return int(next(r["id"] for r in rows if f'"{name}"' in r["data"]))
 
 
 def pick_confirm(client: TestClient, tmp_path: Path, *names: str) -> None:
@@ -135,7 +135,7 @@ def generate(client: TestClient) -> None:
 
 
 def calls(client: TestClient) -> int:
-    return len(client.app.state.llm_client.calls)  # type: ignore[attr-defined]
+    return len(client.app.state.llm_client.calls)  # type: ignore[attr-defined]  # app.state is dynamic
 
 
 def li_texts(html: str, css_class: str) -> list[str]:

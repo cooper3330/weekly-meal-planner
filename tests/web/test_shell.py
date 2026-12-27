@@ -108,6 +108,6 @@ def test_entrypoint_uses_loopback(monkeypatch: pytest.MonkeyPatch) -> None:
     entry.main()
     assert len(calls) == 1
     kwargs = calls[0][1]
+    assert kwargs["host"] != "0.0.0.0"
     assert kwargs["host"] == "127.0.0.1"
     assert kwargs["port"] == 8123
-    assert kwargs["host"] != "0.0.0.0"

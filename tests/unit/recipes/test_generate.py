@@ -9,7 +9,7 @@ from mealplanner.nutrition.exclusions import ExclusionTerm
 from mealplanner.recipes.errors import RecipeGenerationError
 from mealplanner.recipes.generate import generate_recipe_steps
 from mealplanner.recipes.models import RecipeSteps
-from recipes.recipe_support import CAT, make_meal, payload_with_text, valid_payload
+from tests.unit.recipes.recipe_support import CAT, make_meal, payload_with_text, valid_payload
 
 MEAL = make_meal()
 PEANUTS = frozenset({ExclusionTerm.peanuts})

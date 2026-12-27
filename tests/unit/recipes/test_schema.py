@@ -7,7 +7,7 @@ from mealplanner.llm.client import Request, Response
 from mealplanner.llm.errors import LLMOutputError
 from mealplanner.llm.fake import FakeLLMClient
 from mealplanner.recipes.schema import RecipeDraft, recipe_draft_model
-from recipes.recipe_support import (
+from tests.unit.recipes.recipe_support import (
     CAT,
     make_meal,
     meal_ids,
@@ -70,7 +70,7 @@ def test_long_step_id_is_cut_to_64_characters() -> None:
 
 
 def test_non_string_step_id_fails_cleanly() -> None:
-    payload = payload_with_text(MEAL, "Stir it.", ids=[7])  # type: ignore[list-item]
+    payload = payload_with_text(MEAL, "Stir it.", ids=[7])  # type: ignore[list-item]  # an int id on purpose
     with pytest.raises(ValidationError):
         recipe_draft_model(MEAL, catalog=CAT).model_validate(payload)
 
@@ -90,7 +90,7 @@ def test_prep_bounds() -> None:
         assert model.model_validate(valid_payload(MEAL, prep=ok)).prep_minutes == ok
     for bad in (-1, cook + 1, True, 2.5):
         with pytest.raises(ValidationError):
-            model.model_validate(valid_payload(MEAL, prep=bad))  # type: ignore[arg-type]
+            model.model_validate(valid_payload(MEAL, prep=bad))  # type: ignore[arg-type]  # a bad prep value on purpose
 
 
 @pytest.mark.parametrize(
@@ -238,6 +238,6 @@ def test_invalid_then_valid_succeeds_with_error_text_in_second_request() -> None
         output=recipe_draft_model(MEAL, catalog=CAT),
         max_tokens=500,
     )
-    assert draft.prep_minutes == 10  # type: ignore[attr-defined]
+    assert draft.prep_minutes == 10
     assert len(fake.requests) == 2
     assert "states an amount" in str(fake.requests[1].messages)

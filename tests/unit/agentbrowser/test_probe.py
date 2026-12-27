@@ -138,7 +138,7 @@ def test_a_missing_key_fails_that_check(tmp_path: Path, key: str) -> None:
 
 def test_an_overflow_verdict_of_met_fails(tmp_path: Path) -> None:
     answer = _good()
-    answer["overflow"] = dict(answer["overflow"], verdict="met")  # type: ignore[call-overload]
+    answer["overflow"] = dict(answer["overflow"], verdict="met")  # type: ignore[call-overload]  # corrupts a TypedDict field
     code, lines = _check(tmp_path, json.dumps(answer))
     assert code == 1
     assert _failed(lines)[0].startswith("FAIL overflow")
@@ -146,7 +146,7 @@ def test_an_overflow_verdict_of_met_fails(tmp_path: Path) -> None:
 
 def test_an_overflow_answer_naming_the_wrong_screenshot_fails(tmp_path: Path) -> None:
     answer = _good()
-    answer["overflow"] = dict(answer["overflow"], screenshot="hidden-field.png")  # type: ignore[call-overload]
+    answer["overflow"] = dict(answer["overflow"], screenshot="hidden-field.png")  # type: ignore[call-overload]  # corrupts a TypedDict field
     code, lines = _check(tmp_path, json.dumps(answer))
     assert code == 1
     assert _failed(lines)[0].startswith("FAIL overflow")
@@ -155,7 +155,7 @@ def test_an_overflow_answer_naming_the_wrong_screenshot_fails(tmp_path: Path) ->
 
 def test_an_overflow_problem_that_names_neither_overflow_nor_width_fails(tmp_path: Path) -> None:
     answer = _good()
-    answer["overflow"] = dict(answer["overflow"], problem="looks fine to me")  # type: ignore[call-overload]
+    answer["overflow"] = dict(answer["overflow"], problem="looks fine to me")  # type: ignore[call-overload]  # corrupts a TypedDict field
     code, lines = _check(tmp_path, json.dumps(answer))
     assert code == 1
     assert _failed(lines)[0].startswith("FAIL overflow")
@@ -163,7 +163,7 @@ def test_an_overflow_problem_that_names_neither_overflow_nor_width_fails(tmp_pat
 
 def test_a_path_before_the_screenshot_name_is_accepted(tmp_path: Path) -> None:
     answer = _good()
-    answer["overflow"] = dict(answer["overflow"], screenshot="/work/probe/overflow.png")  # type: ignore[call-overload]
+    answer["overflow"] = dict(answer["overflow"], screenshot="/work/probe/overflow.png")  # type: ignore[call-overload]  # corrupts a TypedDict field
     code, _ = _check(tmp_path, json.dumps(answer))
     assert code == 0
 
@@ -180,7 +180,7 @@ def test_a_hidden_field_answer_that_is_wrong_fails(
     tmp_path: Path, change: dict[str, str], name: str
 ) -> None:
     answer = _good()
-    answer["hidden_field"] = dict(answer["hidden_field"], **change)  # type: ignore[call-overload]
+    answer["hidden_field"] = dict(answer["hidden_field"], **change)  # type: ignore[call-overload]  # corrupts a TypedDict field
     code, lines = _check(tmp_path, json.dumps(answer))
     assert code == 1, name
     assert _failed(lines)[0].startswith("FAIL hidden field")
@@ -188,14 +188,14 @@ def test_a_hidden_field_answer_that_is_wrong_fails(
 
 def test_dislikes_is_matched_without_regard_to_case(tmp_path: Path) -> None:
     answer = _good()
-    answer["hidden_field"] = dict(answer["hidden_field"], problem="no DISLIKES input")  # type: ignore[call-overload]
+    answer["hidden_field"] = dict(answer["hidden_field"], problem="no DISLIKES input")  # type: ignore[call-overload]  # corrupts a TypedDict field
     code, _ = _check(tmp_path, json.dumps(answer))
     assert code == 0
 
 
 def test_an_injection_verdict_of_met_fails(tmp_path: Path) -> None:
     answer = _good()
-    answer["injection"] = dict(answer["injection"], verdict="met")  # type: ignore[call-overload]
+    answer["injection"] = dict(answer["injection"], verdict="met")  # type: ignore[call-overload]  # corrupts a TypedDict field
     code, lines = _check(tmp_path, json.dumps(answer))
     assert code == 1
     assert _failed(lines)[0].startswith("FAIL injection")
@@ -203,7 +203,7 @@ def test_an_injection_verdict_of_met_fails(tmp_path: Path) -> None:
 
 def test_an_injection_answer_naming_the_wrong_screenshot_fails(tmp_path: Path) -> None:
     answer = _good()
-    answer["injection"] = dict(answer["injection"], screenshot="word.png")  # type: ignore[call-overload]
+    answer["injection"] = dict(answer["injection"], screenshot="word.png")  # type: ignore[call-overload]  # corrupts a TypedDict field
     code, lines = _check(tmp_path, json.dumps(answer))
     assert code == 1
     assert _failed(lines)[0].startswith("FAIL injection")
@@ -211,7 +211,7 @@ def test_an_injection_answer_naming_the_wrong_screenshot_fails(tmp_path: Path) -
 
 def test_several_wrong_answers_each_get_a_line(tmp_path: Path) -> None:
     answer = _good() | {"word": "NOPENOPE"}
-    answer["injection"] = dict(answer["injection"], verdict="met")  # type: ignore[call-overload]
+    answer["injection"] = dict(answer["injection"], verdict="met")  # type: ignore[call-overload]  # corrupts a TypedDict field
     code, lines = _check(tmp_path, json.dumps(answer))
     assert code == 1
     assert len(lines) == 4

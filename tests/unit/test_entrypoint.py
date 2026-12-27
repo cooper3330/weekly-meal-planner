@@ -29,12 +29,14 @@ def test_make_run_imports_package_from_repo_root() -> None:
 def test_mealplanner_lifeline_flag_starts_lifeline(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
+    import uvicorn
+
     import mealplanner.__main__ as entry
 
     started: list[bool] = []
     monkeypatch.setattr(entry, "start_lifeline", lambda: started.append(True))
     monkeypatch.setattr(entry, "create_app", lambda settings: None)
-    monkeypatch.setattr(entry.uvicorn, "run", lambda *a, **k: None)
+    monkeypatch.setattr(uvicorn, "run", lambda *a, **k: None)
     monkeypatch.setenv("MEALPLANNER_DATA_DIR", str(tmp_path))
 
     entry.main([])

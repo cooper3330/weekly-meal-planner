@@ -6,9 +6,6 @@ from datetime import timedelta
 from pathlib import Path
 from typing import Any
 
-from planning.slate_support import CAT as PCAT
-from planning.slate_support import NOW, WEEK, good_slate_responses, migrated
-
 from mealplanner.db.connection import connect
 from mealplanner.llm.fake import FakeLLMClient
 from mealplanner.nutrition.catalog import load_catalog
@@ -23,6 +20,8 @@ from mealplanner.planning.selection import (
 )
 from mealplanner.profile.models import DEFAULT_PROFILE
 from mealplanner.profile.store import save_profile
+from tests.unit.planning.slate_support import CAT as PCAT
+from tests.unit.planning.slate_support import NOW, WEEK, good_slate_responses, migrated
 
 ROOT = Path(__file__).resolve().parents[3]
 CAT = load_catalog(ROOT / "tests" / "fixtures" / "catalog" / "recipes.csv")
@@ -79,7 +78,15 @@ def valid_payload(meal: MealOption, *, prep: int = 10) -> dict[str, Any]:
     }
 
 
-def payload_with_text(meal: MealOption, text: str, *, ids: Sequence[str] | None = None) -> Any:
+def oid(meal: MealOption) -> int:
+    """The stored option's id (a meal read back from the database always has one)."""
+    assert meal.option_id is not None
+    return meal.option_id
+
+
+def payload_with_text(
+    meal: MealOption, text: str, *, ids: Sequence[str] | None = None
+) -> dict[str, Any]:
     """A valid payload whose second step has ``text`` (and optionally these ids)."""
     payload = valid_payload(meal)
     payload["steps"][1] = {"text": text, "ingredient_ids": list(ids or [])}

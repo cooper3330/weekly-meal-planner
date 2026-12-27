@@ -14,10 +14,10 @@ from agentbrowser import feature_map, lifecycle, runner
 from agentbrowser.evidence import FlowResult, StepResult
 from agentbrowser.flow import Flow
 
-HOME = [{"goto": "/"}]
-PROFILE = [*HOME, {"click": {"role": "link", "name": "Your profile"}}]
-EDIT = [*PROFILE, {"click": {"role": "link", "name": "Edit"}}]
-VERSION = [
+HOME: list[dict[str, Any]] = [{"goto": "/"}]
+PROFILE: list[dict[str, Any]] = [*HOME, {"click": {"role": "link", "name": "Your profile"}}]
+EDIT: list[dict[str, Any]] = [*PROFILE, {"click": {"role": "link", "name": "Edit"}}]
+VERSION: list[dict[str, Any]] = [
     *PROFILE,
     {"click": {"role": "link", "name": "History"}},
     {"click": {"role": "link", "name": "Version 1"}},

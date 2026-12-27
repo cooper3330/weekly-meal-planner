@@ -5,8 +5,6 @@ from datetime import timedelta
 from pathlib import Path
 
 import pytest
-from slate_support import CAT, MIGRATIONS, NOW, WEEK, migrated
-from test_selection_picks import NO_SOY, add_second_user, ids, make_slate, view
 
 from mealplanner.db.connection import connect
 from mealplanner.db.migrate import apply_migrations
@@ -31,6 +29,8 @@ from mealplanner.planning.selection import (
 )
 from mealplanner.profile.models import DEFAULT_PROFILE
 from mealplanner.profile.store import save_profile
+from tests.unit.planning.slate_support import CAT, MIGRATIONS, NOW, WEEK, migrated
+from tests.unit.planning.test_selection_picks import NO_SOY, add_second_user, ids, make_slate, view
 
 LATER = NOW + timedelta(minutes=5)
 LATEST = NOW + timedelta(minutes=10)
