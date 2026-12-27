@@ -8,13 +8,13 @@ import sys
 from pathlib import Path
 
 import pytest
-from test_lifecycle import STUB_EXIT, STUB_OK, _factory, _tmp_dirs
 
 from agentbrowser import lifecycle
 from mealplanner.app import DB_FILENAME
 from mealplanner.db import connect
 from mealplanner.demo import DEMO_OWNER
 from mealplanner.profile.store import get_current_profile
+from tests.unit.agentbrowser.test_lifecycle import STUB_EXIT, STUB_OK, _factory, _tmp_dirs
 
 PROMPT = (
     "Reply with JSON.\n\n"

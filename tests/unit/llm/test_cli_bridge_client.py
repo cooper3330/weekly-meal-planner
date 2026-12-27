@@ -20,7 +20,7 @@ SYSTEM = "SYSTEM-SENTINEL-plan meals"
 USER = "USER-SENTINEL-i like soup"
 STDOUT_SENTINEL = "STDOUT-SENTINEL-secret-output"
 SENTINELS = (TOKEN, SYSTEM, USER, STDOUT_SENTINEL)
-GOOD = {"name": "Soup", "servings": 2}
+GOOD: dict[str, Any] = {"name": "Soup", "servings": 2}
 FIXTURES = json.loads(
     (Path(__file__).parents[2] / "fixtures" / "llm" / "invalid_payloads.json").read_text()
 )

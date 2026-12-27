@@ -29,7 +29,7 @@ select = ["E", "F", "I", "B", "UP", "RUF100", "PGH", "PT"]
 [tool.mypy]
 strict = true
 enable_error_code = ["ignore-without-code"]
-files = ["src"]
+files = ["src", "tests"]
 mypy_path = "src"
 
 [tool.pytest.ini_options]

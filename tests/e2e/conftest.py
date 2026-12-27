@@ -1,7 +1,8 @@
 from collections.abc import Iterator
 
 import pytest
-from fixture_server import Server
+
+from tests.e2e.fixture_server import Server
 
 
 @pytest.fixture

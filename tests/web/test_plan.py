@@ -8,7 +8,6 @@ from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
-from plan_support import CAT, batch, good_slate, option, plain_batch
 
 from mealplanner.app import DB_FILENAME, create_app
 from mealplanner.config import load_settings
@@ -20,6 +19,7 @@ from mealplanner.planning.models import MealType
 from mealplanner.planning.store import get_slate
 from mealplanner.profile.models import DEFAULT_PROFILE, Profile
 from mealplanner.profile.store import save_profile
+from tests.web.plan_support import CAT, batch, good_slate, option, plain_batch
 
 OWNER = {"Tailscale-User-Login": "owner@example.com", "Sec-Fetch-Site": "same-origin"}
 THURSDAY = datetime(2026, 10, 29, 12, 0, 0, tzinfo=UTC)

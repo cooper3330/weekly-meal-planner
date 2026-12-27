@@ -8,7 +8,7 @@ from typing import Any
 import pytest
 
 from agentbrowser import __main__ as cli
-from agentbrowser import flow, runner
+from agentbrowser import flow, lifecycle, runner
 from agentbrowser.evidence import FlowResult, write_summary
 
 OK = [{"issue": 99, "criteria": ["AC-4"]}]
@@ -114,7 +114,7 @@ def test_e2e_prints_coverage_before_running_and_writes_it_to_the_summary(
     class Life:
         def start(self, *a: Any, **k: Any) -> Any:
             order.append("start")
-            raise runner.lifecycle.LifecycleError("no app")
+            raise lifecycle.LifecycleError("no app")
 
         def stop(self, name: str) -> None:
             pass

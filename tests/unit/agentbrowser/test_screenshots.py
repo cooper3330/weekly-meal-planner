@@ -123,7 +123,7 @@ def _run(
         "http://127.0.0.1:9",
         out,
         name="demo",
-        browser=browser,  # type: ignore[arg-type]
+        browser=browser,  # type: ignore[arg-type]  # a fake stands in for the browser
         rel_dir=rel_dir,
         budget=budget,
     )
@@ -275,7 +275,7 @@ def test_no_step_starts_after_the_time_limit(tmp_path: Path) -> None:
                 now[0] += 400.0  # each screenshot takes 400 s of fake time
                 return real(**kw)
 
-            self.page.screenshot = shot  # type: ignore[method-assign]
+            self.page.screenshot = shot  # type: ignore[method-assign]  # time the fake page's screenshots
             return ctx
 
     out = tmp_path / "out" / "demo"
@@ -285,8 +285,8 @@ def test_no_step_starts_after_the_time_limit(tmp_path: Path) -> None:
         "http://127.0.0.1:9",
         out,
         name="demo",
-        browser=browser,
-        budget=budget,  # type: ignore[arg-type]
+        browser=browser,  # type: ignore[arg-type]  # a fake stands in for the browser
+        budget=budget,
     )
     assert budget.cut_off == "time"
     assert [s.screenshot for s in result.steps] == ["demo/01-goto.png", "demo/02-goto.png"]

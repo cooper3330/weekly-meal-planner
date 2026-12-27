@@ -3,7 +3,6 @@ from collections.abc import Iterator
 from pathlib import Path
 
 import pytest
-from slate_support import CAT, DINNER_START, NOW, WEEK, batch, open_db, option, plain_batch
 
 from mealplanner.llm.fake import FakeLLMClient
 from mealplanner.nutrition.compute import compute_nutrition
@@ -15,6 +14,16 @@ from mealplanner.planning.store import get_slate
 from mealplanner.planning.view import load_slate_view
 from mealplanner.profile.models import DEFAULT_PROFILE
 from mealplanner.profile.store import save_profile
+from tests.unit.planning.slate_support import (
+    CAT,
+    DINNER_START,
+    NOW,
+    WEEK,
+    batch,
+    open_db,
+    option,
+    plain_batch,
+)
 
 
 @pytest.fixture

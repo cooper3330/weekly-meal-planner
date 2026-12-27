@@ -10,11 +10,11 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from fixture_server import Server as _Server
-from publisher_rules import problems
 
 from agentbrowser import __main__ as cli
 from agentbrowser import evidence, lifecycle, runner
+from tests.e2e.fixture_server import Server as _Server
+from tests.e2e.publisher_rules import problems
 
 PROVES = {"proves": [{"issue": 1, "criteria": ["AC-2"]}]}
 HOME = lifecycle.REPO_ROOT / "tests" / "flows" / "home.json"

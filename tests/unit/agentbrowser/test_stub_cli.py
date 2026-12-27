@@ -20,7 +20,7 @@ from mealplanner.planning.schema import option_batch_model
 from mealplanner.profile.models import Profile
 
 PROFILE = Profile(
-    exclusions=[],
+    exclusions=frozenset(),
     servings=2,
     max_cook_minutes=40,
     skill="intermediate",
@@ -103,7 +103,7 @@ def test_the_envelope_is_accepted_by_the_cli_bridge_client(
         output=model,
         max_tokens=100,
     )
-    assert len(answer.options) == 2  # type: ignore[attr-defined]
+    assert len(answer.options) == 2  # type: ignore[attr-defined]  # the answer is a model built at run time
 
 
 def test_unknown_schema_exits_non_zero_like_a_cli_error(

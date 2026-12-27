@@ -10,10 +10,10 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from fixture_server import Server as _Server
 
 from agentbrowser import __main__ as cli
 from agentbrowser import lifecycle
+from tests.e2e.fixture_server import Server as _Server
 
 
 def _png_size(path: Path) -> tuple[int, int]:
@@ -118,7 +118,10 @@ def test_external_request_is_aborted_recorded_and_fails(
 def test_missing_button_lists_what_the_page_offered(
     site: _Server, tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    steps = [{"goto": "/clean.html"}, {"click": {"role": "button", "name": "Delete everything"}}]
+    steps: list[dict[str, Any]] = [
+        {"goto": "/clean.html"},
+        {"click": {"role": "button", "name": "Delete everything"}},
+    ]
     code, out = _browse(tmp_path, site.url, steps)
     assert code == 1
     err = capsys.readouterr().err

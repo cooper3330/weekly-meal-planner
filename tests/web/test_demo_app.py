@@ -3,6 +3,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 import pytest
+import uvicorn
 from fastapi.testclient import TestClient
 
 import mealplanner.app as app_module
@@ -130,7 +131,7 @@ def test_main_serves_on_loopback_and_starts_lifeline(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     calls: dict[str, object] = {}
-    monkeypatch.setattr(entry.uvicorn, "run", lambda app, **kw: calls.update(kw))
+    monkeypatch.setattr(uvicorn, "run", lambda app, **kw: calls.update(kw))
     monkeypatch.setattr(entry, "start_lifeline", lambda: calls.update(lifeline=True))
     argv = ["--port", "8123", "--data-dir", str(tmp_path), "--scenario", "empty"]
     entry.main([*argv, "--lifeline-stdin"])

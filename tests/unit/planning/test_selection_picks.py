@@ -3,9 +3,9 @@ from collections.abc import Iterator
 from dataclasses import fields
 from datetime import timedelta
 from pathlib import Path
+from typing import cast
 
 import pytest
-from slate_support import CAT, DINNER_START, NOW, WEEK, batch, migrated, option, plain_batch
 
 from mealplanner.db.connection import connect
 from mealplanner.llm.fake import FakeLLMClient
@@ -33,6 +33,16 @@ from mealplanner.planning.selection import (
 )
 from mealplanner.profile.models import DEFAULT_PROFILE
 from mealplanner.profile.store import save_profile
+from tests.unit.planning.slate_support import (
+    CAT,
+    DINNER_START,
+    NOW,
+    WEEK,
+    batch,
+    migrated,
+    option,
+    plain_batch,
+)
 
 LATER = NOW + timedelta(minutes=5)
 NO_SOY = DEFAULT_PROFILE.model_copy(update={"exclusions": frozenset({ExclusionTerm.soy})})
@@ -84,7 +94,7 @@ def view(conn: sqlite3.Connection, user_id: int = 1) -> SelectionView:
 
 
 def picked_ids(v: SelectionView) -> list[int]:
-    return [i.slot.option_id for mt in MealType for i in v.items[mt] if i.picked]
+    return [cast(int, i.slot.option_id) for mt in MealType for i in v.items[mt] if i.picked]
 
 
 def test_no_slate_gives_none(conn: sqlite3.Connection) -> None:
@@ -144,9 +154,9 @@ def test_limit_is_a_cap(conn: sqlite3.Connection) -> None:
 def test_limits_bounds(conn: sqlite3.Connection, bad: object) -> None:
     make_slate(conn)
     with pytest.raises(SelectionLimitError):
-        set_pick_limits(conn, 1, WEEK, bad, 5, now=NOW)  # type: ignore[arg-type]
+        set_pick_limits(conn, 1, WEEK, bad, 5, now=NOW)  # type: ignore[arg-type]  # a bad limit on purpose
     with pytest.raises(SelectionLimitError):
-        set_pick_limits(conn, 1, WEEK, 5, bad, now=NOW)  # type: ignore[arg-type]
+        set_pick_limits(conn, 1, WEEK, 5, bad, now=NOW)  # type: ignore[arg-type]  # a bad limit on purpose
     assert conn.execute("SELECT COUNT(*) FROM selections").fetchone()[0] == 0
 
 
