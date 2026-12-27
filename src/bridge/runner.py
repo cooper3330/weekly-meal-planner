@@ -15,6 +15,7 @@ import time
 from collections.abc import Mapping
 from contextlib import suppress
 from dataclasses import dataclass
+from typing import IO
 
 from bridge.registry import Command, build_child_env
 
@@ -61,6 +62,48 @@ def _exited(proc: subprocess.Popen[bytes]) -> bool:
         return True
 
 
+def _write_chunk(
+    sel: selectors.BaseSelector, stdin: IO[bytes], view: memoryview, offset: int
+) -> int:
+    """Write the next slice of the input; close stdin once all of it is written.
+
+    A broken pipe counts as everything written. Returns the new offset.
+    """
+    fd = stdin.fileno()
+    try:
+        offset += os.write(fd, view[offset : offset + _CHUNK])
+    except BlockingIOError:
+        return offset
+    except OSError:
+        offset = len(view)
+    if offset >= len(view):
+        sel.unregister(fd)
+        stdin.close()
+    return offset
+
+
+def _read_chunk(
+    sel: selectors.BaseSelector,
+    key: selectors.SelectorKey,
+    stdout_buf: bytearray,
+    stderr_kept: int,
+    max_out: int,
+) -> int:
+    """Read one chunk of stdout or stderr. Returns the stderr byte count kept so far."""
+    chunk = os.read(key.fd, _CHUNK)
+    if not chunk:
+        sel.unregister(key.fd)
+    elif key.data == "out":
+        stdout_buf += chunk
+        if len(stdout_buf) > max_out:
+            raise RunError(502, "output_too_large")
+    else:
+        # Drained so the child never blocks; discarded. Exceeding the cap is not an
+        # error, we just stop counting.
+        stderr_kept = min(stderr_kept + len(chunk), STDERR_CAP_BYTES)
+    return stderr_kept
+
+
 def _pump(proc: subprocess.Popen[bytes], data: bytes, deadline: float, max_out: int) -> bytes:
     """Feed stdin and read stdout and stderr incrementally.
 
@@ -93,29 +136,10 @@ def _pump(proc: subprocess.Popen[bytes], data: bytes, deadline: float, max_out: 
                 _kill_group(proc.pid)
                 group_killed = True
             for key, _ in sel.select(_POLL_SECONDS):
-                fd = key.fd
                 if key.data == "in":
-                    try:
-                        offset += os.write(fd, view[offset : offset + _CHUNK])
-                    except BlockingIOError:
-                        continue
-                    except OSError:
-                        offset = len(data)
-                    if offset >= len(data):
-                        sel.unregister(fd)
-                        proc.stdin.close()
-                    continue
-                chunk = os.read(fd, _CHUNK)
-                if not chunk:
-                    sel.unregister(fd)
-                elif key.data == "out":
-                    stdout_buf += chunk
-                    if len(stdout_buf) > max_out:
-                        raise RunError(502, "output_too_large")
+                    offset = _write_chunk(sel, proc.stdin, view, offset)
                 else:
-                    # Drained so the child never blocks; discarded. Exceeding the cap is not an
-                    # error, we just stop counting.
-                    stderr_kept = min(stderr_kept + len(chunk), STDERR_CAP_BYTES)
+                    stderr_kept = _read_chunk(sel, key, stdout_buf, stderr_kept, max_out)
         return bytes(stdout_buf)
     finally:
         sel.close()
