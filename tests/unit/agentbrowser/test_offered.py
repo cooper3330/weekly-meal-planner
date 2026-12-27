@@ -16,7 +16,8 @@ def test_each_item_is_role_then_name() -> None:
 def test_at_most_thirty_are_printed() -> None:
     items = [{"role": "link", "name": f"L{i}"} for i in range(MAX_OFFERED + 5)]
     lines = format_offered(items).splitlines()
-    assert len(lines) == 30 and lines[-1] == "  link: L29"
+    assert len(lines) == 30
+    assert lines[-1] == "  link: L29"
 
 
 def test_nothing_visible_and_unreadable_pages_are_said() -> None:

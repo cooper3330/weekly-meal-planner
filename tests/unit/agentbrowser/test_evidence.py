@@ -25,4 +25,6 @@ def test_summary_files_for_pass_and_fail(tmp_path: Path) -> None:
     assert data["flows"][1]["steps"][0]["shows"] == "AC-1"
     assert data["failures"] == ["bad: step 1 (click) failed:\n  expected: x\n  actual: y"]
     md = (tmp_path / "summary.md").read_text()
-    assert "FAIL" in md and "actual: y" in md and "Reproduce: make browse STEPS=bad.json" in md
+    assert "FAIL" in md
+    assert "actual: y" in md
+    assert "Reproduce: make browse STEPS=bad.json" in md

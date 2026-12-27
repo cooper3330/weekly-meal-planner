@@ -59,7 +59,9 @@ def test_save_and_get_round_trip(conn: sqlite3.Connection) -> None:
     for (data,) in conn.execute("SELECT data FROM slate_options"):
         keys = set(json.loads(data))
         assert keys == {"name", "description", "cook_minutes", "tags", "ingredients"}
-        assert "kcal" not in data and "nutrition" not in data and "calories" not in data
+        assert "kcal" not in data
+        assert "nutrition" not in data
+        assert "calories" not in data
 
 
 def test_get_slate_missing_is_none(conn: sqlite3.Connection) -> None:
@@ -117,9 +119,9 @@ def test_corrupt_row_raises(conn: sqlite3.Connection) -> None:
     save_slate(conn, 1, WEEK, 1, options(), now=NOW)
     conn.execute("UPDATE slate_options SET data = '{not json' WHERE id = 1")
     conn.commit()
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="Invalid JSON"):
         get_slate(conn, 1, WEEK)
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="Invalid JSON"):
         recent_meals(conn, 1, date(2026, 11, 9), 1)
 
 
@@ -130,7 +132,7 @@ def test_unknown_user_rejected(conn: sqlite3.Connection) -> None:
 
 
 def test_naive_now_rejected(conn: sqlite3.Connection) -> None:
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="now must be timezone-aware"):
         save_slate(conn, 1, WEEK, 1, options(), now=NOW.replace(tzinfo=None))
     assert count_rows(conn) == 0
 

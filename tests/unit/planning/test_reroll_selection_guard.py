@@ -81,7 +81,8 @@ def test_reroll_unpicked_while_open_allowed(conn: sqlite3.Connection) -> None:
     reroll(conn, fresh(), lunch[2])
     after = ids(conn, "lunch")
     assert lunch[2] not in after
-    assert lunch[0] in after and lunch[1] in after
+    assert lunch[0] in after
+    assert lunch[1] in after
     picked = conn.execute("SELECT slate_option_id FROM selection_picks ORDER BY 1").fetchall()
     assert [r[0] for r in picked] == sorted([lunch[0], lunch[1]])
 

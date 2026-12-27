@@ -15,7 +15,8 @@ def _step(**data: Any) -> Step:
 def test_expect_takes_a_role_locator() -> None:
     step = _step(expect={"role": "heading", "name": "Your profile"})
     assert step.kind == "expect"
-    assert step.expect is not None and step.expect.role == "heading"
+    assert step.expect is not None
+    assert step.expect.role == "heading"
 
 
 def test_expect_takes_label_and_text_locators() -> None:

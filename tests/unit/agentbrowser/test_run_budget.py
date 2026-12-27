@@ -136,7 +136,8 @@ class Setup:
 def _stops_match_starts(life: FakeLifecycle) -> None:
     starts = [n for e, n in life.events if e == "start"]
     stops = [n for e, n in life.events if e == "stop"]
-    assert starts and sorted(starts) == sorted(stops)
+    assert starts
+    assert sorted(starts) == sorted(stops)
 
 
 def test_a_run_under_every_limit_has_no_cut_off(
@@ -145,7 +146,8 @@ def test_a_run_under_every_limit_has_no_cut_off(
     setup = Setup(tmp_path, ["a", "b"], ["home"])
     assert setup.run(ShotDriver({})) == 0
     data = setup.summary()
-    assert "cut_off" not in data and data["oversized"] == []
+    assert "cut_off" not in data
+    assert data["oversized"] == []
     assert "cut off" not in (setup.out / "summary.md").read_text()
     assert "cut off" not in capsys.readouterr().err
 
@@ -214,7 +216,8 @@ def test_a_screenshot_that_would_cross_30_mb_is_not_written(tmp_path: Path) -> N
     data = setup.summary()
     assert data["cut_off"]["limit"] == "bytes"
     steps = data["flows"][0]["steps"]
-    assert len(steps) == 31 and steps[-1]["screenshot"] is None
+    assert len(steps) == 31
+    assert steps[-1]["screenshot"] is None
     assert all(s["screenshot"] for s in steps[:30])
 
 

@@ -186,7 +186,8 @@ def test_the_cut_never_splits_a_character(tmp_path: Path) -> None:
 def test_a_screenshot_of_exactly_1_mb_is_written(tmp_path: Path) -> None:
     result, out, _, budget = _run(tmp_path, [LIMIT])
     assert (out / "01-goto.png").stat().st_size == LIMIT
-    assert result.ok and result.oversized == []
+    assert result.ok
+    assert result.oversized == []
     assert budget.screenshots == 2  # the step and final-full.png
 
 
@@ -313,6 +314,8 @@ def test_summary_json_of_a_driver_run_has_the_criterion_and_viewport(tmp_path: P
     assert data["flows"][0]["viewport"] == "412x915"
     assert data["flows"][0]["status"] == "failed"
     step = data["flows"][0]["steps"][0]
-    assert step["shows"] == "AC-1" and step["screenshot"] is None and step["status"] == "failed"
+    assert step["shows"] == "AC-1"
+    assert step["screenshot"] is None
+    assert step["status"] == "failed"
     assert data["oversized"] == [{"path": "demo/01-goto--AC-1.png", "bytes": LIMIT + 1}]
     assert "cut_off" not in data

@@ -80,7 +80,8 @@ def test_water_not_purchased() -> None:
 )
 def test_pack_grams_plausible(ingredient_id: str) -> None:
     item = INFO.get(ingredient_id)
-    assert item.pack_quantity is not None and item.pack_unit is not None
+    assert item.pack_quantity is not None
+    assert item.pack_unit is not None
     grams = to_grams(item.pack_quantity, item.pack_unit, CATALOG.get(ingredient_id))
     if ingredient_id in PACK_GRAMS_EXCEPTIONS:
         return
