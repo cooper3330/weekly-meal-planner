@@ -152,7 +152,7 @@ def test_tests_package_resolves_to_this_repository() -> None:
     assert Path(tests.__file__ or "").resolve() == ROOT / "tests" / "__init__.py"
 
 
-@pytest.mark.parametrize("path", ["src/bridge"])
+@pytest.mark.parametrize("path", ["src/bridge", "src/agentbrowser"])
 def test_complexity_within_limit(path: str) -> None:
     # `--select` is deliberate: this checks the code (McCabe 10, ruff's default), not the config.
     proc = subprocess.run(
