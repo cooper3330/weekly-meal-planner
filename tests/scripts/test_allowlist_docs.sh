@@ -102,4 +102,19 @@ while IFS= read -r cmd; do
 done < <(grep -ohE '`(gh|git|make|uv|scripts/board\.sh) [^`]*`' .claude/agents/reviewer.md | tr -d '`' | sort -u)
 [ "$rchecked" -gt 3 ] && ok "checked $rchecked reviewer commands" || bad "checked enough reviewer commands (got $rchecked)"
 
+# The developer definition's make commands (#147): each is a Makefile target and covered by the developer allowlist.
+echo "allowlist: every make command in developer.md is a Makefile target and allowed"
+mchecked=0
+while IFS= read -r cmd; do
+  [ -n "$cmd" ] || continue
+  mchecked=$((mchecked + 1))
+  target=$(printf '%s' "$cmd" | awk '{print $2}')
+  if grep -qE "^$target:" Makefile; then ok "Makefile target: $target"; else bad "no Makefile target: $target"; fi
+  if allowed "$cmd"; then ok "allowed: $cmd"; else bad "NOT allowed: $cmd"; fi
+done < <(grep -ohE '`make [^`]*`' .claude/agents/developer.md | tr -d '`' | sort -u)
+[ "$mchecked" -ge 4 ] && ok "checked $mchecked developer make commands" || bad "developer.md names the four make commands (got $mchecked)"
+for w in "make e2e" "gh api repos/$REPO_NAME/issues/5/comments" "gh run view 5"; do
+  if rev_allowed "$w"; then bad "reviewer allowlist has no rule for: $w"; else ok "reviewer allowlist has no rule for: $w"; fi
+done
+
 finish
