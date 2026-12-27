@@ -98,33 +98,6 @@ def test_clean_sample_has_no_findings(source: str) -> None:
     assert ruff_codes(source) == []
 
 
-@pytest.mark.parametrize("target", ["src/agentbrowser"])
-def test_complexity_within_limit(target: str) -> None:
-    proc = subprocess.run(
-        [
-            sys.executable,
-            "-m",
-            "ruff",
-            "check",
-            "--no-cache",
-            "--select",
-            "C901",
-            "--output-format",
-            "json",
-            target,
-        ],
-        cwd=ROOT,
-        capture_output=True,
-        text=True,
-        check=False,
-    )
-    if proc.returncode == 2:
-        pytest.fail(f"ruff failed (exit 2): {proc.stderr}")
-    findings = json.loads(proc.stdout)
-    too_complex = [f"{f['filename']}: {f['message']}" for f in findings]
-    assert too_complex == [], too_complex
-
-
 def test_mypy_requires_a_code_on_type_ignore(tmp_path: Path) -> None:
     sample = tmp_path / "sample.py"
     sample.write_text('x: int = "a"  # type: ignore\n')
@@ -179,7 +152,7 @@ def test_tests_package_resolves_to_this_repository() -> None:
     assert Path(tests.__file__ or "").resolve() == ROOT / "tests" / "__init__.py"
 
 
-@pytest.mark.parametrize("path", ["src/bridge"])
+@pytest.mark.parametrize("path", ["src/bridge", "src/agentbrowser"])
 def test_complexity_within_limit(path: str) -> None:
     # `--select` is deliberate: this checks the code (McCabe 10, ruff's default), not the config.
     proc = subprocess.run(
