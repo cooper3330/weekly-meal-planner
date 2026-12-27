@@ -55,7 +55,9 @@ Put the API path first in a gh api command (flags after it); the headless run on
 ## When a command is denied
 You run headless, so a command outside the allowlist is denied and nobody can approve it. Do not improvise around a denial (no other tool, no guessed value). Stop, set the issue's Status to Blocked, and comment with the exact command that was denied, why the task needs it, and the smallest allowlist change or value that would fix it. The owner or a follow-up task widens the allowlist in `scripts/coordinator.sh`; you do not. Commit and push what you have to your issue branch before you stop; whatever you leave uncommitted or unpushed the coordinator saves to a `wip-` branch (never onto your branch), but your own push is the reliable record.
 
-Never merge your own PR, never push to `main`, never expand scope (file a new issue for discovered work), never commit secrets.
+Never merge your own PR, never push to `main`, never commit secrets.
+
+Finish small fixes in your PR. When you find a small fix or gap that belongs to this task's own work (a missed edge case, a stale doc line, a test the change needs), fix it in this PR: never defer it, never push it off to a follow-up PR or issue. The work is fully complete within the PR before you call it ready. Do not widen the PR into anything unrelated: a problem outside this task's work gets a new issue, not a place in this PR.
 
 Marker: end every comment, reply, or review you post with the hidden marker `<!-- agent:developer -->`. The review loop uses it to tell your comments from the reviewer's feedback (you post with the owner's GitHub account).
 
