@@ -71,6 +71,15 @@ def _parse_row(cells: list[str], line: int, catalog: Catalog) -> GroceryItemInfo
             if value != "":
                 raise _fail(line, column, "must be empty for aisle not_purchased")
         return GroceryItemInfo(item_id, aisle, None, None, None)
+    quantity, unit = _parse_pack(pack, aisle, item_id, line, catalog)
+    return GroceryItemInfo(item_id, aisle, quantity, unit, label)
+
+
+def _parse_pack(
+    pack: dict[str, str], aisle: Aisle, item_id: str, line: int, catalog: Catalog
+) -> tuple[float, Unit]:
+    """Validate the pack columns of a purchased row; returns the quantity and unit."""
+    qty_raw, unit_raw, label = pack["pack_quantity"], pack["pack_unit"], pack["pack_label"]
     for column, value in pack.items():
         if value == "":
             raise _fail(line, column, f"required for aisle {aisle.value}")
@@ -89,7 +98,7 @@ def _parse_row(cells: list[str], line: int, catalog: Catalog) -> GroceryItemInfo
         raise _fail(line, "pack_unit", f"cannot convert {unit_raw!r} for {item_id!r}")
     if len(label) > _MAX_LABEL:
         raise _fail(line, "pack_label", f"longer than {_MAX_LABEL} characters")
-    return GroceryItemInfo(item_id, aisle, quantity, unit, label)
+    return quantity, unit
 
 
 def load_grocery_info(catalog: Catalog, path: Path | None = None) -> GroceryInfo:

@@ -177,3 +177,32 @@ def test_complexity_within_limit(path: str) -> None:
         pytest.fail(f"ruff failed (exit 2): {proc.stderr}")
     findings = json.loads(proc.stdout)
     assert findings == [], "too complex: " + ", ".join(f["message"] for f in findings)
+
+
+def _sample_with_ifs(count: int, def_comment: str = "") -> str:
+    body = "".join(f"    if x == {n}:\n        y = {n}\n" for n in range(count))
+    return f"def busy(x):{def_comment}\n    y = 0\n{body}    return y\n"
+
+
+def test_complexity_over_the_limit_is_reported_and_names_the_function() -> None:
+    findings = [f for f in ruff_codes(_sample_with_ifs(10)) if f["code"] == "C901"]
+    assert len(findings) == 1, findings
+    assert "busy" in findings[0]["message"]
+
+
+def test_complexity_at_the_limit_is_not_reported() -> None:
+    assert ruff_codes(_sample_with_ifs(9)) == []
+
+
+def test_a_needed_noqa_c901_with_a_reason_is_not_reported() -> None:
+    assert ruff_codes(_sample_with_ifs(10, "  # noqa: C901 - reason")) == []
+
+
+def test_an_unneeded_noqa_c901_is_reported_as_ruf100() -> None:
+    findings = ruff_codes("def f(x):  # noqa: C901 - reason\n    return x\n")
+    assert [f["code"] for f in findings] == ["RUF100"], findings
+
+
+def test_mccabe_max_complexity_is_ten() -> None:
+    config = tomllib.loads((ROOT / "pyproject.toml").read_text())["tool"]["ruff"]["lint"]
+    assert config["mccabe"]["max-complexity"] == 10
