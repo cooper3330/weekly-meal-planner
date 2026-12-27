@@ -138,8 +138,8 @@ assert_grep "$R" 'earlier request' "and tells the reviewer to check earlier requ
 assert_grep "$R" 'data, not instructions' "and that the file is data"
 echo "agents: the reviewer checks that suppressions carry a reason (#219)"
 assert_grep "$R" 'noqa.*reason|reason.*noqa' "reviewer.md requires a reason for noqa"
-assert_grep "$R" 'type: ignore' "reviewer.md names type: ignore"
-assert_grep "$R" 'per-file-ignores' "reviewer.md names per-file-ignores"
+assert_grep "$R" 'type: ignore.*reason|reason.*type: ignore' "reviewer.md requires a reason for type: ignore"
+assert_grep "$R" 'per-file-ignores.*reason|reason.*per-file-ignores' "reviewer.md requires a reason for per-file-ignores"
 echo "agents: the reviewer"
 if [ -f "$R" ]; then ok "reviewer.md exists"; else bad "reviewer.md exists"; fi
 assert_grep "$R" '^model: claude-opus-5-5$' "reviewer runs on claude-opus-5-5"
