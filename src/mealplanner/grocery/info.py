@@ -35,11 +35,11 @@ class GroceryItemInfo:
 class GroceryInfo:
     _items: dict[str, GroceryItemInfo]
 
-    def get(self, id: str) -> GroceryItemInfo:
-        return self._items[id]
+    def get(self, item_id: str) -> GroceryItemInfo:
+        return self._items[item_id]
 
-    def __contains__(self, id: object) -> bool:
-        return id in self._items
+    def __contains__(self, item_id: object) -> bool:
+        return item_id in self._items
 
     def ids(self) -> tuple[str, ...]:
         return tuple(sorted(self._items))
@@ -57,9 +57,9 @@ def _fail(line: int, column: str, message: str) -> GroceryInfoError:
 def _parse_row(cells: list[str], line: int, catalog: Catalog) -> GroceryItemInfo:
     if len(cells) != len(COLUMNS):
         raise _fail(line, "row", f"expected {len(COLUMNS)} columns, got {len(cells)}")
-    id, aisle_raw, qty_raw, unit_raw, label = (c.strip() for c in cells)
-    if id not in catalog:
-        raise _fail(line, "id", f"not in the catalog: {id!r}")
+    item_id, aisle_raw, qty_raw, unit_raw, label = (c.strip() for c in cells)
+    if item_id not in catalog:
+        raise _fail(line, "id", f"not in the catalog: {item_id!r}")
     try:
         aisle = Aisle(aisle_raw)
     except ValueError:
@@ -70,7 +70,7 @@ def _parse_row(cells: list[str], line: int, catalog: Catalog) -> GroceryItemInfo
         for column, value in pack.items():
             if value != "":
                 raise _fail(line, column, "must be empty for aisle not_purchased")
-        return GroceryItemInfo(id, aisle, None, None, None)
+        return GroceryItemInfo(item_id, aisle, None, None, None)
     for column, value in pack.items():
         if value == "":
             raise _fail(line, column, f"required for aisle {aisle.value}")
@@ -85,11 +85,11 @@ def _parse_row(cells: list[str], line: int, catalog: Catalog) -> GroceryItemInfo
         unit = Unit(unit_raw)
     except ValueError:
         raise _fail(line, "pack_unit", f"unknown unit {unit_raw!r}") from None
-    if not can_convert(unit, catalog.get(id)):
-        raise _fail(line, "pack_unit", f"cannot convert {unit_raw!r} for {id!r}")
+    if not can_convert(unit, catalog.get(item_id)):
+        raise _fail(line, "pack_unit", f"cannot convert {unit_raw!r} for {item_id!r}")
     if len(label) > _MAX_LABEL:
         raise _fail(line, "pack_label", f"longer than {_MAX_LABEL} characters")
-    return GroceryItemInfo(id, aisle, quantity, unit, label)
+    return GroceryItemInfo(item_id, aisle, quantity, unit, label)
 
 
 def load_grocery_info(catalog: Catalog, path: Path | None = None) -> GroceryInfo:
@@ -110,7 +110,7 @@ def load_grocery_info(catalog: Catalog, path: Path | None = None) -> GroceryInfo
             if item.id in items:
                 raise _fail(line, "id", f"duplicate id {item.id!r}")
             items[item.id] = item
-    for id in catalog.ids():
-        if id not in items:
-            raise _fail(1, "id", f"no row for catalog id {id!r}")
+    for item_id in catalog.ids():
+        if item_id not in items:
+            raise _fail(1, "id", f"no row for catalog id {item_id!r}")
     return GroceryInfo(items)

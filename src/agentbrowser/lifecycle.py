@@ -18,6 +18,7 @@ import sys
 import tempfile
 import time
 from collections.abc import Callable, Mapping
+from contextlib import suppress
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -142,10 +143,8 @@ def _command_line(pid: int) -> str:
 
 def _reap(pid: int) -> None:
     """Collect a finished child so it does not linger as a zombie; no-op for other processes."""
-    try:
+    with suppress(ChildProcessError):
         os.waitpid(pid, os.WNOHANG)
-    except ChildProcessError:
-        pass
 
 
 def _group_exists(pgid: int) -> bool:

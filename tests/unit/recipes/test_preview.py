@@ -219,7 +219,11 @@ def test_replaced_preview_not_shown(tmp_path: Path) -> None:
     preview(conn, FakeLLMClient([valid_payload(meal)]), oid)
     row = conn.execute("SELECT * FROM slate_options WHERE id = ?", (oid,)).fetchone()
     conn.execute("UPDATE slate_options SET replaced_at = ? WHERE id = ?", ("2026-01-01", oid))
-    cols = [c for c in row.keys() if c not in ("id", "replaced_at")]
+    cols = [
+        c
+        for c in row.keys()  # noqa: SIM118 - sqlite3.Row iterates values, not keys
+        if c not in ("id", "replaced_at")
+    ]
     conn.execute(
         f"INSERT INTO slate_options ({', '.join(cols)}) "
         f"SELECT {', '.join(cols)} FROM slate_options WHERE id = ?",

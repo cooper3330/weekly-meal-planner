@@ -24,7 +24,7 @@ src = ["src", "tests"]
 extend-exclude = ["docs", "README.md"]
 
 [tool.ruff.lint]
-select = ["E", "F", "I", "B", "UP", "RUF100", "PGH", "PT"]
+select = ["E", "F", "I", "B", "UP", "RUF100", "PGH", "SIM", "C4", "PIE", "PERF", "ISC", "A", "PT"]
 
 [tool.mypy]
 strict = true

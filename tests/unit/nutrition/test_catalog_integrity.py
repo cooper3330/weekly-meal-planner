@@ -60,9 +60,8 @@ _FIBER = (
 )
 _ALCOHOL = "contains ethanol, which gives 7 kcal/g and is not one of the three macros"
 ATWATER_EXCEPTIONS: dict[str, str] = {
-    **{
-        id: _FIBER
-        for id in (
+    **dict.fromkeys(
+        (
             "allspice_ground",
             "anise_seed",
             "basil_dried",
@@ -102,11 +101,11 @@ ATWATER_EXCEPTIONS: dict[str, str] = {
             "tomato_sun_dried",
             "wheat_bran",
             "yeast_active_dry",
-        )
-    },
-    **{
-        id: _ALCOHOL
-        for id in (
+        ),
+        _FIBER,
+    ),
+    **dict.fromkeys(
+        (
             "beer",
             "mirin",
             "spirits_80_proof",
@@ -114,8 +113,9 @@ ATWATER_EXCEPTIONS: dict[str, str] = {
             "wine_cooking",
             "wine_red",
             "wine_white",
-        )
-    },
+        ),
+        _ALCOHOL,
+    ),
     "baking_powder": "mostly non-caloric leavening salts counted as carbohydrate by difference",
 }
 
@@ -132,13 +132,15 @@ def test_atwater_agreement() -> None:
 
 
 def test_atwater_exceptions_are_needed_and_explained() -> None:
-    for id, reason in ATWATER_EXCEPTIONS.items():
-        assert id in BY_ID, f"{id} is not in the catalog"
+    for ingredient_id, reason in ATWATER_EXCEPTIONS.items():
+        assert ingredient_id in BY_ID, f"{ingredient_id} is not in the catalog"
         assert reason.strip()
-        row = BY_ID[id]
+        row = BY_ID[ingredient_id]
         expected = 4 * row.protein_g_per_100g + 4 * row.carbs_g_per_100g + 9 * row.fat_g_per_100g
         diff = abs(row.kcal_per_100g - expected)
-        assert diff > max(0.15 * row.kcal_per_100g, 20), f"{id} no longer needs an exception"
+        assert diff > max(0.15 * row.kcal_per_100g, 20), (
+            f"{ingredient_id} no longer needs an exception"
+        )
 
 
 def test_tag_implications() -> None:
@@ -186,9 +188,10 @@ KNOWN_COMPOSITES: dict[str, set[T]] = {
 
 
 def test_known_composites_tagged() -> None:
-    for id, required in KNOWN_COMPOSITES.items():
-        assert id in BY_ID, f"{id} is not in the catalog"
-        assert required <= _tags(BY_ID[id]), f"{id} is missing {required - _tags(BY_ID[id])}"
+    for ingredient_id, required in KNOWN_COMPOSITES.items():
+        assert ingredient_id in BY_ID, f"{ingredient_id} is not in the catalog"
+        tags = _tags(BY_ID[ingredient_id])
+        assert required <= tags, f"{ingredient_id} is missing {required - tags}"
 
 
 def test_meat_coverage() -> None:
