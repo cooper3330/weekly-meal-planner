@@ -139,3 +139,30 @@ def test_tests_package_resolves_to_this_repository() -> None:
     import tests
 
     assert Path(tests.__file__ or "").resolve() == ROOT / "tests" / "__init__.py"
+
+
+@pytest.mark.parametrize("path", ["src/bridge"])
+def test_complexity_within_limit(path: str) -> None:
+    # `--select` is deliberate: this checks the code (McCabe 10, ruff's default), not the config.
+    proc = subprocess.run(
+        [
+            sys.executable,
+            "-m",
+            "ruff",
+            "check",
+            "--no-cache",
+            "--select",
+            "C901",
+            "--output-format",
+            "json",
+            path,
+        ],
+        cwd=ROOT,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    if proc.returncode == 2:
+        pytest.fail(f"ruff failed (exit 2): {proc.stderr}")
+    findings = json.loads(proc.stdout)
+    assert findings == [], "too complex: " + ", ".join(f["message"] for f in findings)

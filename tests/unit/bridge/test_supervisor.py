@@ -565,3 +565,87 @@ def test_real_run_kill_bridge_stops_app(tmp_path: Path) -> None:
                 os.kill(pid, signal.SIGKILL)
         proc.kill()
         proc.communicate()
+
+
+@pytest.mark.parametrize(
+    ("sig", "expected"), [(signal.SIGINT, 130), (signal.SIGTERM, 128 + signal.SIGTERM)]
+)
+def test_signal_during_health_wait_stops_with_signal_status(
+    stub: Path, stub_env: dict[str, str], tmp_path: Path, sig: signal.Signals, expected: int
+) -> None:
+    def probe() -> bool:
+        assert wait_for(lambda: (tmp_path / "bridge.pid").exists())
+        os.kill(os.getpid(), sig)
+        return False
+
+    before = signal.getsignal(sig)
+    rc = supervise([str(stub), "bridge"], [str(stub), "app"], stub_env, probe, health_timeout=10.0)
+    assert rc == expected
+    assert pid_gone(pid_of(tmp_path, "bridge"))
+    assert not (tmp_path / "app.pid").exists()
+    assert signal.getsignal(sig) == before
+
+
+def test_off_main_thread_signal_install_is_tolerated(
+    stub: Path, stub_env: dict[str, str], tmp_path: Path
+) -> None:
+    result: list[int] = []
+    thread = run_in_thread(
+        lambda: result.append(
+            supervise(
+                [str(stub), "bridge"],
+                [str(stub), "app"],
+                stub_env,
+                lambda: False,
+                health_timeout=0.3,
+                stop_grace=2.0,
+            )
+        )
+    )
+    thread.join(timeout=10)
+    assert result == [1]
+    assert pid_gone(pid_of(tmp_path, "bridge"))
+
+
+def test_unkillable_child_does_not_stop_cleanup_of_others(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    class FakeStdin:
+        def __init__(self) -> None:
+            self.closed = False
+
+        def close(self) -> None:
+            self.closed = True
+
+    class FakeProc:
+        def __init__(self, pid: int, *, wait_raises: bool) -> None:
+            self.pid = pid
+            self.stdin = FakeStdin()
+            self.wait_raises = wait_raises
+            self.waited = False
+
+        def poll(self) -> None:
+            return None
+
+        def wait(self, timeout: float) -> int:
+            self.waited = True
+            if self.wait_raises:
+                raise subprocess.TimeoutExpired("x", timeout)
+            return 0
+
+    signalled: list[tuple[int, int]] = []
+    monkeypatch.setattr(
+        supervisor, "_signal_group", lambda pgid, sig: signalled.append((pgid, sig))
+    )
+    monkeypatch.setattr(supervisor, "_group_alive", lambda _pgid: False)
+    stuck, other = FakeProc(1001, wait_raises=True), FakeProc(1002, wait_raises=False)
+    supervisor._stop_all([stuck, other], 0.5)  # type: ignore[list-item]
+    assert signalled == [
+        (1001, signal.SIGTERM),
+        (1002, signal.SIGTERM),
+        (1001, signal.SIGKILL),
+        (1002, signal.SIGKILL),
+    ]
+    assert other.waited
+    assert stuck.stdin.closed
+    assert other.stdin.closed

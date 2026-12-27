@@ -107,6 +107,69 @@ def _stop_all(procs: list["subprocess.Popen[bytes]"], stop_grace: float) -> None
                     stream.close()
 
 
+def _install_handlers(received: list[int]) -> dict[int, object]:
+    """Record each stop signal in `received`; returns the handlers to restore."""
+
+    def on_signal(signum: int, _frame: FrameType | None) -> None:
+        received.append(signum)
+
+    previous: dict[int, object] = {}
+    for sig in SIGNALS:
+        try:
+            previous[sig] = signal.signal(sig, on_signal)
+        except ValueError:  # not the main thread: signals cannot be handled here
+            break
+    return previous
+
+
+def _interrupted(received: Sequence[int]) -> int | None:
+    """The exit status for the first signal received, or None when there was none."""
+    if not received:
+        return None
+    return 130 if received[0] == signal.SIGINT else 128 + received[0]
+
+
+def _spawn(argv: Sequence[str], child_env: Mapping[str, str]) -> "subprocess.Popen[bytes]":
+    return subprocess.Popen(
+        list(argv), env=dict(child_env), stdin=subprocess.PIPE, start_new_session=True
+    )
+
+
+def _wait_healthy(
+    bridge: "subprocess.Popen[bytes]", probe: Probe, health_timeout: float, received: Sequence[int]
+) -> int | None:
+    """None once the bridge is healthy; otherwise the exit status that ends the run."""
+    deadline = time.monotonic() + health_timeout
+    while True:
+        if (status := _interrupted(received)) is not None:
+            return status
+        if bridge.poll() is not None:
+            print("bridge exited before it became healthy", file=sys.stderr)
+            return 1
+        if probe():
+            return None
+        if time.monotonic() >= deadline:
+            print(f"bridge did not become healthy within {health_timeout:g}s", file=sys.stderr)
+            return 1
+        time.sleep(POLL_INTERVAL)
+
+
+def _run_until_exit(
+    bridge: "subprocess.Popen[bytes]", app: "subprocess.Popen[bytes]", received: Sequence[int]
+) -> int:
+    """Watch both children until a signal arrives or either exits; returns the exit status."""
+    while True:
+        if (status := _interrupted(received)) is not None:
+            return status
+        for proc in (bridge, app):
+            code = proc.poll()
+            if code is not None:
+                name = "bridge" if proc is bridge else "app"
+                print(f"{name} exited with status {code}; stopping", file=sys.stderr)
+                return _exit_status(code)
+        time.sleep(WATCH_INTERVAL)
+
+
 def supervise(
     bridge_argv: Sequence[str],
     app_argv: Sequence[str],
@@ -118,61 +181,21 @@ def supervise(
 ) -> int:
     """Run the bridge, wait for health, run the app; stop both together. Returns the exit status."""
     received: list[int] = []
-
-    def on_signal(signum: int, _frame: FrameType | None) -> None:
-        received.append(signum)
-
-    previous: dict[int, object] = {}
-    for sig in SIGNALS:
-        try:
-            previous[sig] = signal.signal(sig, on_signal)
-        except ValueError:  # not the main thread: signals cannot be handled here
-            break
-
-    def interrupted() -> int | None:
-        if not received:
-            return None
-        return 130 if received[0] == signal.SIGINT else 128 + received[0]
-
-    def spawn(argv: Sequence[str], child_env: Mapping[str, str]) -> "subprocess.Popen[bytes]":
-        return subprocess.Popen(
-            list(argv), env=dict(child_env), stdin=subprocess.PIPE, start_new_session=True
-        )
-
+    previous = _install_handlers(received)
     procs: list[subprocess.Popen[bytes]] = []
     try:
         bridge_env = {k: v for k, v in env.items() if k != "ANTHROPIC_API_KEY"}
-        bridge = spawn(bridge_argv, bridge_env)
+        bridge = _spawn(bridge_argv, bridge_env)
         procs.append(bridge)
 
-        deadline = time.monotonic() + health_timeout
-        while True:
-            if (status := interrupted()) is not None:
-                return status
-            if bridge.poll() is not None:
-                print("bridge exited before it became healthy", file=sys.stderr)
-                return 1
-            if probe():
-                break
-            if time.monotonic() >= deadline:
-                print(f"bridge did not become healthy within {health_timeout:g}s", file=sys.stderr)
-                return 1
-            time.sleep(POLL_INTERVAL)
+        status = _wait_healthy(bridge, probe, health_timeout, received)
+        if status is not None:
+            return status
 
-        app = spawn(app_argv, env)
+        app = _spawn(app_argv, env)
         procs.append(app)
         print(f"bridge pid {bridge.pid}, app pid {app.pid}", flush=True)
-
-        while True:
-            if (status := interrupted()) is not None:
-                return status
-            for proc in (bridge, app):
-                code = proc.poll()
-                if code is not None:
-                    name = "bridge" if proc is bridge else "app"
-                    print(f"{name} exited with status {code}; stopping", file=sys.stderr)
-                    return _exit_status(code)
-            time.sleep(WATCH_INTERVAL)
+        return _run_until_exit(bridge, app, received)
     finally:
         _stop_all(procs, stop_grace)
         for sig, handler in previous.items():
