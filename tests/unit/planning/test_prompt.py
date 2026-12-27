@@ -1,9 +1,8 @@
-from slate_support import CAT
-
 from mealplanner.nutrition.exclusions import ExclusionTerm
 from mealplanner.planning.models import MealType, Rejection
 from mealplanner.planning.prompt import build_request, build_system_prompt
 from mealplanner.profile.models import DEFAULT_PROFILE
+from tests.unit.planning.slate_support import CAT
 
 
 def test_system_prompt_lists_allowed_catalog_only() -> None:

@@ -2,6 +2,7 @@ import pytest
 from pydantic import BaseModel, ConfigDict
 
 from mealplanner.llm import LLMOutputError, LLMUnavailableError
+from mealplanner.llm.client import Message
 from mealplanner.llm.fake import FakeLLMClient, FakeLLMExhaustedError
 
 
@@ -12,7 +13,7 @@ class Meal(BaseModel):
 
 
 GOOD = {"name": "Soup", "servings": 2}
-MSGS: list = [{"role": "user", "content": "hi"}]
+MSGS: list[Message] = [{"role": "user", "content": "hi"}]
 
 
 def gen(fake: FakeLLMClient) -> Meal:

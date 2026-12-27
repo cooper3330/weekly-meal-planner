@@ -7,13 +7,13 @@ import pytest
 from fastapi.testclient import TestClient
 
 from mealplanner.app import create_app
-from mealplanner.config import load_settings
+from mealplanner.config import Settings, load_settings
 from mealplanner.grocery import info as info_mod
 from mealplanner.grocery.info import GroceryInfo, GroceryInfoError
 from mealplanner.nutrition.catalog import Catalog
 
 
-def _settings(tmp_path: Path):  # type: ignore[no-untyped-def]
+def _settings(tmp_path: Path) -> Settings:
     return load_settings(
         {"MEALPLANNER_DATA_DIR": str(tmp_path), "MEALPLANNER_OWNER_LOGIN": "owner@example.com"}
     )
@@ -30,7 +30,7 @@ def client(tmp_path: Path) -> Iterator[TestClient]:
 
 
 def test_app_starts_with_grocery_info(client: TestClient) -> None:
-    state = client.app.state  # type: ignore[attr-defined]
+    state = client.app.state  # type: ignore[attr-defined]  # app.state is dynamic
     assert isinstance(state.catalog, Catalog)
     assert isinstance(state.grocery_info, GroceryInfo)
     assert state.grocery_info.ids() == state.catalog.ids()

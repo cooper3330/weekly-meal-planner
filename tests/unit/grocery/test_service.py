@@ -6,7 +6,6 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from grocery_support import CAT, INFO
 
 from mealplanner.db.connection import connect
 from mealplanner.db.migrate import apply_migrations
@@ -32,6 +31,7 @@ from mealplanner.planning.selection import (
 )
 from mealplanner.profile.models import DEFAULT_PROFILE
 from mealplanner.profile.store import save_profile
+from tests.unit.grocery.grocery_support import CAT, INFO
 
 ROOT = Path(__file__).resolve().parents[3]
 MIGRATIONS = ROOT / "src" / "mealplanner" / "db" / "migrations"

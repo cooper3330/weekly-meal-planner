@@ -1,12 +1,33 @@
 """Helpers for the slate page tests: scripted batches over the planning fixture catalog."""
 
+import sqlite3
+from collections.abc import Callable
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
+from fastapi.testclient import TestClient
+
+from mealplanner.app import DB_FILENAME
+from mealplanner.llm.fake import FakeLLMClient
 from mealplanner.nutrition.catalog import load_catalog
 
 ROOT = Path(__file__).resolve().parents[2]
 CAT = load_catalog(ROOT / "tests" / "fixtures" / "catalog" / "planning.csv")
+
+OWNER = {"Tailscale-User-Login": "owner@example.com", "Sec-Fetch-Site": "same-origin"}
+THURSDAY = datetime(2026, 10, 29, 12, 0, 0, tzinfo=UTC)
+
+# The `make` fixtures in `conftest.py`: a factory for a client over a seeded week.
+Make = Callable[..., TestClient]
+MakeWithFake = Callable[..., tuple[TestClient, FakeLLMClient]]
+
+
+def db(tmp_path: Path) -> sqlite3.Connection:
+    conn = sqlite3.connect(tmp_path / DB_FILENAME)
+    conn.row_factory = sqlite3.Row
+    return conn
+
 
 # Each meal holds 200 g of "dense" (500 kcal per 100 g); the bits of the index choose extra
 # ingredients, so the ingredient-id sets differ and the same-meal rule keeps them apart.

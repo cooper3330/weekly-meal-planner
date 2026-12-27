@@ -15,7 +15,7 @@ import sys
 import textwrap
 import threading
 import time
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from pathlib import Path
 
 import pytest
@@ -88,7 +88,7 @@ def pid_of(tmp_path: Path, name: str, suffix: str = "pid") -> int:
     return int((tmp_path / f"{name}.{suffix}").read_text())
 
 
-def wait_for(predicate, timeout: float = 8.0) -> bool:  # type: ignore[no-untyped-def]
+def wait_for(predicate: Callable[[], object], timeout: float = 8.0) -> bool:
     deadline = time.monotonic() + timeout
     while time.monotonic() < deadline:
         if predicate():
@@ -114,7 +114,7 @@ def events(tmp_path: Path) -> list[str]:
     return path.read_text().split() if path.exists() else []
 
 
-def run_in_thread(fn) -> threading.Thread:  # type: ignore[no-untyped-def]
+def run_in_thread(fn: Callable[[], object]) -> threading.Thread:
     thread = threading.Thread(target=fn, daemon=True)
     thread.start()
     return thread

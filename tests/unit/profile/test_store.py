@@ -119,10 +119,10 @@ def test_resave_of_old_profile_after_edit_adds_version(conn: sqlite3.Connection)
 
 def test_invalid_profile_never_stored(conn: sqlite3.Connection) -> None:
     with pytest.raises(ValidationError):
-        Profile(servings=0)  # type: ignore[call-arg]
+        Profile(servings=0)  # type: ignore[call-arg]  # an invalid profile on purpose
     assert count(conn) == 0
     with pytest.raises(TypeError):
-        save_profile(conn, 1, {"servings": 2}, now=T1)  # type: ignore[arg-type]
+        save_profile(conn, 1, {"servings": 2}, now=T1)  # type: ignore[arg-type]  # a dict, not a Profile, on purpose
     assert count(conn) == 0
 
 

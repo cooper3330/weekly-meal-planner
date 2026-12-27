@@ -8,7 +8,7 @@ from mealplanner.db.connection import connect
 from mealplanner.recipes.errors import RecipeNotFoundError
 from mealplanner.recipes.schema import RecipeDraft
 from mealplanner.recipes.store import get_recipe_steps, save_recipe
-from recipes.recipe_support import (
+from tests.unit.recipes.recipe_support import (
     GEN_NOW,
     LATER,
     add_user,
