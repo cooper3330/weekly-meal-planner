@@ -10,6 +10,7 @@ that fails once has failed.
 import os
 import sys
 from contextlib import ExitStack
+from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -130,6 +131,139 @@ def _walk_one(
         lifecycle_api.stop(name)
 
 
+@dataclass
+class _Plan:
+    """What one run will do: the flow files, the features to walk, and the loaded map."""
+
+    paths: list[Path]
+    walked: list[feature_map.Feature]
+    fmap: feature_map.FeatureMap | None
+
+
+def _plan(
+    flow: Path | None,
+    feature: str | None,
+    directory: Path,
+    map_path: Path | None,
+) -> _Plan | int:
+    """Resolve the arguments into a plan, or the exit status when they are not usable."""
+    if flow is not None and feature is not None:
+        print("--flow and --feature cannot be used together.", file=sys.stderr)
+        return 2
+    if flow is not None:
+        if not flow.is_file():
+            print(f"Flow file not found: {flow}", file=sys.stderr)
+            return 2
+        return _Plan([flow], [], None)
+    try:
+        fmap = feature_map.load(map_path if map_path is not None else MAP_PATH)
+    except feature_map.FeatureMapError as exc:
+        print(exc, file=sys.stderr)
+        return 1
+    walked = sorted(fmap.features, key=lambda f: f.name)
+    if feature is None:
+        return _Plan(_discover(directory), walked, fmap)
+    walked = [f for f in walked if f.name == feature]
+    if not walked:
+        known = ", ".join(f.name for f in fmap.features) or "none"
+        print(f"Unknown feature {feature!r}. Known features: {known}", file=sys.stderr)
+        return 2
+    return _Plan([], walked, fmap)
+
+
+def _load_flows(
+    paths: list[Path], directory: Path, results: list[FlowResult]
+) -> list[tuple[Path, Flow]]:
+    """Load each flow file; one that does not load becomes a failed result."""
+    runnable: list[tuple[Path, Flow]] = []
+    for path in paths:
+        try:
+            loaded = load(path, strict=_is_in(path, directory))
+        except FlowError as exc:
+            results.append(_failed(path, str(exc)))
+            continue
+        runnable.append((path, loaded))
+    return runnable
+
+
+def _print_coverage(declared: Any) -> None:
+    if declared:
+        print("Coverage:")
+        for line in coverage_lines(declared):
+            print(f"  {line}")
+        print(flush=True)
+
+
+def _execute(
+    plan: _Plan,
+    runnable: list[tuple[Path, Flow]],
+    out: Path,
+    lifecycle_api: Any,
+    driver_api: Any,
+    budget: Budget,
+    results: list[FlowResult],
+    walks: list[WalkResult],
+) -> int | None:
+    """Run the flows, then the walk, in one browser. Returns 1 when no browser is installed."""
+    if not (runnable or plan.walked):
+        return None
+    if driver_api is None:
+        from agentbrowser import driver as driver_api  # needs Playwright
+    with ExitStack() as stack:
+        try:
+            browser = stack.enter_context(driver_api.open_browser())
+        except driver_api.BrowserMissingError as exc:
+            print(exc, file=sys.stderr)
+            return 1
+        for index, (path, loaded) in enumerate(runnable):
+            if budget.check() is not None:
+                break
+            results.append(
+                _run_one(path, loaded, index, out, browser, lifecycle_api, driver_api, budget)
+            )
+        for index, item in enumerate(plan.walked):
+            assert plan.fmap is not None
+            if budget.check() is not None:
+                break
+            walks.append(
+                _walk_one(plan.fmap, item, index, out, browser, lifecycle_api, driver_api, budget)
+            )
+    return None
+
+
+def _print_passes(results: list[FlowResult], walks: list[WalkResult]) -> None:
+    """The pass counts, each followed by the names that passed."""
+    if results:
+        passed = [r for r in results if r.ok]
+        print(f"{len(passed)}/{len(results)} flows passed", flush=True)
+        for result in passed:
+            print(f"PASS {result.name}")
+    if walks:
+        passed_walks = [w for w in walks if w.ok]
+        print(f"{len(passed_walks)}/{len(walks)} features passed", flush=True)
+        for walk in passed_walks:
+            print(f"PASS feature {walk.feature}")
+
+
+def _print_outcome(
+    results: list[FlowResult], walks: list[WalkResult], out: Path, cut_off: CutOff | None
+) -> int:
+    """Print the pass and fail lines and return the exit status."""
+    failed = [r for r in results if not r.ok]
+    failed_walks = [w for w in walks if not w.ok]
+    _print_passes(results, walks)
+    for result in failed:
+        _report(result, out)
+    for walk in failed_walks:
+        _report_walk(walk, out)
+    if cut_off:
+        print(cut_off.message, file=sys.stderr)
+    if failed or failed_walks or cut_off:
+        return 1
+    print(f"Evidence: {out}")
+    return 0
+
+
 def run(
     flow: Path | None,
     out: Path,
@@ -151,83 +285,24 @@ def run(
     ``driver_api`` is the driver module; ``map_path`` defaults to ``MAP_PATH``.
     """
     directory = flows_dir if flows_dir is not None else FLOWS_DIR
-    if flow is not None and feature is not None:
-        print("--flow and --feature cannot be used together.", file=sys.stderr)
-        return 2
-    fmap: feature_map.FeatureMap | None = None
-    paths: list[Path]
-    if flow is not None:
-        if not flow.is_file():
-            print(f"Flow file not found: {flow}", file=sys.stderr)
-            return 2
-        paths = [flow]
-        walked: list[feature_map.Feature] = []
-    else:
-        try:
-            fmap = feature_map.load(map_path if map_path is not None else MAP_PATH)
-        except feature_map.FeatureMapError as exc:
-            print(exc, file=sys.stderr)
-            return 1
-        walked = sorted(fmap.features, key=lambda f: f.name)
-        if feature is not None:
-            walked = [f for f in walked if f.name == feature]
-            if not walked:
-                known = ", ".join(f.name for f in fmap.features) or "none"
-                print(f"Unknown feature {feature!r}. Known features: {known}", file=sys.stderr)
-                return 2
-            paths = []
-        else:
-            paths = _discover(directory)
-    if not paths and not walked:
+    plan = _plan(flow, feature, directory, map_path)
+    if isinstance(plan, int):
+        return plan
+    if not plan.paths and not plan.walked:
         print("no flows")
         return 0
 
     budget = budget or Budget()
     results: list[FlowResult] = []
     walks: list[WalkResult] = []
-    runnable: list[tuple[Path, Flow]] = []
-    for path in paths:
-        try:
-            loaded = load(path, strict=_is_in(path, directory))
-        except FlowError as exc:
-            results.append(_failed(path, str(exc)))
-            continue
-        runnable.append((path, loaded))
-
+    runnable = _load_flows(plan.paths, directory, results)
     declared = coverage({p.stem: f for p, f in runnable})
-    if declared:
-        print("Coverage:")
-        for line in coverage_lines(declared):
-            print(f"  {line}")
-        print(flush=True)
+    _print_coverage(declared)
 
     try:
-        if runnable or walked:
-            if driver_api is None:
-                from agentbrowser import driver as driver_api  # needs Playwright
-            with ExitStack() as stack:
-                try:
-                    browser = stack.enter_context(driver_api.open_browser())
-                except driver_api.BrowserMissingError as exc:
-                    print(exc, file=sys.stderr)
-                    return 1
-                for index, (path, loaded) in enumerate(runnable):
-                    if budget.check() is not None:
-                        break
-                    results.append(
-                        _run_one(
-                            path, loaded, index, out, browser, lifecycle_api, driver_api, budget
-                        )
-                    )
-                for index, item in enumerate(walked):
-                    assert fmap is not None
-                    if budget.check() is not None:
-                        break
-                    walks.append(
-                        _walk_one(
-                            fmap, item, index, out, browser, lifecycle_api, driver_api, budget
-                        )
-                    )
+        status = _execute(plan, runnable, out, lifecycle_api, driver_api, budget, results, walks)
+        if status is not None:
+            return status
     finally:
         # A limit reached while the last flow ran is seen here, with no flow left to check it.
         limit = budget.cut_off
@@ -241,29 +316,7 @@ def run(
                 walk=walks,
                 cut_off=cut_off,
             )
-
-    failed = [r for r in results if not r.ok]
-    failed_walks = [w for w in walks if not w.ok]
-    if results:
-        print(f"{len(results) - len(failed)}/{len(results)} flows passed", flush=True)
-        for result in results:
-            if result.ok:
-                print(f"PASS {result.name}")
-    if walks:
-        print(f"{len(walks) - len(failed_walks)}/{len(walks)} features passed", flush=True)
-        for walk in walks:
-            if walk.ok:
-                print(f"PASS feature {walk.feature}")
-    for result in failed:
-        _report(result, out)
-    for walk in failed_walks:
-        _report_walk(walk, out)
-    if cut_off:
-        print(cut_off.message, file=sys.stderr)
-    if failed or failed_walks or cut_off:
-        return 1
-    print(f"Evidence: {out}")
-    return 0
+    return _print_outcome(results, walks, out, cut_off)
 
 
 def default_out() -> Path:

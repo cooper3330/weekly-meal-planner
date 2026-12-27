@@ -8,8 +8,9 @@ every wait is bounded: 5 s per step and 60 s per flow.
 import hashlib
 import json
 import time
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from contextlib import contextmanager, suppress
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, cast
 from urllib.parse import urlsplit
@@ -118,6 +119,38 @@ def _excerpt(text: str, limit: int = 300) -> str:
     return flat if len(flat) <= limit else flat[:limit] + "..."
 
 
+def _act_on_locator(page: Page, step: Step, left: Callable[[], int]) -> None:
+    """The click, fill and select steps: act on the located element."""
+    loc = cast(Locator, getattr(step, step.kind))
+    target = _locator(page, loc)
+    if step.kind == "click":
+        target.click(timeout=left())
+    elif step.kind == "fill":
+        target.fill(loc.value or "", timeout=left())
+    else:
+        target.select_option(loc.value or "", timeout=left())
+
+
+def _act(page: Page, step: Step, base_url: str, left: Callable[[], int]) -> None:
+    """Do what the step says; ``left`` is what remains of its one time budget."""
+    if step.goto is not None:
+        page.goto(base_url + step.goto, wait_until="load", timeout=left())
+    elif step.press is not None:
+        page.keyboard.press(step.press)
+    elif step.expect_text is not None:
+        page.wait_for_function(
+            "t => document.body.innerText.includes(t)", arg=step.expect_text, timeout=left()
+        )
+    elif step.expect_no_text is not None:
+        page.wait_for_function(
+            "t => !document.body.innerText.includes(t)", arg=step.expect_no_text, timeout=left()
+        )
+    elif step.expect is not None:
+        _locator(page, step.expect).first.wait_for(state="visible", timeout=left())
+    else:
+        _act_on_locator(page, step, left)
+
+
 def _run_step(
     page: Page,
     step: Step,
@@ -138,33 +171,7 @@ def _run_step(
         return max(1, timeout_ms - int((time.monotonic() - started) * 1000))
 
     try:
-        if step.goto is not None:
-            page.goto(base_url + step.goto, wait_until="load", timeout=left())
-        elif step.press is not None:
-            page.keyboard.press(step.press)
-        elif step.expect_text is not None:
-            page.wait_for_function(
-                "t => document.body.innerText.includes(t)",
-                arg=step.expect_text,
-                timeout=left(),
-            )
-        elif step.expect_no_text is not None:
-            page.wait_for_function(
-                "t => !document.body.innerText.includes(t)",
-                arg=step.expect_no_text,
-                timeout=left(),
-            )
-        elif step.expect is not None:
-            _locator(page, step.expect).first.wait_for(state="visible", timeout=left())
-        else:
-            loc = cast(Locator, getattr(step, kind))
-            target = _locator(page, loc)
-            if kind == "click":
-                target.click(timeout=left())
-            elif kind == "fill":
-                target.fill(loc.value or "", timeout=left())
-            else:
-                target.select_option(loc.value or "", timeout=left())
+        _act(page, step, base_url, left)
         if kind in ("click", "press", "fill", "select"):
             with suppress(PlaywrightError):
                 page.wait_for_load_state("load", timeout=left())
@@ -347,6 +354,86 @@ def _write_json(path: Path, data: object) -> None:
     path.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
 
 
+@dataclass
+class _FlowRun:
+    """What the per-step helpers of one flow share."""
+
+    page: Page
+    context: BrowserContext
+    out_dir: Path
+    rel: str
+    deadline: float
+    budget: Budget
+    result: FlowResult
+    phone: _PhoneChecks
+    recorder: _Recorder
+    path_check: PathCheck | None
+
+
+def _begin_step(
+    run: _FlowRun, starts: list[tuple[int, int, str]], number: int, step: Step
+) -> int | None:
+    """Mark where the step's console and request entries begin.
+
+    Returns the time left for it in milliseconds, or None (after saying why on the result) when
+    the flow's time or the run's budget is spent and the step must not run.
+    """
+    label = f"step {number} ({step.kind}): "
+    # The first step owns everything logged before it began.
+    first = not starts
+    starts.append(
+        (0, 0, label) if first else (len(run.recorder.console), len(run.recorder.requests), label)
+    )
+    remaining_ms = int((run.deadline - time.monotonic()) * 1000)
+    if remaining_ms <= 0:
+        run.result.failures.append(
+            f"step {number} ({step.kind}) not run: the flow took longer than {FLOW_TIMEOUT_S:g} s"
+        )
+        return None
+    if run.budget.check() is not None:
+        _note_cut(run.result, run.budget, f"step {number} ({step.kind}) not run: ")
+        return None
+    return remaining_ms
+
+
+def _record_step(
+    run: _FlowRun, number: int, step: Step, error: str | None, offered: list[dict[str, str]]
+) -> bool:
+    """Write the step's evidence and result; return True when it failed and the flow must stop."""
+    page, context, out_dir = run.page, run.context, run.out_dir
+    stem = f"{number:02d}-{step.kind}"
+    shot_name = f"{stem}--{step.shows}.png" if step.shows else f"{stem}.png"
+    shot_rel = f"{run.rel}/{shot_name}"
+    written, shot_error = _screenshot(
+        page, out_dir / shot_name, shot_rel, _budget_ms(run.deadline), run.budget, run.result
+    )
+    if error is not None:
+        _stop_loading(context, page)  # reading the page text must not wait for it
+    _write_text_snapshot(page, out_dir / f"{stem}.txt", _budget_ms(run.deadline))
+    if error is None:
+        error = shot_error
+    if error is None and step.kind in _MEASURED_KINDS:
+        error = run.phone.run(page, shot_rel if written else None)
+    if error is None and run.path_check is not None and number == run.path_check.after_step:
+        error = _path_error(page, run.path_check)
+    run.result.steps.append(
+        StepResult(
+            step.kind,
+            step.shows,
+            shot_rel if written else None,
+            error is None,
+            error,
+            offered or None,
+        )
+    )
+    if error is None:
+        return False
+    detail = "\n".join(f"  {line}" for line in error.splitlines())
+    run.result.failures.append(f"step {number} ({step.kind}) failed:\n{detail}")
+    _stop_loading(context, page)
+    return True
+
+
 def run_flow(
     flow: Flow,
     base_url: str,
@@ -405,55 +492,17 @@ def run_flow(
     page.on("pageerror", recorder.on_page_error)
     deadline = time.monotonic() + FLOW_TIMEOUT_S
     starts: list[tuple[int, int, str]] = []
+    run = _FlowRun(
+        page, context, out_dir, rel, deadline, budget, result, phone, recorder, path_check
+    )
     try:
         for number, step in enumerate(flow.steps, 1):
-            label = f"step {number} ({step.kind}): "
-            # The first step owns everything logged before it began.
-            first = not starts
-            starts.append(
-                (0, 0, label) if first else (len(recorder.console), len(recorder.requests), label)
-            )
-            remaining_ms = int((deadline - time.monotonic()) * 1000)
-            if remaining_ms <= 0:
-                result.failures.append(
-                    f"step {number} ({step.kind}) not run: the flow took longer than "
-                    f"{FLOW_TIMEOUT_S:g} s"
-                )
-                break
-            if budget.check() is not None:
-                _note_cut(result, budget, f"step {number} ({step.kind}) not run: ")
+            remaining_ms = _begin_step(run, starts, number, step)
+            if remaining_ms is None:
                 break
             offered: list[dict[str, str]] = []
             error = _run_step(page, step, base, min(STEP_TIMEOUT_MS, remaining_ms), offered)
-            stem = f"{number:02d}-{step.kind}"
-            shot_name = f"{stem}--{step.shows}.png" if step.shows else f"{stem}.png"
-            shot_rel = f"{rel}/{shot_name}"
-            written, shot_error = _screenshot(
-                page, out_dir / shot_name, shot_rel, _budget_ms(deadline), budget, result
-            )
-            if error is not None:
-                _stop_loading(context, page)  # reading the page text must not wait for it
-            _write_text_snapshot(page, out_dir / f"{stem}.txt", _budget_ms(deadline))
-            if error is None:
-                error = shot_error
-            if error is None and step.kind in _MEASURED_KINDS:
-                error = phone.run(page, shot_rel if written else None)
-            if error is None and path_check is not None and number == path_check.after_step:
-                error = _path_error(page, path_check)
-            result.steps.append(
-                StepResult(
-                    step.kind,
-                    step.shows,
-                    shot_rel if written else None,
-                    error is None,
-                    error,
-                    offered or None,
-                )
-            )
-            if error is not None:
-                detail = "\n".join(f"  {line}" for line in error.splitlines())
-                result.failures.append(f"step {number} ({step.kind}) failed:\n{detail}")
-                _stop_loading(context, page)
+            if _record_step(run, number, step, error, offered):
                 break
         final_error = _finish(context, page, out_dir, rel, deadline, budget, result)
         if final_error is not None:
