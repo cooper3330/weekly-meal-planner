@@ -4,8 +4,6 @@ from datetime import timedelta
 from pathlib import Path
 
 import pytest
-from slate_support import CAT, NOW, WEEK, migrated, plain_batch
-from test_selection_picks import NO_SOY, ids, make_slate
 
 from mealplanner.db.connection import connect
 from mealplanner.llm.fake import FakeLLMClient
@@ -24,6 +22,8 @@ from mealplanner.planning.selection import (
 )
 from mealplanner.profile.models import DEFAULT_PROFILE
 from mealplanner.profile.store import save_profile
+from tests.unit.planning.slate_support import CAT, NOW, WEEK, migrated, plain_batch
+from tests.unit.planning.test_selection_picks import NO_SOY, ids, make_slate
 
 LATER = NOW + timedelta(minutes=5)
 

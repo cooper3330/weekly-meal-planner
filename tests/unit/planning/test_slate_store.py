@@ -5,13 +5,13 @@ from datetime import date
 from pathlib import Path
 
 import pytest
-from slate_support import CAT, NOW, WEEK, count_rows, open_db, option
 
 from mealplanner.planning.checks import check_option
 from mealplanner.planning.errors import SlateExistsError
 from mealplanner.planning.models import MealOption, MealType
 from mealplanner.planning.schema import MealOptionDraft
 from mealplanner.planning.store import get_slate, recent_meals, save_slate
+from tests.unit.planning.slate_support import CAT, NOW, WEEK, count_rows, open_db, option
 
 
 @pytest.fixture
@@ -24,7 +24,7 @@ def conn(tmp_path: Path) -> Iterator[sqlite3.Connection]:
 
 
 def built(index: int, servings: int = 2, **kw: object) -> MealOption:
-    d = MealOptionDraft.model_validate(option(index, **kw))  # type: ignore[arg-type]
+    d = MealOptionDraft.model_validate(option(index, **kw))  # type: ignore[arg-type]  # kw holds draft fields
     result = check_option(
         d, catalog=CAT, servings=servings, max_cook_minutes=60, exclusions=frozenset()
     )
@@ -86,7 +86,7 @@ def test_users_are_separate(conn: sqlite3.Connection) -> None:
     assert len(recent_meals(conn, 1, date(2026, 11, 9), 4)) == 5
     # User 2 may have their own slate for the same week.
     save_slate(conn, 2, WEEK, 1, options(1, 1), now=NOW)
-    assert len(get_slate(conn, 2, WEEK).options[MealType.lunch]) == 1  # type: ignore[union-attr]
+    assert len(get_slate(conn, 2, WEEK).options[MealType.lunch]) == 1  # type: ignore[union-attr]  # the slate exists
 
 
 def test_recent_meals_window(conn: sqlite3.Connection) -> None:

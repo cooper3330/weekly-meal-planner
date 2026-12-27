@@ -4,16 +4,6 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from slate_support import (
-    CAT,
-    NOW,
-    WEEK,
-    batch,
-    good_slate_responses,
-    open_db,
-    option,
-    plain_batch,
-)
 
 from mealplanner.llm.client import Request, Response
 from mealplanner.llm.errors import LLMOutputError, LLMUnavailableError
@@ -30,6 +20,16 @@ from mealplanner.planning.models import MealOption, MealType, SlateView, Unavail
 from mealplanner.planning.reroll import reroll_option
 from mealplanner.profile.models import DEFAULT_PROFILE
 from mealplanner.profile.store import save_profile
+from tests.unit.planning.slate_support import (
+    CAT,
+    NOW,
+    WEEK,
+    batch,
+    good_slate_responses,
+    open_db,
+    option,
+    plain_batch,
+)
 
 
 class RecordingFake(FakeLLMClient):
@@ -66,7 +66,7 @@ def active_ids(conn: sqlite3.Connection) -> list[tuple[int, str, int, str]]:
         "SELECT id, meal_type, position, data FROM slate_options "
         "WHERE replaced_at IS NULL ORDER BY meal_type DESC, position"
     ).fetchall()
-    return [tuple(r) for r in rows]  # type: ignore[misc]
+    return [tuple(r) for r in rows]
 
 
 def total_rows(conn: sqlite3.Connection) -> int:
@@ -98,7 +98,7 @@ def test_reroll_changes_only_that_option(conn: sqlite3.Connection) -> None:
     assert old["replaced_at"] is not None
     assert old["replaced_by"] == after[0][0]
     assert isinstance(view.options[MealType.lunch][0], MealOption)
-    assert view.options[MealType.lunch][0].option_id == after[0][0]  # type: ignore[union-attr]
+    assert view.options[MealType.lunch][0].option_id == after[0][0]
 
 
 def test_reroll_request_avoids_slate_and_old(conn: sqlite3.Connection) -> None:
@@ -108,7 +108,7 @@ def test_reroll_request_avoids_slate_and_old(conn: sqlite3.Connection) -> None:
     text = str(llm.requests[0].messages[0]["content"])
     for mt in MealType:
         for slot in view.options[mt]:
-            assert slot.draft.name in text  # type: ignore[union-attr]
+            assert slot.draft.name in text  # type: ignore[union-attr]  # the slot is a MealOption here
     assert llm.requests[0].tool_schema["properties"]["options"]["minItems"] == 1
 
 
@@ -116,16 +116,16 @@ def test_reroll_rejects_same_meal(conn: sqlite3.Connection) -> None:
     view = view_of(conn)
     old = view.options[MealType.lunch][0]
     other = view.options[MealType.lunch][1]
-    same_name = option(9, name=old.draft.name.upper())  # type: ignore[union-attr]
+    same_name = option(9, name=old.draft.name.upper())  # type: ignore[union-attr]  # the slot is a MealOption here
     same_ids = option(9, name="Another name entirely")
     same_ids["ingredients"] = [
         {"ingredient_id": line.ingredient_id, "quantity": 150, "unit": "g"}
-        for line in other.draft.ingredients  # type: ignore[union-attr]
+        for line in other.draft.ingredients  # type: ignore[union-attr]  # the slot is a MealOption here
     ]
     llm = FakeLLMClient([batch(same_name), batch(same_ids), plain_batch(9, 1)])
     new = reroll(conn, llm, first_lunch_id(conn))
     assert len(llm.calls) == 3
-    assert new.options[MealType.lunch][0].draft.name == "Test meal number 9"  # type: ignore[union-attr]
+    assert new.options[MealType.lunch][0].draft.name == "Test meal number 9"  # type: ignore[union-attr]  # the slot is a MealOption here
 
 
 @pytest.mark.parametrize("term", [ExclusionTerm.soy, ExclusionTerm.wheat])
@@ -133,7 +133,10 @@ def test_reroll_excluded(conn: sqlite3.Connection, term: ExclusionTerm) -> None:
     # wheat: soy sauce is tagged soy|wheat, the hidden-allergen composite case.
     save_profile(conn, 1, DEFAULT_PROFILE.model_copy(update={"exclusions": {term}}), now=NOW)
     before = active_ids(conn)
-    bad = lambda i: batch(option(i, extra=[("soy_sauce", 1, "tbsp")]))  # noqa: E731
+
+    def bad(i: int) -> dict[str, Any]:
+        return batch(option(i, extra=[("soy_sauce", 1, "tbsp")]))
+
     llm = FakeLLMClient([bad(9), bad(10), bad(11)])
     with pytest.raises(SlateGenerationError):
         reroll(conn, llm, before[0][0])
@@ -169,7 +172,7 @@ def test_reroll_cook_time(conn: sqlite3.Connection) -> None:
     llm = FakeLLMClient([slow, plain_batch(10, 1)])
     new = reroll(conn, llm, first_lunch_id(conn))
     assert len(llm.calls) == 2
-    assert new.options[MealType.lunch][0].draft.cook_minutes == 30  # type: ignore[union-attr]
+    assert new.options[MealType.lunch][0].draft.cook_minutes == 30  # type: ignore[union-attr]  # the slot is a MealOption here
 
 
 def test_reroll_foreign_or_replaced(conn: sqlite3.Connection) -> None:
@@ -193,7 +196,7 @@ def test_reroll_requires_profile(conn: sqlite3.Connection) -> None:
 
 
 def test_reroll_twice_same_slot(conn: sqlite3.Connection) -> None:
-    first = view_of(conn).options[MealType.lunch][0].draft.name  # type: ignore[union-attr]
+    first = view_of(conn).options[MealType.lunch][0].draft.name  # type: ignore[union-attr]  # the slot is a MealOption here
     llm = RecordingFake([plain_batch(9, 1), plain_batch(10, 1)])
     reroll(conn, llm, first_lunch_id(conn))
     reroll(conn, llm, first_lunch_id(conn))

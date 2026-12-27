@@ -4,9 +4,9 @@ import json
 from pathlib import Path
 
 import pytest
-from test_feature_map_model import HOME, build, feature
 
 from agentbrowser import feature_map as fm
+from tests.unit.agentbrowser.test_feature_map_model import HOME, build, feature
 
 
 def _load_named(tmp_path: Path, name: str) -> fm.FeatureMap:

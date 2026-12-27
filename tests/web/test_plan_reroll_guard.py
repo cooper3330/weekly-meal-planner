@@ -1,16 +1,10 @@
 import re
 from pathlib import Path
 
-from test_plan_reroll import (
-    THURSDAY,
-    Make,
-    db,
-    make,  # noqa: F401  (pytest fixture)
-    option_ids,
-)
-
 from mealplanner.profile.models import DEFAULT_PROFILE
 from mealplanner.profile.store import save_profile
+from tests.web.plan_support import THURSDAY, MakeWithFake, db
+from tests.web.test_plan_reroll import option_ids
 
 PICKED_MESSAGE = "Unpick this meal before replacing it."
 CONFIRMED_MESSAGE = "Reopen the week to change it."
@@ -22,8 +16,8 @@ def card(html: str, option_id: int) -> str:
     return m.group(0)
 
 
-def test_replace_hidden_on_picked(make: Make, tmp_path: Path) -> None:  # noqa: F811
-    client, _ = make()
+def test_replace_hidden_on_picked(make_with_fake: MakeWithFake, tmp_path: Path) -> None:
+    client, _ = make_with_fake()
     picked, other = option_ids(tmp_path)[:2]
     assert client.post(f"/plan/options/{picked}/pick", follow_redirects=False).status_code == 303
     page = client.get("/plan").text
@@ -31,8 +25,8 @@ def test_replace_hidden_on_picked(make: Make, tmp_path: Path) -> None:  # noqa: 
     assert f"/plan/options/{other}/reroll" in card(page, other)
 
 
-def test_unpicked_unavailable_keeps_replace(make: Make, tmp_path: Path) -> None:  # noqa: F811
-    client, _ = make()
+def test_unpicked_unavailable_keeps_replace(make_with_fake: MakeWithFake, tmp_path: Path) -> None:
+    client, _ = make_with_fake()
     conn = db(tmp_path)
     try:
         profile = DEFAULT_PROFILE.model_copy(update={"max_cook_minutes": 5})
@@ -45,8 +39,8 @@ def test_unpicked_unavailable_keeps_replace(make: Make, tmp_path: Path) -> None:
         assert f"/plan/options/{i}/reroll" in card(page, i)
 
 
-def test_replace_hidden_when_confirmed(make: Make, tmp_path: Path) -> None:  # noqa: F811
-    client, _ = make()
+def test_replace_hidden_when_confirmed(make_with_fake: MakeWithFake, tmp_path: Path) -> None:
+    client, _ = make_with_fake()
     picked = option_ids(tmp_path)[0]
     client.post(f"/plan/options/{picked}/pick", follow_redirects=False)
     assert client.post("/plan/confirm", follow_redirects=False).status_code == 303
@@ -54,8 +48,8 @@ def test_replace_hidden_when_confirmed(make: Make, tmp_path: Path) -> None:  # n
     assert "/reroll" not in page
 
 
-def test_reroll_picked_409(make: Make, tmp_path: Path) -> None:  # noqa: F811
-    client, fake = make()
+def test_reroll_picked_409(make_with_fake: MakeWithFake, tmp_path: Path) -> None:
+    client, fake = make_with_fake()
     before = option_ids(tmp_path)
     client.post(f"/plan/options/{before[0]}/pick", follow_redirects=False)
     r = client.post(f"/plan/options/{before[0]}/reroll")
@@ -65,8 +59,8 @@ def test_reroll_picked_409(make: Make, tmp_path: Path) -> None:  # noqa: F811
     assert option_ids(tmp_path) == before
 
 
-def test_reroll_confirmed_409(make: Make, tmp_path: Path) -> None:  # noqa: F811
-    client, fake = make()
+def test_reroll_confirmed_409(make_with_fake: MakeWithFake, tmp_path: Path) -> None:
+    client, fake = make_with_fake()
     before = option_ids(tmp_path)
     client.post(f"/plan/options/{before[0]}/pick", follow_redirects=False)
     client.post("/plan/confirm", follow_redirects=False)

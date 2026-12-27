@@ -5,21 +5,6 @@ from pathlib import Path
 from typing import Any
 
 from fastapi.testclient import TestClient
-from plan_support import CAT
-from test_plan_confirm import confirm, hit_exclusion, reopen
-from test_plan_selection import (
-    DAY_NAMES,
-    FORBIDDEN,
-    THURSDAY,
-    Make,
-    cards,
-    db,
-    make,  # noqa: F401  (pytest fixture)
-    numbers,
-    option_ids,
-    pick,
-)
-from test_recipes import CSS, JUNK, calls, li_texts, set_llm, steps_payload, text
 
 from mealplanner.llm.fake import FakeLLMClient
 from mealplanner.nutrition.exclusions import ExclusionTerm
@@ -28,6 +13,17 @@ from mealplanner.planning.view import load_slate_view
 from mealplanner.planning.week import week_start_for
 from mealplanner.profile.models import DEFAULT_PROFILE
 from mealplanner.profile.store import save_profile
+from tests.web.plan_support import CAT, THURSDAY, Make, db
+from tests.web.test_plan_confirm import confirm, hit_exclusion, reopen
+from tests.web.test_plan_selection import (
+    DAY_NAMES,
+    FORBIDDEN,
+    cards,
+    numbers,
+    option_ids,
+    pick,
+)
+from tests.web.test_recipes import CSS, JUNK, calls, li_texts, set_llm, steps_payload, text
 
 WEEK = week_start_for(THURSDAY.astimezone().date())
 NO_LONGER = "This option no longer fits your profile"
@@ -51,7 +47,7 @@ def show(client: TestClient, oid: int, **kwargs: Any) -> Any:
     return client.post(f"/plan/options/{oid}/recipe", follow_redirects=False, **kwargs)
 
 
-def previewed(make: Make, tmp_path: Path) -> tuple[TestClient, int]:  # noqa: F811
+def previewed(make: Make, tmp_path: Path) -> tuple[TestClient, int]:
     client = make()
     oid = option_ids(tmp_path, "lunch")[0]
     set_llm(client, [steps_payload(meal_of(tmp_path, oid), "alpha")])
@@ -71,7 +67,7 @@ def set_exclusions(tmp_path: Path, *terms: ExclusionTerm) -> None:
 # --- the button -------------------------------------------------------------------------
 
 
-def test_show_recipe_button_on_available_cards(make: Make, tmp_path: Path) -> None:  # noqa: F811
+def test_show_recipe_button_on_available_cards(make: Make, tmp_path: Path) -> None:
     client = make()
     ids = option_ids(tmp_path, "lunch") + option_ids(tmp_path, "dinner")
     page = client.get("/plan").text
@@ -87,7 +83,7 @@ def test_show_recipe_button_on_available_cards(make: Make, tmp_path: Path) -> No
     assert NO_LONGER in page
 
 
-def test_no_preview_buttons_when_confirmed(make: Make, tmp_path: Path) -> None:  # noqa: F811
+def test_no_preview_buttons_when_confirmed(make: Make, tmp_path: Path) -> None:
     client = make()
     assert pick(client, option_ids(tmp_path, "lunch")[0]).status_code == 303
     confirm(client)
@@ -99,7 +95,7 @@ def test_no_preview_buttons_when_confirmed(make: Make, tmp_path: Path) -> None: 
 # --- the flow ---------------------------------------------------------------------------
 
 
-def test_preview_flow(make: Make, tmp_path: Path) -> None:  # noqa: F811
+def test_preview_flow(make: Make, tmp_path: Path) -> None:
     client = make()
     oid = option_ids(tmp_path, "lunch")[0]
     meal = meal_of(tmp_path, oid)
@@ -125,7 +121,7 @@ def test_preview_flow(make: Make, tmp_path: Path) -> None:  # noqa: F811
     assert "Regenerate" not in page.text
 
 
-def test_preview_get_makes_no_model_call(make: Make, tmp_path: Path) -> None:  # noqa: F811
+def test_preview_get_makes_no_model_call(make: Make, tmp_path: Path) -> None:
     client, oid = previewed(make, tmp_path)
     assert calls(client) == 1
     for _ in range(2):
@@ -140,13 +136,13 @@ def test_preview_get_makes_no_model_call(make: Make, tmp_path: Path) -> None:  #
     assert calls(client) == 1
 
 
-def test_second_preview_makes_no_call(make: Make, tmp_path: Path) -> None:  # noqa: F811
+def test_second_preview_makes_no_call(make: Make, tmp_path: Path) -> None:
     client, oid = previewed(make, tmp_path)
     assert show(client, oid).status_code == 303
     assert calls(client) == 1
 
 
-def test_preview_model_numbers_never_shown(make: Make, tmp_path: Path) -> None:  # noqa: F811
+def test_preview_model_numbers_never_shown(make: Make, tmp_path: Path) -> None:
     client = make()
     oid = option_ids(tmp_path, "lunch")[0]
     meal = meal_of(tmp_path, oid)
@@ -164,7 +160,7 @@ def test_preview_model_numbers_never_shown(make: Make, tmp_path: Path) -> None: 
     assert "charlie style" in body
 
 
-def test_preview_excluded_never_shown(make: Make, tmp_path: Path) -> None:  # noqa: F811
+def test_preview_excluded_never_shown(make: Make, tmp_path: Path) -> None:
     client = make()
     set_exclusions(tmp_path, ExclusionTerm.peanuts)
     oid = option_ids(tmp_path, "lunch")[0]
@@ -182,7 +178,7 @@ def test_preview_excluded_never_shown(make: Make, tmp_path: Path) -> None:  # no
     assert "peanut" not in client.get("/plan").text.lower()
 
 
-def test_preview_invalid_output_502(make: Make, tmp_path: Path) -> None:  # noqa: F811
+def test_preview_invalid_output_502(make: Make, tmp_path: Path) -> None:
     client = make()
     oid = option_ids(tmp_path, "lunch")[0]
     set_llm(client, [JUNK] * 3)
@@ -192,7 +188,7 @@ def test_preview_invalid_output_502(make: Make, tmp_path: Path) -> None:  # noqa
     assert "No recipe yet" in r.text
 
 
-def test_preview_model_unavailable_503(make: Make, tmp_path: Path) -> None:  # noqa: F811
+def test_preview_model_unavailable_503(make: Make, tmp_path: Path) -> None:
     from mealplanner.llm.errors import LLMConfigError, LLMUnavailableError
 
     client = make()
@@ -204,7 +200,7 @@ def test_preview_model_unavailable_503(make: Make, tmp_path: Path) -> None:  # n
         assert "No recipe yet" in r.text
 
 
-def test_preview_unavailable_409(make: Make, tmp_path: Path) -> None:  # noqa: F811
+def test_preview_unavailable_409(make: Make, tmp_path: Path) -> None:
     client, oid = previewed(make, tmp_path)
     hit_exclusion(tmp_path)
     before = calls(client)
@@ -219,7 +215,7 @@ def test_preview_unavailable_409(make: Make, tmp_path: Path) -> None:  # noqa: F
     assert calls(client) == before
 
 
-def test_preview_not_found_404(make: Make, tmp_path: Path) -> None:  # noqa: F811
+def test_preview_not_found_404(make: Make, tmp_path: Path) -> None:
     client = make()
     mine = option_ids(tmp_path, "lunch")[0]
     theirs = option_ids(tmp_path, "lunch", 2)[0]
@@ -230,7 +226,7 @@ def test_preview_not_found_404(make: Make, tmp_path: Path) -> None:  # noqa: F81
     assert client.get(f"/plan/options/{mine}/recipe").status_code == 200
 
 
-def test_stale_steps_replaced_by_show_recipe(make: Make, tmp_path: Path) -> None:  # noqa: F811
+def test_stale_steps_replaced_by_show_recipe(make: Make, tmp_path: Path) -> None:
     client, oid = previewed(make, tmp_path)
     conn = db(tmp_path)
     try:
@@ -250,7 +246,7 @@ def test_stale_steps_replaced_by_show_recipe(make: Make, tmp_path: Path) -> None
 # --- /plan stays free of downstream content (narrowed #97 test, ADR 0026) -----------------
 
 
-def test_plan_open_still_has_no_downstream_links(make: Make, tmp_path: Path) -> None:  # noqa: F811
+def test_plan_open_still_has_no_downstream_links(make: Make, tmp_path: Path) -> None:
     client, oid = previewed(make, tmp_path)
     assert pick(client, oid).status_code == 303
 
@@ -272,7 +268,7 @@ def test_plan_open_still_has_no_downstream_links(make: Make, tmp_path: Path) -> 
 # --- wording, security, mobile ----------------------------------------------------------
 
 
-def test_no_target_language(make: Make, tmp_path: Path) -> None:  # noqa: F811
+def test_no_target_language(make: Make, tmp_path: Path) -> None:
     client, oid = previewed(make, tmp_path)
     other = option_ids(tmp_path, "lunch")[1]
     for url in (f"/plan/options/{oid}/recipe", f"/plan/options/{other}/recipe"):
@@ -281,27 +277,27 @@ def test_no_target_language(make: Make, tmp_path: Path) -> None:  # noqa: F811
             assert word not in low
 
 
-def test_no_day_names(make: Make, tmp_path: Path) -> None:  # noqa: F811
+def test_no_day_names(make: Make, tmp_path: Path) -> None:
     client, oid = previewed(make, tmp_path)
     page = client.get(f"/plan/options/{oid}/recipe").text
     assert not DAY_NAMES.search(page.replace("Week of Mon 2 Nov", ""))
 
 
-def test_cross_site_post_refused(make: Make, tmp_path: Path) -> None:  # noqa: F811
+def test_cross_site_post_refused(make: Make, tmp_path: Path) -> None:
     client = make()
     oid = option_ids(tmp_path, "lunch")[0]
     assert show(client, oid, headers={"Sec-Fetch-Site": "cross-site"}).status_code == 403
     assert calls(client) == 0
 
 
-def test_no_identity_403(make: Make, tmp_path: Path) -> None:  # noqa: F811
+def test_no_identity_403(make: Make, tmp_path: Path) -> None:
     client = make()
     bare = TestClient(client.app, base_url="http://localhost")
     assert bare.get("/plan/options/1/recipe").status_code == 403
     assert bare.post("/plan/options/1/recipe").status_code == 403
 
 
-def test_page_mobile_baseline(make: Make, tmp_path: Path) -> None:  # noqa: F811
+def test_page_mobile_baseline(make: Make, tmp_path: Path) -> None:
     client, oid = previewed(make, tmp_path)
     for url in (
         f"/plan/options/{oid}/recipe",
@@ -314,8 +310,8 @@ def test_page_mobile_baseline(make: Make, tmp_path: Path) -> None:  # noqa: F811
         assert 'name="viewport"' in body
 
 
-def test_offline(make: Make, tmp_path: Path) -> None:  # noqa: F811
+def test_offline(make: Make, tmp_path: Path) -> None:
     # The autouse network guard is on and no key is set: the flow passes on the fake.
     client, oid = previewed(make, tmp_path)
-    assert isinstance(client.app.state.llm_client, FakeLLMClient)  # type: ignore[attr-defined]
+    assert isinstance(client.app.state.llm_client, FakeLLMClient)  # type: ignore[attr-defined]  # app.state is dynamic
     assert "alpha style" in client.get(f"/plan/options/{oid}/recipe").text

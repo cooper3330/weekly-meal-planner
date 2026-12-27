@@ -178,7 +178,7 @@ def test_the_app_is_stopped_on_ctrl_c(env: Env) -> None:
     def interrupt(*args: object, **kwargs: object) -> FlowResult:
         raise KeyboardInterrupt
 
-    env.drv.run_flow = interrupt  # type: ignore[method-assign]
+    env.drv.run_flow = interrupt  # type: ignore[method-assign]  # swap in a fake driver function
     with pytest.raises(KeyboardInterrupt):
         env.run()
     assert env.life.events[-1][0] == "stop"
@@ -268,7 +268,7 @@ def test_a_missing_browser_is_reported_once_and_the_run_fails(
         raise FakeDriver.BrowserMissingError("Chromium is not installed. Run: make browser-install")
         yield  # pragma: no cover
 
-    env.drv.open_browser = missing  # type: ignore[method-assign]
+    env.drv.open_browser = missing  # type: ignore[method-assign]  # swap in a fake driver function
     assert env.run() == 1
     assert "make browser-install" in capsys.readouterr().err
     assert env.life.events == []

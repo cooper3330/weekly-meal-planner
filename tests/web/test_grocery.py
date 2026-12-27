@@ -6,8 +6,6 @@ from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
-from plan_support import CAT, ROOT, batch, option, plain_batch
-from test_plan_selection import DAY_NAMES, OWNER, db
 
 from mealplanner.app import DB_FILENAME, create_app
 from mealplanner.config import load_settings
@@ -21,6 +19,8 @@ from mealplanner.planning.generate import generate_slate
 from mealplanner.planning.week import week_start_for
 from mealplanner.profile.models import DEFAULT_PROFILE
 from mealplanner.profile.store import save_profile
+from tests.web.plan_support import CAT, OWNER, ROOT, batch, db, option, plain_batch
+from tests.web.test_plan_selection import DAY_NAMES
 
 INFO = load_grocery_info(CAT, ROOT / "tests" / "fixtures" / "grocery" / "planning.csv")
 THURSDAY = datetime(2026, 10, 29, 12, 0, 0, tzinfo=UTC)
@@ -81,7 +81,7 @@ def option_id(tmp_path: Path, name: str) -> int:
         ).fetchall()
     finally:
         conn.close()
-    return next(r["id"] for r in rows if f'"{name}"' in r["data"])
+    return int(next(r["id"] for r in rows if f'"{name}"' in r["data"]))
 
 
 def pick_confirm(client: TestClient, tmp_path: Path, *names: str) -> None:
