@@ -47,54 +47,83 @@ def _pngs(bundle: Path) -> list[Path]:
     return sorted(p for p in bundle.rglob("*") if p.is_file() and p.suffix == ".png")
 
 
-def _summary_problems(summary: dict[str, Any], pngs: set[str]) -> list[str]:
-    out: list[str] = []
+def _need(out: list[str], ok: bool, what: str) -> None:
+    if not ok:
+        out.append(what)
 
-    def need(ok: bool, what: str) -> None:
-        if not ok:
-            out.append(what)
 
-    def shot(value: Any, where: str) -> None:
-        need(value is None or value in pngs, f"{where}: screenshot {value!r} is not in the bundle")
+def _shot(out: list[str], pngs: set[str], value: Any, where: str) -> None:
+    _need(
+        out, value is None or value in pngs, f"{where}: screenshot {value!r} is not in the bundle"
+    )
 
-    def status(value: Any, where: str) -> None:
-        need(value in STATUS, f"{where}: status {value!r}")
 
-    need(bool(VIEWPORT.fullmatch(str(summary.get("viewport")))), "viewport")
-    entries = [("flows", f) for f in summary["flows"]] + [("walk", w) for w in summary["walk"]]
-    for section, entry in entries:
-        key = "name" if section == "flows" else "feature"
-        where = f"{section}.{entry[key]}"
-        need(bool(NAME.fullmatch(entry[key])), f"{where}: name")
-        status(entry["status"], where)
-        need(bool(VIEWPORT.fullmatch(str(entry["viewport"]))), f"{where}: viewport")
-        for item in entry.get("proves", []):
-            need(isinstance(item["issue"], int) and item["issue"] >= 0, f"{where}: proves.issue")
-            for criterion in item["criteria"]:
-                need(bool(CRITERION.fullmatch(criterion)), f"{where}: proves {criterion!r}")
-        for number, step in enumerate(entry["steps"], 1):
-            at = f"{where}.steps[{number}]"
-            need(bool(KIND.fullmatch(step["kind"])), f"{at}: kind")
-            status(step["status"], at)
-            need(
-                step["shows"] is None or bool(CRITERION.fullmatch(step["shows"])),
-                f"{at}: shows",
-            )
-            shot(step["screenshot"], at)
-        for page in entry["checks"]:
-            status(page["status"], f"{where}.checks")
-            shot(page["screenshot"], f"{where}.checks")
-            for check in page["checks"]:
-                need(bool(CHECK_NAME.fullmatch(check["check"])), f"{where}: check name")
-                status(check["status"], f"{where}.checks.{check['check']}")
+def _status(out: list[str], value: Any, where: str) -> None:
+    _need(out, value in STATUS, f"{where}: status {value!r}")
+
+
+def _step_problems(out: list[str], pngs: set[str], entry: dict[str, Any], where: str) -> None:
+    for number, step in enumerate(entry["steps"], 1):
+        at = f"{where}.steps[{number}]"
+        _need(out, bool(KIND.fullmatch(step["kind"])), f"{at}: kind")
+        _status(out, step["status"], at)
+        _need(
+            out,
+            step["shows"] is None or bool(CRITERION.fullmatch(step["shows"])),
+            f"{at}: shows",
+        )
+        _shot(out, pngs, step["screenshot"], at)
+
+
+def _check_problems(out: list[str], pngs: set[str], entry: dict[str, Any], where: str) -> None:
+    for page in entry["checks"]:
+        _status(out, page["status"], f"{where}.checks")
+        _shot(out, pngs, page["screenshot"], f"{where}.checks")
+        for check in page["checks"]:
+            _need(out, bool(CHECK_NAME.fullmatch(check["check"])), f"{where}: check name")
+            _status(out, check["status"], f"{where}.checks.{check['check']}")
+
+
+def _entry_problems(out: list[str], pngs: set[str], section: str, entry: dict[str, Any]) -> None:
+    key = "name" if section == "flows" else "feature"
+    where = f"{section}.{entry[key]}"
+    _need(out, bool(NAME.fullmatch(entry[key])), f"{where}: name")
+    _status(out, entry["status"], where)
+    _need(out, bool(VIEWPORT.fullmatch(str(entry["viewport"]))), f"{where}: viewport")
+    for item in entry.get("proves", []):
+        _need(out, isinstance(item["issue"], int) and item["issue"] >= 0, f"{where}: proves.issue")
+        for criterion in item["criteria"]:
+            _need(out, bool(CRITERION.fullmatch(criterion)), f"{where}: proves {criterion!r}")
+    _step_problems(out, pngs, entry, where)
+    _check_problems(out, pngs, entry, where)
+
+
+def _oversized_problems(out: list[str], summary: dict[str, Any]) -> None:
     for item in summary["oversized"]:
         problem = png_path_problem(item["path"])
-        need(problem is None, problem or "")
-        need(isinstance(item["bytes"], int) and item["bytes"] > 0, "oversized.bytes")
+        _need(out, problem is None, problem or "")
+        _need(out, isinstance(item["bytes"], int) and item["bytes"] > 0, "oversized.bytes")
+
+
+def _cut_off_problems(out: list[str], summary: dict[str, Any]) -> None:
     cut = summary.get("cut_off")
     if cut is not None:
-        need(cut["limit"] in LIMITS, f"cut_off.limit {cut['limit']!r}")
-        need(isinstance(cut["after_flows"], int) and cut["after_flows"] >= 0, "cut_off.after_flows")
+        _need(out, cut["limit"] in LIMITS, f"cut_off.limit {cut['limit']!r}")
+        _need(
+            out,
+            isinstance(cut["after_flows"], int) and cut["after_flows"] >= 0,
+            "cut_off.after_flows",
+        )
+
+
+def _summary_problems(summary: dict[str, Any], pngs: set[str]) -> list[str]:
+    out: list[str] = []
+    _need(out, bool(VIEWPORT.fullmatch(str(summary.get("viewport")))), "viewport")
+    entries = [("flows", f) for f in summary["flows"]] + [("walk", w) for w in summary["walk"]]
+    for section, entry in entries:
+        _entry_problems(out, pngs, section, entry)
+    _oversized_problems(out, summary)
+    _cut_off_problems(out, summary)
     return out
 
 

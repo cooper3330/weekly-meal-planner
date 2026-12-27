@@ -24,7 +24,11 @@ src = ["src", "tests"]
 extend-exclude = ["docs", "README.md"]
 
 [tool.ruff.lint]
-select = ["E", "F", "I", "B", "UP", "RUF100", "PGH", "SIM", "C4", "PIE", "PERF", "ISC", "A", "PT"]
+select = ["E", "F", "I", "B", "UP", "RUF100", "PGH", "SIM", "C4", "PIE", "PERF", "ISC", "A", "PT", "C901"]
+
+[tool.ruff.lint.mccabe]
+# A function over 10 fails `make check` and the message names it (ADR 0031).
+max-complexity = 10
 
 [tool.mypy]
 strict = true
