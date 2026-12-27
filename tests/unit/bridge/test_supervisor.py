@@ -639,7 +639,7 @@ def test_unkillable_child_does_not_stop_cleanup_of_others(
     )
     monkeypatch.setattr(supervisor, "_group_alive", lambda _pgid: False)
     stuck, other = FakeProc(1001, wait_raises=True), FakeProc(1002, wait_raises=False)
-    supervisor._stop_all([stuck, other], 0.5)  # type: ignore[list-item]
+    supervisor._stop_all([stuck, other], 0.5)  # type: ignore[list-item]  # fakes stand in for Popen
     assert signalled == [
         (1001, signal.SIGTERM),
         (1002, signal.SIGTERM),
