@@ -24,7 +24,7 @@ Some things the spec leaves to the plan, or that touch Accepted ADRs:
    - Flat fills and 1px borders only: no `box-shadow`, no gradients, no animation or transition (so `prefers-reduced-motion` needs no special case), and one visible `:focus-visible` outline style for every control.
    - `body` stays at 16px. 13px is only for the small labels under the nutrition numbers and the tab labels.
 2. **The rules are tests, not taste.** Two offline tests run in `make check`.
-   - `tests/unit/web/test_stylesheet.py` parses `app.css` and fails on:
+   - `tests/web/test_stylesheet.py` parses `app.css` and fails on:
      - a `font-size` that is not one of the four tokens
      - a `font-weight` other than 400 or 700
      - `box-shadow` or `gradient(`

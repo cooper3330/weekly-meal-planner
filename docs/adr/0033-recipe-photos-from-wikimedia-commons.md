@@ -48,7 +48,7 @@ Today P1 says "The only outbound call is to the Claude API". The spec proposes W
    - Pillow is the boring, widely used choice. A hand-written header parser could check a width but could not downscale. This is the one new runtime dependency, recorded here as P8 asks.
 5. **Boundary and fakes (AC-20, ADR 0008).**
    - `mealplanner/photos/source.py` defines a `PhotoSource` protocol with one method:
-     - `find(dish_name: str) -> bytes | None`, which returns raw image bytes, or `None` when the search had no usable result
+     - `find(dish_name: str) -> FoundPhoto | None`, which returns `FoundPhoto(data: bytes, url: str)` (the raw image bytes and the URL they came from), or `None` when the search had no usable result
      - it raises `PhotoLookupError` on any error, timeout, non-200 status, malformed JSON or host off the allowlist
    - `CommonsPhotoSource` implements it. Its opener, sleep and clock are injectable, so its tests feed it hand-written Commons-shaped JSON and image bytes through a fake opener.
    - `FakePhotoSource` (tests) is scripted per call: an image, `None`, or an exception.
