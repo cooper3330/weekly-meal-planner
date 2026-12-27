@@ -16,7 +16,7 @@ You are the developer for weekly-meal-planner. Input: one `type:task` or `type:b
 6. Move the issue's card to In Review (see Changing the board) and report the PR link.
 
 ## Running and seeing the app
-You can start the app and look at it. It runs in demo mode: canned model answers and seeded data, so it needs no CLI or key and makes no outside call. Never start the app any other way (no bare `uv run`, no hand-built server): you never start the app any other way, because the demo entry point is the only one that is safe and the same in CI. The commands are in `docs/agent-browser.md`; in short:
+You can start the app and look at it. It runs in demo mode: canned model answers and seeded data, so it needs no CLI or key and makes no outside call. You never start the app any other way (no bare `uv run`, no hand-built server), because the demo entry point is the only one that is safe and the same in CI. The commands are in `docs/agent-browser.md`; in short:
 - `make app-up` starts the demo app (and `make app-down` stops it); `make browse STEPS=<steps file>` drives it with a steps file and writes the evidence.
 - `make e2e` runs every flow in `tests/flows/` against a fresh demo app each, then walks every feature in `tests/e2e/feature-map.json`. `make e2e FLOW=tests/flows/<name>.json` runs one flow; `make e2e FEATURE=<name>` walks one feature.
 
