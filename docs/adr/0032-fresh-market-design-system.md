@@ -1,4 +1,4 @@
-# ADR 0032: One design system in the one stylesheet (Fresh Market), a bottom tab bar on every page, and JavaScript only for loading placeholders
+# ADR 0032: One design system in the one stylesheet (Fresh Market), a bottom tab bar on every page, saved grocery check-offs, and JavaScript only for loading placeholders
 - Status: Proposed
 - Date: 2026-12-27
 - Amends: ADR 0024 and ADR 0026 (one sentence each: `/plan` may carry the tab bar's Groceries and Recipes links while the week is open, see Decision 6). ADR 0024 also gets a second change: the list itself stays derived and unstored, but the user's check-offs are stored, see Decision 7.
@@ -76,7 +76,7 @@ Some things the spec leaves to the plan, or that touch Accepted ADRs:
      - **The key is the confirmation, not the week.** Each confirm inserts a new `selection_confirmations` row (ADR 0021), so a new week starts with nothing checked and no cleanup code is needed. Reopening and re-confirming the same week also starts empty. That is on purpose: re-confirming can change the meals and grow an amount (1 onion becomes 3), and a kept tick would then hide that more is needed.
      - The ticks are the user's own record, not a copy of the list. The list is still derived on every read and never stored (ADR 0024).
    - **Module.** `src/mealplanner/grocery/checks.py`: `checked_ids(conn, user_id, confirmation_id) -> frozenset[str]` and `set_checked(conn, user_id, confirmation_id, ingredient_id, checked: bool, *, now)`. `set_checked` is idempotent: `INSERT OR IGNORE` to check, `DELETE` to uncheck. `load_grocery_page` returns `Ready(list, confirmation_id)`, so the page reads the ticks without a second plan lookup. `build_grocery_list` stays pure.
-   - **Route.** `POST /grocery/items/{ingredient_id}` with the form field `checked` = `1` or `0`.
+   - **Route.** `POST /grocery/items/{ingredient_id}` with the form field `checked` = `1` or `0`. Catalog ids match `^[a-z][a-z0-9_]*$` (enforced in `nutrition/catalog.py`), so they are safe as a path segment, an HTML `id` and a URL fragment without escaping.
      - It posts the **target state**, not a toggle, so a double tap, a resubmit or two devices cannot flip a tick back.
      - The server gets `confirmation_id` from `load_grocery_page` (that is, `get_confirmed_plan`), never from the form. It refuses, with `409` and no write, when the week is open, a planned meal no longer fits, no meals are planned, or `ingredient_id` is not in the current derived list. An unknown `checked` value is `422`.
      - Success is `303` to `/grocery#item-<ingredient_id>`, so the page reloads at the row the user just ticked. The existing cross-site check (ADR 0012) covers the post.
