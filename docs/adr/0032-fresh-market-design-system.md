@@ -87,8 +87,10 @@ Some things the spec leaves to the plan, or that touch Accepted ADRs:
      - Placeholders are static fills, with no shimmer, pulse, animation or transition (Decision 1, rule 13). So `prefers-reduced-motion` needs nothing extra.
    - **Tests.**
      - Web tests check the template: it reuses `.card` and `.card-media`, is `aria-hidden` and has no digits. They also check that only `/plan` carries the script tag, and that `GET /static/app.js` has a JavaScript content type (`nosniff` would block a wrong one).
-     - A browser test with JavaScript on holds the generate and replace POSTs open with Playwright routing. It checks that the lunch plus dinner count of placeholders appears, each with an 8:5 media box, and that the replaced card's box and the next card's top do not move. It also checks that the navigation still completes.
-     - A browser test with `java_script_enabled=False` generates and replaces with no script.
+     - Browser tests with JavaScript on hold the generate and replace POSTs open with Playwright routing.
+       - Generate: the lunch plus dinner count of placeholders appears, each with an 8:5 media box. Released, the navigation completes and the slate renders (wired mode, whose stub answers a slate call).
+       - Replace: the replaced card's box and the next card's top do not move. Demo mode has no canned reroll answer, so the held request is answered with a redirect to `/plan`. The replacement itself stays proven by the existing reroll web tests.
+     - A browser test with `java_script_enabled=False` generates a slate with no script. Replace without JavaScript is the plain form post the existing `TestClient` reroll tests already cover.
      - A browser test measures zero cumulative layout shift (Chromium's `layout-shift` entries) on `/plan` with photos.
 9. **Home becomes a page with data.**
    - `GET /` reads the current week through `load_selection_view`, the same read as `/plan`.
