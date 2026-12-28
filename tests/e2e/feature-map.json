@@ -15,10 +15,14 @@
       ],
       "actions": [
         {"control": {"role": "link", "name": "This week's options"}, "result": "the plan page"},
-        {"control": {"role": "link", "name": "Your profile"}, "result": "the profile page"}
+        {"control": {"role": "link", "name": "Your profile"}, "result": "the profile page"},
+        {"control": {"role": "link", "name": "This week"}, "result": "the home page (tab bar)"},
+        {"control": {"role": "link", "name": "Groceries"}, "result": "the grocery page (tab bar)"},
+        {"control": {"role": "link", "name": "Recipes"}, "result": "the recipes page (tab bar)"},
+        {"control": {"role": "link", "name": "Profile"}, "result": "the profile page (tab bar)"}
       ],
       "implements": [],
-      "flows": ["home"],
+      "flows": ["home", "tab-bar"],
       "sources": [
         "src/mealplanner/web/templates/home.html",
         "src/mealplanner/web/routes.py"
@@ -52,7 +56,10 @@
       ],
       "actions": [
         {"control": {"role": "button", "name": "Generate options"}, "result": "the week's slate is generated and shown as Lunches and Dinners cards with calories and macros, or the page is shown again with a plain error message and no options"},
-        {"control": {"role": "link", "name": "Home"}, "result": "the home page"}
+        {"control": {"role": "link", "name": "This week"}, "result": "the home page (tab bar)"},
+        {"control": {"role": "link", "name": "Groceries"}, "result": "the grocery page (tab bar)"},
+        {"control": {"role": "link", "name": "Recipes"}, "result": "the recipes page (tab bar)"},
+        {"control": {"role": "link", "name": "Profile"}, "result": "the profile page (tab bar)"}
       ],
       "implements": [{"issue": 7, "criteria": ["AC-1", "AC-2", "AC-3", "AC-6", "AC-7", "AC-8", "AC-9"]},
         {"issue": 8, "criteria": ["AC-1", "AC-2", "AC-3", "AC-4", "AC-5", "AC-6", "AC-7", "AC-8", "AC-9", "AC-10"]}
@@ -79,7 +86,10 @@
         {"role": "heading", "name": "Grocery list"}
       ],
       "actions": [
-        {"control": {"role": "link", "name": "Home"}, "result": "the home page"}
+        {"control": {"role": "link", "name": "This week"}, "result": "the home page (tab bar)"},
+        {"control": {"role": "link", "name": "Groceries"}, "result": "the grocery page (tab bar)"},
+        {"control": {"role": "link", "name": "Recipes"}, "result": "the recipes page (tab bar)"},
+        {"control": {"role": "link", "name": "Profile"}, "result": "the profile page (tab bar)"}
       ],
       "implements": [{"issue": 9, "criteria": ["AC-1", "AC-4", "AC-5", "AC-6", "AC-7", "AC-8"]}],
       "flows": [],
@@ -96,7 +106,7 @@
       "reach": [
         {"goto": "/"},
         {"click": {"role": "link", "name": "This week's options"}},
-        {"click": {"role": "link", "name": "Recipes"}}
+        {"click": {"role": "link", "name": "This week's recipes"}}
       ],
       "landmarks": [
         {"role": "heading", "name": "Recipes"},
@@ -104,7 +114,10 @@
       ],
       "actions": [
         {"control": {"role": "button", "name": "Get recipes"}, "result": "a recipe is written for every planned meal and the page shows them, or it is shown again with a plain error message per failed meal"},
-        {"control": {"role": "link", "name": "Home"}, "result": "the home page"}
+        {"control": {"role": "link", "name": "This week"}, "result": "the home page (tab bar)"},
+        {"control": {"role": "link", "name": "Groceries"}, "result": "the grocery page (tab bar)"},
+        {"control": {"role": "link", "name": "Recipes"}, "result": "the recipes page (tab bar)"},
+        {"control": {"role": "link", "name": "Profile"}, "result": "the profile page (tab bar)"}
       ],
       "implements": [{"issue": 10, "criteria": ["AC-1", "AC-4", "AC-5", "AC-6", "AC-7"]}],
       "flows": [],
@@ -122,7 +135,7 @@
       "reach": [
         {"goto": "/"},
         {"click": {"role": "link", "name": "This week's options"}},
-        {"click": {"role": "link", "name": "Recipes"}},
+        {"click": {"role": "link", "name": "This week's recipes"}},
         {"click": {"role": "link", "name": "Lemon chicken and rice"}}
       ],
       "landmarks": [
@@ -130,7 +143,11 @@
         {"role": "link", "name": "All recipes"}
       ],
       "actions": [
-        {"control": {"role": "link", "name": "All recipes"}, "result": "the week's recipes"}
+        {"control": {"role": "link", "name": "All recipes"}, "result": "the week's recipes"},
+        {"control": {"role": "link", "name": "This week"}, "result": "the home page (tab bar)"},
+        {"control": {"role": "link", "name": "Groceries"}, "result": "the grocery page (tab bar)"},
+        {"control": {"role": "link", "name": "Recipes"}, "result": "the recipes page (tab bar)"},
+        {"control": {"role": "link", "name": "Profile"}, "result": "the profile page (tab bar)"}
       ],
       "implements": [{"issue": 10, "criteria": ["AC-1", "AC-6"]}],
       "flows": [],
@@ -157,7 +174,10 @@
       "actions": [
         {"control": {"role": "link", "name": "Edit"}, "result": "the edit form"},
         {"control": {"role": "link", "name": "History"}, "result": "the list of saved versions"},
-        {"control": {"role": "link", "name": "Home"}, "result": "the home page"}
+        {"control": {"role": "link", "name": "This week"}, "result": "the home page (tab bar)"},
+        {"control": {"role": "link", "name": "Groceries"}, "result": "the grocery page (tab bar)"},
+        {"control": {"role": "link", "name": "Recipes"}, "result": "the recipes page (tab bar)"},
+        {"control": {"role": "link", "name": "Profile"}, "result": "the profile page (tab bar)"}
       ],
       "implements": [{"issue": 6, "criteria": ["AC-1", "AC-3", "AC-7"]}],
       "flows": [],
@@ -183,7 +203,11 @@
       ],
       "actions": [
         {"control": {"role": "button", "name": "Save profile"}, "result": "a new version is saved and the profile page is shown, or the form is shown again with a message and nothing saved"},
-        {"control": {"role": "link", "name": "Cancel"}, "result": "the profile page, nothing saved"}
+        {"control": {"role": "link", "name": "Cancel"}, "result": "the profile page, nothing saved"},
+        {"control": {"role": "link", "name": "This week"}, "result": "the home page (tab bar)"},
+        {"control": {"role": "link", "name": "Groceries"}, "result": "the grocery page (tab bar)"},
+        {"control": {"role": "link", "name": "Recipes"}, "result": "the recipes page (tab bar)"},
+        {"control": {"role": "link", "name": "Profile"}, "result": "the profile page (tab bar)"}
       ],
       "implements": [{"issue": 6, "criteria": ["AC-1", "AC-2", "AC-5"]}],
       "flows": [],
@@ -208,7 +232,11 @@
       ],
       "actions": [
         {"control": {"role": "link", "name": "Version 1"}, "result": "that saved version, read-only"},
-        {"control": {"role": "link", "name": "Back to your profile"}, "result": "the profile page"}
+        {"control": {"role": "link", "name": "Back to your profile"}, "result": "the profile page"},
+        {"control": {"role": "link", "name": "This week"}, "result": "the home page (tab bar)"},
+        {"control": {"role": "link", "name": "Groceries"}, "result": "the grocery page (tab bar)"},
+        {"control": {"role": "link", "name": "Recipes"}, "result": "the recipes page (tab bar)"},
+        {"control": {"role": "link", "name": "Profile"}, "result": "the profile page (tab bar)"}
       ],
       "implements": [{"issue": 6, "criteria": ["AC-5"]}],
       "flows": [],
@@ -234,7 +262,11 @@
       ],
       "actions": [
         {"control": {"role": "link", "name": "Back to history"}, "result": "the history list"},
-        {"control": {"role": "link", "name": "Your profile"}, "result": "the profile page"}
+        {"control": {"role": "link", "name": "Your profile"}, "result": "the profile page"},
+        {"control": {"role": "link", "name": "This week"}, "result": "the home page (tab bar)"},
+        {"control": {"role": "link", "name": "Groceries"}, "result": "the grocery page (tab bar)"},
+        {"control": {"role": "link", "name": "Recipes"}, "result": "the recipes page (tab bar)"},
+        {"control": {"role": "link", "name": "Profile"}, "result": "the profile page (tab bar)"}
       ],
       "implements": [{"issue": 6, "criteria": ["AC-5"]}],
       "flows": [],
