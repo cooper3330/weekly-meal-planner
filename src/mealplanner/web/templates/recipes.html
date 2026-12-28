@@ -1,7 +1,7 @@
 {% extends "base.html" %}
+{% set tab = "recipes" %}
 {% block title %}Recipes{% endblock %}
 {% block content %}
-<p class="no-print"><a href="/">Home</a></p>
 <h1>Recipes</h1>
 <p class="week">{{ week_label }}</p>
 {% if errors %}
@@ -33,7 +33,7 @@
   {% if item.kind == "recipe" %}
   {% with recipe=item.recipe, heading_href="/recipes/" ~ item.id %}{% include "_recipe.html" %}{% endwith %}
   <form method="post" action="/recipes/{{ item.id }}/regenerate" class="no-print">
-    <button type="submit" class="regenerate">Regenerate</button>
+    <button type="submit" class="regenerate">Regenerate<span class="visually-hidden"> {{ item.name }}</span></button>
   </form>
   {% else %}
   <h2 class="recipe-title"><a href="/recipes/{{ item.id }}">{{ item.name }}</a></h2>
@@ -42,7 +42,7 @@
   {% else %}
   <p>This recipe no longer fits your profile</p>
   <form method="post" action="/recipes/{{ item.id }}/regenerate" class="no-print">
-    <button type="submit" class="regenerate">Regenerate</button>
+    <button type="submit" class="regenerate">Regenerate<span class="visually-hidden"> {{ item.name }}</span></button>
   </form>
   {% endif %}
   {% endif %}

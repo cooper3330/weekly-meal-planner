@@ -1,4 +1,36 @@
-/* Mobile-first: designed for a 360 px wide viewport, widened with min-width queries. */
+/* Fresh Market design system (ADR 0032). The only stylesheet; mobile-first, designed for a
+   360 px wide viewport and widened with min-width queries.
+   Rules, enforced by tests/web/test_stylesheet.py:
+   - a colour or font size is written only here, in :root, and used as var(--...);
+   - weights are 400 and 700 only;
+   - flat fills and 1px borders: no shadows, gradients, animation or transitions;
+   - a text-on-background pair that is new needs a row in the contrast table of that test. */
+:root {
+  --green: #12402b;
+  --lime: #c6f36b;
+  --ground: #f6f5ef;
+  --card: #ffffff;
+  --ink: #1b1f1c;
+  --muted: #55605a;
+  --line: #7a847e;
+  --danger: #a61b1b;
+
+  --fs-small: 13px;
+  --fs-body: 16px;
+  --fs-title: 20px;
+  --fs-display: 32px;
+
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-6: 24px;
+  --radius: 12px;
+
+  --tabbar-h: 64px;
+  --pickbar-h: 64px;
+}
+
 *,
 *::before,
 *::after {
@@ -11,14 +43,20 @@ html {
 
 body {
   margin: 0;
+  background: var(--ground);
+  color: var(--ink);
   font-family: system-ui, sans-serif;
-  font-size: 1rem; /* 16 px minimum for body text */
+  font-size: var(--fs-body); /* 16 px minimum for body text */
+  font-weight: 400;
   line-height: 1.5;
   overflow-wrap: anywhere;
 }
 
+/* The page frame: content, then the fixed tab bar. main leaves room so the last line is
+   never hidden behind it. */
 main {
-  padding: 1rem;
+  padding: var(--space-4);
+  padding-bottom: calc(var(--tabbar-h) + var(--space-6));
   max-width: 40rem;
   margin: 0 auto;
 }
@@ -28,13 +66,43 @@ table {
   max-width: 100%;
 }
 
+/* Elements with a browser default size get a token size. */
+h1 {
+  font-size: var(--fs-display);
+  font-weight: 700;
+  line-height: 1.2;
+  margin: 0 0 var(--space-4);
+}
+
+h2,
+h3 {
+  font-size: var(--fs-title);
+  font-weight: 700;
+  line-height: 1.3;
+}
+
+h4,
+summary,
+legend {
+  font-size: var(--fs-body);
+  font-weight: 700;
+}
+
+small {
+  font-size: var(--fs-small);
+}
+
+a {
+  color: var(--green);
+}
+
 a,
 button,
 input,
 select,
 textarea {
   min-height: 44px; /* tap target */
-  font-size: 1rem;
+  font-size: var(--fs-body);
 }
 
 a,
@@ -43,20 +111,145 @@ button {
   align-items: center;
 }
 
+/* One visible focus style for every control. */
+a:focus-visible,
+button:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible,
+summary:focus-visible {
+  outline: 3px solid var(--green);
+  outline-offset: 2px;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  border: 0;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+}
+
+.icon {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  vertical-align: middle;
+}
+
+/* Tab bar (ADR 0032 Decision 4): fixed to the bottom of every page. The current tab is a
+   filled lime block with bold text, so it is marked by more than colour. */
+.tabbar {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 10;
+  display: flex;
+  height: var(--tabbar-h);
+  background: var(--card);
+  border-top: 1px solid var(--line);
+}
+
+.tabbar a {
+  flex: 1;
+  min-width: 0;
+  min-height: 44px;
+  flex-direction: column;
+  justify-content: center;
+  gap: var(--space-1);
+  color: var(--ink);
+  font-size: var(--fs-small);
+  font-weight: 400;
+  line-height: 1.2;
+  text-decoration: none;
+}
+
+.tabbar a.current {
+  background: var(--lime);
+  color: var(--green);
+  font-weight: 700;
+}
+
 @media (min-width: 600px) {
   main {
-    padding: 2rem;
+    padding: var(--space-6);
+    padding-bottom: calc(var(--tabbar-h) + var(--space-6));
   }
+}
+
+/* Shared components: .card, .row and .button. Existing hooks that tests pin are listed in
+   the selectors rather than renamed. */
+.card,
+.option,
+.summary {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: var(--space-3);
+  margin-bottom: var(--space-4);
+  overflow-wrap: anywhere;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+/* Primary button: filled. */
+.button,
+button {
+  padding: var(--space-2) var(--space-4);
+  background: var(--green);
+  color: var(--card);
+  border: 1px solid var(--green);
+  border-radius: var(--radius);
+  font-weight: 700;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+/* Secondary button: outline. */
+.button.secondary,
+button.secondary,
+button.unpick,
+button.replace,
+button.show-recipe,
+button.regenerate,
+button.reopen {
+  background: var(--card);
+  color: var(--green);
+  border: 1px solid var(--green);
 }
 
 /* Forms and profile pages */
 .field {
-  margin-bottom: 1rem;
+  margin-bottom: var(--space-4);
 }
 
 .field label {
   display: block;
-  font-weight: 600;
+  font-weight: 700;
+}
+
+input,
+select,
+textarea {
+  background: var(--card);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: var(--space-1) var(--space-2);
 }
 
 input[type="number"],
@@ -67,18 +260,18 @@ textarea {
 }
 
 fieldset {
-  border: 1px solid #888;
-  margin: 0 0 1rem;
-  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--line);
+  margin: 0 0 var(--space-4);
+  padding: var(--space-2) var(--space-3);
   min-width: 0;
 }
 
 .check {
   display: flex;
   align-items: flex-start;
-  gap: 0.5rem;
+  gap: var(--space-2);
   min-height: 44px;
-  padding: 0.25rem 0;
+  padding: var(--space-1) 0;
 }
 
 .check input {
@@ -94,20 +287,21 @@ fieldset {
 }
 
 .hint {
-  font-size: 1rem;
-  color: #444;
-  font-weight: normal;
+  font-size: var(--fs-body);
+  color: var(--muted);
+  font-weight: 400;
 }
 
 .field-error,
 .error-summary {
-  color: #8a0000;
+  color: var(--danger);
 }
 
 .error-summary {
-  border: 2px solid #8a0000;
-  padding: 0.5rem 0.75rem;
-  margin-bottom: 1rem;
+  border: 2px solid var(--danger);
+  border-radius: var(--radius);
+  padding: var(--space-2) var(--space-3);
+  margin-bottom: var(--space-4);
 }
 
 .preserve {
@@ -115,27 +309,14 @@ fieldset {
 }
 
 dd {
-  margin: 0 0 1rem;
+  margin: 0 0 var(--space-4);
 }
 
 dt {
-  font-weight: 600;
-}
-
-.button,
-button {
-  padding: 0.5rem 1rem;
+  font-weight: 700;
 }
 
 /* Plan page: option cards stack in one column and never overflow the viewport. */
-.option {
-  border: 1px solid #888;
-  border-radius: 0.5rem;
-  padding: 0.5rem 0.75rem;
-  margin-bottom: 1rem;
-  overflow-wrap: anywhere;
-}
-
 .option.unavailable {
   border-style: dashed;
 }
@@ -150,12 +331,11 @@ button {
   padding-left: 0;
   display: flex;
   flex-wrap: wrap;
-  gap: 0.25rem 0.75rem;
+  gap: var(--space-1) var(--space-3);
 }
 
-.meta,
-.hint {
-  color: #444;
+.meta {
+  color: var(--muted);
 }
 
 button.generate {
@@ -171,7 +351,13 @@ details summary {
 
 /* Picks: the state is also written out ("Picked"), so it never relies on colour alone. */
 .option.picked {
-  border-width: 3px;
+  border: 3px solid var(--green);
+}
+
+.picked-label strong {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
 }
 
 button.pick,
@@ -188,13 +374,6 @@ button:disabled {
   cursor: not-allowed;
 }
 
-.summary {
-  border: 1px solid #888;
-  border-radius: 0.5rem;
-  padding: 0.5rem 0.75rem;
-  margin-bottom: 1rem;
-}
-
 /* Grocery list (ADR 0024). */
 .items,
 .needs {
@@ -204,8 +383,8 @@ button:disabled {
 }
 
 .item {
-  border-bottom: 1px solid #ccc;
-  padding: 0.5rem 0;
+  border-bottom: 1px solid var(--line);
+  padding: var(--space-2) 0;
   overflow-wrap: anywhere;
 }
 
@@ -215,14 +394,14 @@ button:disabled {
 }
 
 .item-name {
-  font-weight: bold;
+  font-weight: 700;
 }
 
 /* Recipes (ADR 0025): one column, every control at least 44 px. */
 .recipe-item {
-  border-bottom: 1px solid #ccc;
-  padding: 0.5rem 0 1rem;
-  margin-bottom: 1rem;
+  border-bottom: 1px solid var(--line);
+  padding: var(--space-2) 0 var(--space-4);
+  margin-bottom: var(--space-4);
 }
 
 .recipe .steps,
@@ -231,7 +410,7 @@ button:disabled {
 }
 
 .recipe .steps li {
-  margin-bottom: 0.5rem;
+  margin-bottom: var(--space-2);
 }
 
 button.generate,
@@ -248,9 +427,14 @@ button.show-recipe {
     color: #000;
   }
 
+  main {
+    padding-bottom: 0;
+  }
+
   a,
   button,
-  .no-print {
+  .no-print,
+  .tabbar {
     display: none;
   }
 

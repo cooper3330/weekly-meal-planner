@@ -20,7 +20,7 @@ from mealplanner.planning.week import week_start_for
 from mealplanner.profile.models import DEFAULT_PROFILE
 from mealplanner.profile.store import save_profile
 from mealplanner.recipes.display import format_amount
-from tests.web.plan_support import CAT, OWNER, ROOT, db, plain_batch
+from tests.web.plan_support import CAT, OWNER, ROOT, db, plain_batch, without_tabbar
 from tests.web.test_plan_selection import DAY_NAMES, FORBIDDEN
 
 THURSDAY = datetime(2026, 10, 29, 12, 0, 0, tzinfo=UTC)
@@ -497,12 +497,17 @@ def test_scaled_after_servings_change(make: Make, tmp_path: Path) -> None:
 
 
 def test_plan_links_to_recipes(make: Make, tmp_path: Path) -> None:
+    # The tab bar's own Recipes link is on every page (ADR 0032 Decision 6), so this checks the
+    # page's own link, outside the bar.
+    def page_links(client: TestClient) -> str:
+        return without_tabbar(client.get("/plan").text)
+
     client = make()
-    assert 'href="/recipes"' not in client.get("/plan").text
+    assert 'href="/recipes"' not in page_links(client)
     pick_confirm(client, tmp_path, MEAL_1)
-    assert 'href="/recipes"' in client.get("/plan").text
+    assert 'href="/recipes"' in page_links(client)
     assert client.post("/plan/reopen", follow_redirects=False).status_code == 303
-    assert 'href="/recipes"' not in client.get("/plan").text
+    assert 'href="/recipes"' not in page_links(client)
 
 
 def test_get_makes_no_model_call(make: Make, tmp_path: Path) -> None:
