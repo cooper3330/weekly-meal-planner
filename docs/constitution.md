@@ -2,7 +2,7 @@
 
 Principles that every spec, plan, and PR must respect. Changing one requires an ADR.
 
-1. **Local first.** The app runs on the user's machine. Data (preferences, history, plans) lives in local storage the user owns. The only outbound call is to the Claude API.
+1. **Local first.** The app runs on the user's machine. Data (preferences, history, plans) lives in local storage the user owns. The app makes two kinds of outbound call and no others: to the Claude API, and to Wikimedia Commons to find a photo of each generated dish (ADR 0033). A photo lookup sends only the dish name. The browser loads only what the app serves.
 2. **Nutrition is transparent, not prescribed.** Every meal option shows its calories and macronutrients (protein, carbohydrates, fat), computed by code from structured ingredient data and checked before anything is shown. The app does not plan the user's whole day or enforce calorie or macro targets; the user decides what fits their own goals. (ADR 0001)
 3. **Learn from feedback, transparently.** Preferences are stored as explicit, user-viewable, user-editable records (likes, dislikes, allergies, cuisines, effort, repeat frequency), not hidden in prompts. Every pick, skip, and rating is a signal.
 4. **The user decides.** The app proposes; it never auto-commits a week. Selection happens before any grocery list is generated. Before the week is confirmed, a recipe is generated only for an option the user asks to see; recipes for the whole week are generated only after confirmation. (ADR 0026)
