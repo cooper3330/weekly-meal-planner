@@ -12,9 +12,11 @@ from pathlib import Path
 
 import pytest
 
-from tests.web.plan_support import MakeWithFake, without_tabbar
+from mealplanner.profile.models import DEFAULT_PROFILE
+from mealplanner.profile.store import save_profile
+from tests.web.plan_support import THURSDAY, MakeWithFake, db, without_tabbar
 from tests.web.test_grocery import INFO
-from tests.web.test_plan_confirm import confirm, pick_some
+from tests.web.test_plan_confirm import confirm, hit_exclusion, pick_some
 from tests.web.test_plan_selection import option_ids
 from tests.web.test_recipe_preview import meal_of, show
 from tests.web.test_recipes import planned, set_llm, steps_payload
@@ -29,6 +31,7 @@ CURRENT_TAB = {
     "/plan (open)": "This week",
     "/plan (picked)": "This week",
     "/plan (confirmed)": "This week",
+    "/plan (unavailable cards)": "This week",
     "/plan/options/{id}/recipe": "This week",
     "/grocery": "Groceries",
     "/recipes (none yet)": "Recipes",
@@ -141,6 +144,13 @@ def site(make_with_fake: MakeWithFake, tmp_path: Path) -> dict[str, str]:
 
     pick_some(client, tmp_path)
     grab("/plan (picked)", "/plan")
+    hit_exclusion(tmp_path)  # picked and unpicked cards no longer fit the profile
+    grab("/plan (unavailable cards)", "/plan")
+    conn = db(tmp_path)
+    try:
+        save_profile(conn, 1, DEFAULT_PROFILE, now=THURSDAY)  # put the profile back
+    finally:
+        conn.close()
     assert confirm(client).status_code == 303
     grab("/plan (confirmed)", "/plan")
     grab("/grocery", "/grocery")
@@ -308,6 +318,16 @@ def test_per_item_buttons_name_the_dish(site: dict[str, str]) -> None:
     one = [c for c in Page(site["/recipes/{id}"]).controls if "regenerate" in c.classes]
     assert one
     assert all(c.name == f"Regenerate {c.dish}" and c.dish for c in one)
+
+
+def test_unavailable_cards_have_unique_button_names(site: dict[str, str]) -> None:
+    controls = Page(site["/plan (unavailable cards)"]).controls
+    unpick = [c.name for c in controls if "unpick" in c.classes]
+    replace = [c.name for c in controls if "replace" in c.classes]
+    assert unpick, "the page state has no picked unavailable card"
+    assert replace, "the page state has no unpicked unavailable card"
+    for name in unpick + replace:
+        assert re.fullmatch(r"(Unpick|Replace) unavailable option \d+", name), name
 
 
 def test_visible_text_stays_short(site: dict[str, str]) -> None:

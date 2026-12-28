@@ -79,9 +79,10 @@ def without_tabbar(html: str) -> str:
     exemption cannot hide grocery content, recipe steps or a form. Removing it is the one
     change to the "no downstream links" tests; every other assertion stays as it was.
     """
-    found = TABBAR.findall(html)
-    assert len(found) == 1, "expected exactly one tab bar"
-    inner = found[0]
+    bars = list(TABBAR.finditer(html))
+    assert len(bars) == 1, "expected exactly one tab bar"
+    bar = bars[0]
+    inner = bar[1]
     links = re.findall(r'<a href="([^"]*)"[^>]*>(.*?)</a>', inner, re.S)
     got = [
         (href, re.sub(r"\s+", " ", re.sub(r"<[^>]+>", "", body)).strip()) for href, body in links
@@ -90,4 +91,4 @@ def without_tabbar(html: str) -> str:
     # Nothing but the links: strip them and their icons, and no text or other element is left.
     rest = re.sub(r"<a\b.*?</a>", "", inner, flags=re.S)
     assert not re.search(r"\S", rest), f"unexpected content in the tab bar: {rest!r}"
-    return html.replace(TABBAR.search(html)[0], "")  # type: ignore[index]
+    return html.replace(bar[0], "")
