@@ -1,7 +1,7 @@
-# ADR 0032: One design system in the one stylesheet (Fresh Market), a bottom tab bar on every page, saved grocery check-offs, and JavaScript only for loading placeholders
+# ADR 0032: One design system in the one stylesheet (Fresh Market), a bottom tab bar on every page, saved grocery check-offs, and two page scripts as progressive enhancement (loading placeholders, background check-off saves)
 - Status: Proposed
 - Date: 2026-12-27
-- Amends: ADR 0024 and ADR 0026 (one sentence each: `/plan` may carry the tab bar's Groceries and Recipes links while the week is open, see Decision 6). ADR 0024 also gets a second change: the list itself stays derived and unstored, but the user's check-offs are stored, see Decision 7.
+- Amends: ADR 0024 and ADR 0026 (one sentence each: `/plan` may carry the tab bar's Groceries and Recipes links while the week is open, see Decision 6). ADR 0024 also gets a second change: the list itself stays derived and unstored, but the user's check-offs are stored and, with JavaScript on, saved in the background by `grocery.js`, see Decision 7.
 - Builds on: ADR 0005 (server-rendered, one hand-written stylesheet, no build step, no external assets, works without JavaScript, and "small, page-specific vanilla JS is allowed only as progressive enhancement"), ADR 0012 (Content-Security-Policy `default-src 'self'`)
 
 ## Context
@@ -12,6 +12,7 @@ Some things the spec leaves to the plan, or that touch Accepted ADRs:
 - The tab bar puts links to `/grocery` and `/recipes` on `/plan` while the week is open. ADR 0024 and ADR 0026 say `/plan` shows no such link then, and three web tests enforce that.
 - The spec's open question on plate tiles: one generic drawing recoloured per meal, or a dish shape chosen by the model.
 - How grocery check-offs are saved. AC-22 says they survive a reload and show on another device, a new confirmed week starts with nothing checked, each tick is saved as it is made even with JavaScript off, and they are stored under the user. ADR 0024 says the grocery page writes nothing.
+- How ticking feels instant, which touches ADR 0005's rule that every flow works without JavaScript and ADR 0012's CSP (story 8, AC-23 to AC-27, the owner's decision of 2026-12-28). With JavaScript on, a tap updates the row at once and is saved in the background without a page load. Taps on several items all save, a failed save is retried and then shown as "not saved", and the plain form post still works with JavaScript off or when the script fails.
 - How to meet AC-12 ("while a slate loads or an option is rerolled, then placeholders of the final size hold the space and nothing below moves") and rule 7 ("generating shows placeholders of the final size") when every flow must also work without JavaScript (AC-9).
 
 ## Decision
@@ -35,7 +36,7 @@ Some things the spec leaves to the plan, or that touch Accepted ADRs:
    - `tests/web/test_ui_rules.py` renders every page through `TestClient` and fails on:
      - an emoji or decorative glyph, scanned by Unicode ranges (U+2190 to U+2BFF, U+1F000 and up, and their `&#...;` entities such as today's `&#10003;`)
      - a `style=` attribute (the CSP blocks inline styles anyway)
-     - any `<script>` other than exactly `<script src="/static/app.js" defer></script>`, or that one on any page but `/plan` (Decision 8)
+     - a `<script>` that is not its page's one allowed file, given as a map in the test: `/plan` may carry exactly `<script src="/static/app.js" defer></script>` (Decision 8) and `/grocery` exactly `<script src="/static/grocery.js" defer></script>` (Decision 7). Every other page carries none, and no page carries two.
      - a `<script>` with inline content, or any `on*=` event-handler attribute
      - a button whose label is "Submit", "OK", "Go" or "Send"
      - two links or buttons on one page with the same accessible name (the flow driver's locators are strict)
@@ -61,7 +62,7 @@ Some things the spec leaves to the plan, or that touch Accepted ADRs:
    - The three tests are **narrowed, not deleted**: `test_no_downstream_links_while_open` (`tests/web/test_plan_confirm.py`), `test_plan_open_still_has_no_downstream_links` (`tests/web/test_recipe_preview.py`) and `test_plan_no_grocery_link_while_open` (`tests/web/test_grocery.py`).
      - Each removes exactly the `<nav class="tabbar" aria-label="Main">...</nav>` block before its existing checks, which stay as they are.
      - Each also asserts that the removed block holds exactly the four tab links and nothing else, so the exemption cannot hide grocery content, step text or a recipe form.
-7. **Grocery check-offs are stored per confirmation, one form post per tick (AC-7, AC-13, AC-15, AC-22).**
+7. **Grocery check-offs are stored per confirmation. Each tick is one form post, sent in the background when JavaScript is on (AC-7, AC-13, AC-15, AC-22 to AC-27).**
    - **Storage.** Migration `0008_grocery_checks.sql` (ADR 0033 takes `0007`; `migrate.py` applies any pending version, so the two can land in either order):
      ```sql
      CREATE TABLE grocery_checks (
@@ -79,19 +80,36 @@ Some things the spec leaves to the plan, or that touch Accepted ADRs:
    - **Route.** `POST /grocery/items/{ingredient_id}` with the form field `checked` = `1` or `0`. Catalog ids match `^[a-z][a-z0-9_]*$` (enforced in `nutrition/catalog.py`), so they are safe as a path segment, an HTML `id` and a URL fragment without escaping.
      - It posts the **target state**, not a toggle, so a double tap, a resubmit or two devices cannot flip a tick back.
      - The server gets `confirmation_id` from `load_grocery_page` (that is, `get_confirmed_plan`), never from the form. It refuses, with `409` and no write, when the week is open, a planned meal no longer fits, no meals are planned, or `ingredient_id` is not in the current derived list. An unknown `checked` value is `422`.
-     - Success is `303` to `/grocery#item-<ingredient_id>`, so the page reloads at the row the user just ticked. The existing cross-site check (ADR 0012) covers the post.
+     - **Two success answers, one write path.** A plain form post gets `303` to `/grocery#item-<ingredient_id>`, so the page reloads at the row the user just ticked. A background post is one that carries the request header `X-Background-Save: 1`, which only the script sets. It gets **`204 No Content`** with no body and no redirect. Everything before the reply is shared: the same checks, the same `set_checked` call, and the same `409`, `422` and `403` refusals with no write. There is no JSON reply and no second route, so this is not the JSON API that ADR 0005 rejected.
+     - The existing cross-site check (ADR 0012) covers both kinds of post. A same-origin `fetch` sends `Sec-Fetch-Site: same-origin`, which the middleware already allows.
      - `GET /grocery` still writes nothing.
    - **Markup.**
      - Each `<li class="item" id="item-<ingredient_id>" data-item="..." data-checked="true|false">` keeps its existing content and classes and gains one small `<form method="post" action="/grocery/items/<ingredient_id>">` holding a hidden `checked` field (the target state) and one `<button class="check" role="checkbox" aria-checked="true|false">`.
-     - The button is the 44 x 44 px box, with the `check` icon when checked. Its accessible name is "Check off <item>" or "Uncheck <item>", which names the action (rule 16) and stays unique.
+     - The button is the 44 x 44 px box. The `check` icon is always in its markup, and CSS shows it only when `aria-checked="true"`, so the script never builds SVG. Its accessible name is "Check off <item>" or "Uncheck <item>", which names the action (rule 16) and stays unique. The verb sits in its own visually hidden span, so the script can swap it.
      - The button does not wrap the item text, because a button may hold only inline content and its name would become the whole row. Instead `li.item` is `position: relative` and `.check::after` covers the row (`inset: 0`), so a tap anywhere on the row submits (AC-13, rule 8).
-     - It works with JavaScript off. No script is added: Decision 2 keeps `app.js` to `/plan`.
+     - This markup is the whole feature with JavaScript off (AC-26): each tap is a full form post and a reload at the row.
+   - **Background saving (AC-23 to AC-27).** One hand-written file, `src/mealplanner/web/static/grocery.js`. Only `grocery.html` loads it, as `<script src="/static/grocery.js" defer></script>`, through the `{% block scripts %}` in `base.html`. It is a separate file from `app.js` because ADR 0005 allows *page-specific* scripts, and the two pages share no behaviour.
+     - **Binding.** The script binds a `submit` handler to the `form`s in `li.item` only if `window.fetch` exists. If the script is missing, fails to load or throws while binding, the forms post as before.
+     - **A tap.** Inside the handler, the script first flips the row: `data-checked`, the button's `aria-checked`, the hidden `checked` value (the next target state) and the verb in the accessible name ("Check off" or "Uncheck"), all four together. Then it queues the save, and only then calls `event.preventDefault()`. An error thrown before that last line lets the native form post go ahead, which is what AC-26's "the script fails" means here. The page does not reload, scroll or move, and focus stays on the button (AC-23).
+     - **The save.** `fetch(form.action, {method: "POST", body: new URLSearchParams({checked}), headers: {"X-Background-Save": "1"}, credentials: "same-origin", redirect: "error", keepalive: true})`. Only `204` counts as saved. `redirect: "error"` makes a stray redirect a failure, so it is never read as a save. `keepalive` lets a save that is in flight finish if the user leaves the page.
+     - **Different items are independent (AC-24).** Each item has its own queue, and there is no shared lock, no global queue and no `AbortController`. A slow save for one item never delays, cancels or replaces a save for another.
+     - **The same item is serialised.** An item has at most one request in flight. A tap while one is in flight only records the new target state. When the in-flight request settles, the script sends the latest target if it differs from what the server last accepted, and otherwise sends nothing. So replies cannot arrive out of order, and the last tap wins. There is no client-side timeout: an aborted request can still reach the server after the next one, which is the out-of-order write this rule prevents.
+     - **Retry.** A network error or a `5xx` reply is retried twice, after 1 s and then 3 s, so there are three attempts in all. Each retry sends the item's latest target. A `403`, `409` or `422` is not retried, because the same request cannot succeed (for example, the week was reopened).
+     - **"Not saved" (AC-25).** When the attempts run out, or on a reply that is not retried, the row keeps the look the user tapped to and gains a clear sign: `data-save="failed"`, the text "Not saved" in `--danger`, and a "Try again" button. The script clones both from one server-rendered `<template id="save-failed">` in `grocery.html`. The button's accessible name is "Try again <item>", which is unique and names the action. It sits above the row's `::after` overlay (`position: relative` with a higher `z-index`), so tapping it does not toggle the item. The sign is inside a `role="status"` region, so screen readers hear it. "Try again" sends the latest target again, with the same retry rules. Any later successful save for that item removes the sign, and so does a tap that starts a new save. A known failure is never shown as saved.
+     - **No other change.** There is no animation and no spinner, and no "saving" sign during the normal sub-second save, which would only flicker. The cost is that a tick can look saved a moment before it is (see Consequences).
+     - **CSP.** The header stays `default-src 'self'; frame-ancestors 'none'`. With no `script-src` or `connect-src` of its own, both fall back to `default-src 'self'`. So the same-origin `grocery.js` and its same-origin `fetch` are allowed with no header change, and inline script stays blocked (ADR 0012).
    - **Look (AC-15).** `.item[data-checked="true"]` strikes the item text through and sets it to `--muted`. The muted text still meets AA, and is in the contrast table. The item stays in its aisle and order. Unchecking restores it.
-   - **Print** hides the check forms and prints every item in plain black with no strike-through.
-   - **Tests** (the task lists them in full):
+   - **Print** hides the check forms and any "Not saved" sign, and prints every item in plain black with no strike-through.
+   - **Tests** (the tasks list them in full):
      - store: idempotent check and uncheck, rows filtered by `user_id`, and a new confirmation (new week, or reopen and re-confirm) starts empty;
-     - web: the post is refused for an open week, an unplanned `ingredient_id`, a bad `checked` value and a cross-site origin, with no row written; `GET /grocery` writes nothing; another user's ticks never show;
-     - browser: a tick survives a reload and shows in a second browser context, and a JS-off context saves a tick.
+     - web: the post is refused for an open week, an unplanned `ingredient_id`, a bad `checked` value and a cross-site origin, with no row written; `GET /grocery` writes nothing; another user's ticks never show; a background post gets `204` with an empty body and the refusals keep their codes, while a plain post still gets `303`; `/grocery` carries exactly the `grocery.js` tag, and `GET /static/grocery.js` has a JavaScript content type;
+     - browser, JavaScript off: a tick survives a reload and shows in a second browser context;
+     - browser, JavaScript on, with Playwright routing the posts:
+       - quick taps on three items while the first save is held open: all three rows flip at once, all three requests are in flight together, the URL and `scrollY` do not change, and after release and a reload all three are checked;
+       - a same-item double tap while the first save is held open: no second request is sent until the first settles, and the final saved state is the last tap's;
+       - a save answered with `500` three times shows "Not saved" after exactly three attempts, and "Try again" then saves and clears the sign; one `500` followed by `204` shows no sign; a `409` shows the sign after one attempt; an aborted connection counts like a `500`;
+       - with `grocery.js` answered `404`, or replaced by a script that throws, a tap still saves through the form post;
+       - every persistence check waits for the save's response before it reloads or opens a second context, so it never races the save.
      - No existing grocery test asserts "no form" or "no post", so none is narrowed.
 8. **AC-12: loading placeholders of the final size, as a progressive enhancement (ADR 0005).**
    - **The no-JavaScript base already holds the space.**
@@ -99,7 +117,7 @@ Some things the spec leaves to the plan, or that touch Accepted ADRs:
      - Generating and replacing stay full-page form posts. With JavaScript off, the browser keeps the current page until the finished one replaces it, and every flow works (AC-9).
    - **The script.**
      - One hand-written file, `src/mealplanner/web/static/app.js`, shows the placeholders while a slate loads or an option is rerolled.
-     - Only `plan.html` loads it, as `<script src="/static/app.js" defer></script>`.
+     - Only `plan.html` loads it, as `<script src="/static/app.js" defer></script>`, through the same `{% block scripts %}` in `base.html` (empty by default).
      - It is served from the app's own `/static`, so the CSP (`default-src 'self'`) allows it and still blocks inline script. The CSP does not change.
      - There is no inline script, no `on*=` attribute, no library and no build step.
    - **One skeleton (rule 10).**
@@ -113,7 +131,7 @@ Some things the spec leaves to the plan, or that touch Accepted ADRs:
      - On `pageshow` with `event.persisted` (back/forward cache), the script removes the placeholders and `is-loading`, so Back never shows a page stuck loading.
      - Placeholders are static fills, with no shimmer, pulse, animation or transition (Decision 1, rule 13). So `prefers-reduced-motion` needs nothing extra.
    - **Tests.**
-     - Web tests check the template: it reuses `.card` and `.card-media`, is `aria-hidden` and has no digits. They also check that only `/plan` carries the script tag, and that `GET /static/app.js` has a JavaScript content type (`nosniff` would block a wrong one).
+     - Web tests check the template: it reuses `.card` and `.card-media`, is `aria-hidden` and has no digits. They also check that only `/plan` carries the `app.js` tag, and that `GET /static/app.js` has a JavaScript content type (`nosniff` would block a wrong one).
      - Browser tests with JavaScript on hold the generate and replace POSTs open with Playwright routing.
        - Generate: the lunch plus dinner count of placeholders appears, each with an 8:5 media box. Released, the navigation completes and the slate renders (wired mode, whose stub answers a slate call).
        - Replace: the replaced card's box and the next card's top do not move. Demo mode has no canned reroll answer, so the held request is answered with a redirect to `/plan`. The replacement itself stays proven by the existing reroll web tests.
@@ -131,7 +149,12 @@ Some things the spec leaves to the plan, or that touch Accepted ADRs:
 - **Contrast checked in the browser on every element.** More complete, but slow and flaky to keep in `make check`. The token pair table is exact for a token-only stylesheet, which the same test enforces.
 - **Hiding the Groceries and Recipes tabs while the week is open.** It keeps ADR 0024's wording, but the bar would change shape between states (rule 7) and the spec asks for four tabs on every page.
 - **Grocery ticks in the browser only** (a plain checkbox, no post). Simplest, but the ticks reset on reload and stay on one device, which fails AC-22.
-- **Ticks in `localStorage`, or a checkbox posted by a script.** Both need JavaScript, which AC-22 rules out ("saving works with JavaScript off"), and `localStorage` is per device anyway. A script would also be a second one beyond `/plan` (Decision 2).
+- **Ticks in `localStorage`, or saving only through a script.** Both fail with JavaScript off, which AC-22 and AC-26 rule out, and `localStorage` is per device anyway (AC-27). The script in Decision 7 is an enhancement on top of the form post, not a replacement for it.
+- **Plain form posts only, with no script.** This was the design before the owner's decision of 2026-12-28. Every tick reloads the page, which AC-23 ("the page does not reload or move") now rules out.
+- **A JSON reply, or a separate API route, for background saves.** The script needs only "saved" or "not saved", and the status code says that. A second route would duplicate the checks, and a JSON API is what ADR 0005 rejected.
+- **A client-side timeout that aborts a slow save.** An aborted request may still reach the server and be applied after a later tap's request, which is the out-of-order write the spec forbids. Avoiding that would need a sequence number checked on the server. Instead, one request in flight per item makes ordering hold with no server change.
+- **Reverting a row whose save failed.** That loses what the user meant to do, and it reads as if the tap never happened. Keeping the tapped look with a "Not saved" sign and "Try again" says plainly what is true (AC-25).
+- **Reusing `app.js` on `/grocery`.** One file would hold two unrelated behaviours and load on two pages. ADR 0005 asks for page-specific scripts.
 - **Ticks keyed by `(user_id, week_start)`**, so they survive a reopen and re-confirm of the same week. A kept tick could then hide an amount that grew. Keying by confirmation needs no cleanup and matches ADR 0021's snapshots.
 - **One "Save ticks" button for the whole list.** Ticks made before the save would be lost on a reload, and AC-22 says each tick is saved as it is made.
 - **A model-chosen plate shape.** See Decision 3.
@@ -141,9 +164,13 @@ Some things the spec leaves to the plan, or that touch Accepted ADRs:
 ## Consequences
 - Every page changes, so every feature-map entry's `actions` (the old "Home" links), several `reach` steps ("This week's options" on home, "Recipes" on the confirmed plan) and `tests/flows/home.json` are updated by the tasks that change them.
 - The stylesheet test makes later styling stricter: a new colour, size or weight needs a token and, for text, a row in the contrast table.
-- Grocery ticks are stored in `grocery_checks`, keyed to the confirmation, so a reopen and re-confirm clears them. Each tick is a full page load. The `#item-...` fragment keeps the user's place, but on a slow phone a tick is not instant.
+- Grocery ticks are stored in `grocery_checks`, keyed to the confirmation, so a reopen and re-confirm clears them.
+- With JavaScript on, a tick is instant and saved in the background. **A tick can look saved a moment before it is.** Until the reply comes back there is no sign. If the phone loses signal, the user sees "Not saved" only after the three attempts, about 4 s plus the time the requests take. A save that is still in flight when the tab is closed may be lost, though `keepalive` covers leaving the page by navigating.
+- With JavaScript off, each tick is a full page load, and the `#item-...` fragment keeps the user's place.
+- A "Not saved" sign adds a line to its row, so the rows below it move down. It is an exception state the user has to see, and no other part of the page moves.
 - `/grocery` gains its first write route. The feature map's `grocery` entry lists `POST /grocery/items/{ingredient_id}`.
-- The app gets its first script, `app.js`. It is an enhancement only: every flow works with it off (AC-9). The UI-rules test keeps any later script to a same-origin file on the page that needs it.
+- The app gets its first two scripts, `app.js` on `/plan` and `grocery.js` on `/grocery`. Both are enhancements only: every flow works with them off (AC-9). The UI-rules test holds a page-to-file map, so any later script is a same-origin file on the page that needs it, added to the map in its own PR.
+- The flow driver cannot hold a request, fail one, turn JavaScript off or open a second context. So AC-24 to AC-27 are proven by browser tests in `make e2e`, not by flows, and a flow that checks persistence must not reload before the save has landed.
 - The sticky pick bar and fixed tab bar cover the bottom of the viewport. The reserved padding and a browser test of the last card (AC-5) guard it, but a real phone's browser chrome is still a manual check (`docs/mobile-checklist.md`).
 
 ## Constitution check
@@ -152,5 +179,5 @@ Some things the spec leaves to the plan, or that touch Accepted ADRs:
 - P4 The user decides: no grocery list or week's recipes before confirmation. Only the tab links are newly allowed (Decision 6). Ticks can only be saved against a confirmed plan (Decision 7).
 - P7 Tests first, never weakened: the three narrowed tests keep every assertion about content and gain one about the tab bar.
 - P6 Spec before code: AC-12 and rule 7 are met as worded, with placeholders of the final size. No acceptance criterion is reinterpreted.
-- P8 Simple over clever: no new dependency and no build step. One small hand-written `app.js`, a progressive enhancement on `/plan` only, as ADR 0005 allows.
+- P8 Simple over clever: no new dependency and no build step. Two small hand-written page scripts, `app.js` on `/plan` and `grocery.js` on `/grocery`, each a progressive enhancement as ADR 0005 allows. The background save reuses the form's route and adds only a `204` answer.
 - P10 One user first: the one new table, `grocery_checks`, carries `user_id` on every row and every query filters on it, like other user-owned data. No accounts.
