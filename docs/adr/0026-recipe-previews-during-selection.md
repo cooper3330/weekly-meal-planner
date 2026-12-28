@@ -2,6 +2,7 @@
 - Status: Proposed
 - Date: 2026-11-08
 - Amends: constitution P4 (wording applied by task #156) and ADR 0021 (two rules, listed under Decision)
+- Amended by: ADR 0032 (the bottom tab bar's Groceries and Recipes links may appear on `/plan` while the week is open; no grocery content, recipe steps or other recipe link does)
 
 ## Context
 Issue #10. The spec's Requirements answer says: "Have the recipe available during the meal selection as the complexity to make the meal might influence whether that meal is selected or not." This conflicted with three settled sources:
