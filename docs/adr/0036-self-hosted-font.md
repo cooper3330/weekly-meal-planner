@@ -16,7 +16,12 @@ ADR 0005 forbids "web fonts". Its reasons were no third-party requests (P1, the 
    - The licence text sits beside them as `OFL.txt`, with a `README.md` naming the source, its version and each file's SHA-256.
    - **The source is the Fontsource package `@fontsource/bricolage-grotesque`**: its files `bricolage-grotesque-latin-400-normal.woff2` and `bricolage-grotesque-latin-700-normal.woff2`, renamed. Fontsource ships static per-weight Latin subsets of the Google Fonts build, so the app needs no subsetting tool and no build step (P8). The upstream project is `github.com/ateliertriay/bricolage` (the designer's repository, OFL 1.1), and Google Fonts lists it as `ofl/bricolagegrotesque`. The task takes `OFL.txt` from the package or upstream unchanged.
    - The files are committed: a font is an app asset, not user data, and the OFL allows redistribution with the licence.
-   - **Version and measured sizes: not recorded yet.** This architecture run had no network access (downloads and other repositories' APIs were refused), so neither the version nor each file's size could be read. Nothing here is estimated. The font task (#270) does this first, before any other change: it downloads the two files, records the package version, both byte sizes and the SHA-256s in `README.md`, and checks them against Decision 3. If either file is over budget, it stops and switches to Decision 6's fallback under the same rules, and says so on the issue.
+   - **The licence and size check is open, and this ADR waits on the owner for it.** The owner's decision on #234 gives the check to the architect. The architecture runs for this ADR had no network access: `npm view`, `curl`, web fetch and web search were all refused. So the package version, the two files' byte sizes and the licence as published in the package could not be read, and nothing here is estimated. This ADR is not to be accepted (merged) until this bullet holds the figures. The owner either supplies them or allows a run with network access, which runs:
+     - `npm view @fontsource/bricolage-grotesque version license`;
+     - a download of `https://cdn.jsdelivr.net/npm/@fontsource/bricolage-grotesque@<version>/files/bricolage-grotesque-latin-400-normal.woff2` and the same for `-700-normal`, then `wc -c` and `sha256sum` on each;
+     - a check that the package's `LICENSE` is the SIL Open Font License 1.1.
+
+     The figures then go here, as: version, each file's bytes against Decision 3's 40 KB, their total against 80 KB, and the licence. If either file is over budget, this ADR switches to Decision 6's fallback before merging, rather than leaving that to the task. The font task (#270) then downloads the same version, checks that the SHA-256s match the ones recorded here, and records them in `README.md`.
 3. **Budget.** Each file is at most 40 KB and the two together at most 80 KB. A test fails above it. If the Latin subset of a weight does not fit, the task does not raise the budget; it uses the fallback font (Decision 6) or asks the owner.
 4. **Serving.**
    - `@font-face` in `app.css` (the only stylesheet), one rule per weight: `src: url("/static/fonts/....woff2") format("woff2")`, `font-weight` 400 or 700, and **`font-display: optional`**.
@@ -52,11 +57,12 @@ ADR 0005 forbids "web fonts". Its reasons were no third-party requests (P1, the 
 - A rare cold, slow first load shows the system font for that one page; the next page shows the app font. Text never swaps in place.
 - Every page's `<head>` carries two preload links, so both weights load even on a page that uses only one. Together they are within the 80 KB budget.
 - The repo carries about 80 KB of binary font files and their licence.
-- A developer run may be unable to download the files. Then the task stops and asks the owner to add the two files and their licence, rather than committing a font from anywhere else.
+- The ADR cannot be accepted until the owner supplies the version, the sizes and the licence check, or allows a run with network access (Decision 2).
+- A developer run may also be unable to download the files. Then the task stops and asks the owner to add the two files and their licence, with the SHA-256s recorded here, rather than committing a font from anywhere else.
 
 ## Constitution check
 - P1 Local first: the browser loads the font from the app's own address; no outbound call is added.
 - P8 Simple over clever: no build step and no dependency; two static files and two `@font-face` rules.
 - P7: the licence, budget and serving rules are tests. No existing test is changed: ADR 0032's zero-layout-shift test still measures the first load as written.
-- P6: AC-35 is met as worded (one self-hosted open-licence font, no external request, a system-font fallback, a budget, the licence in the repo, and ADR 0005 amended).
+- P6: AC-35 is planned as worded (one self-hosted open-licence font, no external request, a system-font fallback, a budget, the licence in the repo, and ADR 0005 amended). The budget and licence are not verified for Bricolage Grotesque until Decision 2's figures are recorded, and that is the open question for the owner.
 - The other principles are not touched.
