@@ -29,6 +29,14 @@
 
   --tabbar-h: 64px;
   --pickbar-h: 64px;
+
+  /* Plate tile tints, one per tile-N class. */
+  --tile-0: #dfeccf;
+  --tile-1: #f6e3c4;
+  --tile-2: #f3d9d2;
+  --tile-3: #d8e6ea;
+  --tile-4: #e8dff0;
+  --tile-5: #f1ecb8;
 }
 
 *,
@@ -222,7 +230,7 @@ button {
 /* Secondary button: outline. */
 .button.secondary,
 button.secondary,
-button.unpick,
+button.pick,
 button.replace,
 button.show-recipe,
 button.regenerate,
@@ -317,21 +325,8 @@ dt {
 }
 
 /* Plan page: option cards stack in one column and never overflow the viewport. */
-.option.unavailable {
-  border-style: dashed;
-}
-
-.tags,
 .ingredients {
   padding-left: 1.25rem;
-}
-
-.tags {
-  list-style: none;
-  padding-left: 0;
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-1) var(--space-3);
 }
 
 .meta {
@@ -349,15 +344,100 @@ details summary {
   align-items: center;
 }
 
-/* Picks: the state is also written out ("Picked"), so it never relies on colour alone. */
-.option.picked {
-  border: 3px solid var(--green);
+/* The media box holds the plate tile now and a photo later. Its 8:5 shape never depends on
+   what is inside it, so nothing moves when a photo arrives (AC-12). */
+.card-media {
+  width: 100%;
+  aspect-ratio: 8 / 5;
+  overflow: hidden;
+  border-radius: var(--radius);
+  margin-bottom: var(--space-3);
 }
 
-.picked-label strong {
-  display: inline-flex;
+.card-media .plate {
+  display: block;
+  width: 100%;
+  height: 100%;
+  fill: none;
+  stroke: var(--green);
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+
+.tile-0 {
+  background: var(--tile-0);
+}
+
+.tile-1 {
+  background: var(--tile-1);
+}
+
+.tile-2 {
+  background: var(--tile-2);
+}
+
+.tile-3 {
+  background: var(--tile-3);
+}
+
+.tile-4 {
+  background: var(--tile-4);
+}
+
+.tile-5 {
+  background: var(--tile-5);
+}
+
+/* The nutrition strip: four equal columns, the value above its label. */
+.strip {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: var(--space-2);
+  margin: var(--space-3) 0;
+}
+
+.strip div {
+  display: flex;
+  flex-direction: column-reverse;
+  min-width: 0;
+}
+
+.strip dd {
+  margin: 0;
+  font-weight: 700;
+}
+
+.strip dt {
+  font-size: var(--fs-small);
+  font-weight: 400;
+  color: var(--muted);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-1);
+  gap: var(--space-2) var(--space-3);
+  margin-top: var(--space-3);
+}
+
+.actions form {
+  margin: 0;
+}
+
+/* Picks: Pick is an outline with a plus, Picked is filled with a check, and a picked card
+   gets a full green outline, so the state never relies on colour alone. An option that no
+   longer fits keeps a dashed outline; it is listed last so it wins. */
+.option.picked {
+  border: 2px solid var(--green);
+}
+
+.option.unavailable {
+  border-style: dashed;
+}
+
+.button .icon {
+  margin-right: var(--space-1);
 }
 
 button.pick,

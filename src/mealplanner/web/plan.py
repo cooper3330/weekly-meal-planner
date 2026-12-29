@@ -59,6 +59,7 @@ Now = Annotated[datetime, Depends(get_now)]
 Llm = Annotated[LLMClient, Depends(get_llm_client)]
 CatalogDep = Annotated[Catalog, Depends(get_catalog)]
 
+TILE_COUNT = 6  # the plate tile has six colour classes, tile-0 to tile-5
 DEFAULT_COUNT = "8"
 COUNT_MESSAGE = f"Enter a whole number from {MIN_COUNT} to {MAX_COUNT} for each meal type."
 _WHOLE_NUMBER = re.compile(r"[0-9]{1,6}")
@@ -114,12 +115,14 @@ def _cards(view: SelectionView, catalog: Catalog, meal_type: MealType) -> list[d
             )
             continue
         assert isinstance(slot, MealOption)
+        assert slot.option_id is not None  # a stored option always has its id
         cards.append(
             {
                 "available": True,
                 "picked": item.picked,
                 "full": full,
                 "id": slot.option_id,
+                "tile": slot.option_id % TILE_COUNT,
                 "name": slot.draft.name,
                 "description": slot.draft.description,
                 "cook_minutes": slot.draft.cook_minutes,

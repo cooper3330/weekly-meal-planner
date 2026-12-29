@@ -56,6 +56,9 @@
       ],
       "actions": [
         {"control": {"role": "button", "name": "Generate options"}, "result": "the week's slate is generated and shown as Lunches and Dinners cards with calories and macros, or the page is shown again with a plain error message and no options"},
+        {"control": {"text": "Ingredients"}, "result": "each option card opens its ingredient lines and servings in place"},
+        {"control": {"role": "button", "name": "Pick Tomato pasta with spinach"}, "result": "the option is picked: the card shows a filled Picked button and a green outline (open_week scenario)"},
+        {"control": {"role": "button", "name": "Picked Lemon chicken and rice"}, "result": "the pick is removed and the card shows the outline Pick button again (open_week scenario)"},
         {"control": {"role": "link", "name": "This week"}, "result": "the home page (tab bar)"},
         {"control": {"role": "link", "name": "Groceries"}, "result": "the grocery page (tab bar)"},
         {"control": {"role": "link", "name": "Recipes"}, "result": "the recipes page (tab bar)"},
@@ -64,7 +67,7 @@
       "implements": [{"issue": 7, "criteria": ["AC-1", "AC-2", "AC-3", "AC-6", "AC-7", "AC-8", "AC-9"]},
         {"issue": 8, "criteria": ["AC-1", "AC-2", "AC-3", "AC-4", "AC-5", "AC-6", "AC-7", "AC-8", "AC-9", "AC-10"]}
       ],
-      "flows": ["wired-slate"],
+      "flows": ["wired-slate", "plan-cards", "plan-pick-states"],
       "sources": [
         "src/mealplanner/web/templates/plan.html",
         "src/mealplanner/web/templates/_option_card.html",

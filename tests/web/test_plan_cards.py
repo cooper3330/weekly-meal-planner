@@ -1,0 +1,239 @@
+"""The Fresh Market option card on /plan (#234 AC-2, AC-3, AC-12; task #238)."""
+
+import json
+import re
+from pathlib import Path
+
+from mealplanner.nutrition.compute import display_nutrition
+from mealplanner.planning.view import load_slate_view
+from mealplanner.planning.week import week_start_for
+from mealplanner.profile.models import DEFAULT_PROFILE
+from mealplanner.profile.store import save_profile
+from tests.web.plan_support import CAT, THURSDAY, Make, db
+from tests.web.test_plan_confirm import confirm, hit_exclusion
+from tests.web.test_plan_selection import cards, numbers, option_ids, pick
+from tests.web.test_stylesheet import read_css, rules
+
+NUTRIENTS = ("kcal", "protein", "carbs", "fat")
+
+
+def card_of(page: str, option_id: int) -> str:
+    return next(c for c in cards(page) if f'id="option-{option_id}"' in c)
+
+
+def text_of(fragment: str) -> str:
+    return re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", fragment)).strip()
+
+
+def slate_options(tmp_path: Path) -> list:  # type: ignore[type-arg]
+    conn = db(tmp_path)
+    try:
+        view = load_slate_view(conn, CAT, 1, week_start_for(THURSDAY.astimezone().date()))
+    finally:
+        conn.close()
+    assert view is not None
+    return [s for group in view.options.values() for s in group]
+
+
+def test_card_shows_strip_equal_to_computed(make: Make, tmp_path: Path) -> None:
+    page = make().get("/plan").text
+    options = slate_options(tmp_path)
+    assert len(options) == 16
+    for opt in options:
+        d = display_nutrition(opt.nutrition)
+        card = card_of(page, opt.option_id)
+        assert '<dl class="strip">' in card
+        assert numbers(card) == (str(d.kcal), str(d.protein_g), str(d.carbs_g), str(d.fat_g))
+        for label in ("kcal", "protein", "carbs", "fat"):
+            assert re.search(rf"<dt>{label}</dt>", card), label
+
+
+def test_zero_fat_shows_zero_not_blank(make: Make, tmp_path: Path) -> None:
+    page = make().get("/plan").text
+    opt = next(o for o in slate_options(tmp_path) if o.draft.name == "Test meal number 0")
+    assert display_nutrition(opt.nutrition).fat_g == 0
+    assert numbers(card_of(page, opt.option_id))[3] == "0.0"
+    assert numbers(card_of(page, opt.option_id))[3] != ""
+
+
+def test_card_meta_line(make: Make, tmp_path: Path) -> None:
+    page = make().get("/plan").text
+    opt = slate_options(tmp_path)[0]
+    card = card_of(page, opt.option_id)
+    assert '<p class="meta">30 min, quick</p>' in card
+    assert '<ul class="tags"' not in card
+    assert not re.search(r'class="[^"]*\b(chip|badge|tag)\b', card)
+
+
+def test_card_without_tags_shows_only_minutes(make: Make, tmp_path: Path) -> None:
+    client = make()
+    opt = slate_options(tmp_path)[0]
+    conn = db(tmp_path)
+    try:
+        row = conn.execute("SELECT data FROM slate_options WHERE id = ?", (opt.option_id,))
+        data = json.loads(row.fetchone()["data"])
+        data["tags"] = []
+        conn.execute(
+            "UPDATE slate_options SET data = ? WHERE id = ?", (json.dumps(data), opt.option_id)
+        )
+        conn.commit()
+    finally:
+        conn.close()
+    card = card_of(client.get("/plan").text, opt.option_id)
+    assert '<p class="meta">30 min</p>' in card
+
+
+def test_per_serving_said_once(make: Make) -> None:
+    page = make().get("/plan").text
+    assert page.lower().count("per serving") == 1
+    assert "Numbers are per serving" in page
+    assert page.index("Numbers are per serving") < page.index("<article")
+
+
+def test_per_serving_said_once_when_confirmed(make: Make, tmp_path: Path) -> None:
+    client = make()
+    pick(client, option_ids(tmp_path, "lunch")[0])
+    assert confirm(client).status_code == 303
+    assert client.get("/plan").text.lower().count("per serving") == 1
+
+
+def test_ingredients_in_details(make: Make, tmp_path: Path) -> None:
+    page = make().get("/plan").text
+    for opt in slate_options(tmp_path):
+        card = card_of(page, opt.option_id)
+        m = re.search(r"<details>\s*<summary>Ingredients</summary>(.*?)</details>", card, re.S)
+        assert m, opt.option_id
+        inner = m[1]
+        for ing in opt.draft.ingredients:
+            name = CAT.get(ing.ingredient_id).name
+            assert name in inner
+        assert f"Written for {opt.servings} servings" in inner
+        assert "<details open" not in card
+        assert "<h4>" not in card
+
+
+def test_pick_states_differ(make: Make, tmp_path: Path) -> None:
+    client = make()
+    lunch = option_ids(tmp_path, "lunch")
+    pick(client, lunch[0])
+    page = client.get("/plan").text
+    unpicked = card_of(page, lunch[1])
+    picked = card_of(page, lunch[0])
+
+    btn = re.search(r'<button[^>]*class="[^"]*\bpick\b[^"]*"[^>]*>(.*?)</button>', unpicked, re.S)
+    assert btn
+    assert text_of(btn[1]).startswith("Pick")
+    assert "<svg" in btn[1]
+    assert 'd="M12 5v14M5 12h14"' in btn[1]  # plus icon
+    assert 'aria-pressed="true"' not in unpicked
+    assert f'action="/plan/options/{lunch[1]}/pick"' in unpicked
+    assert 'class="button pick"' in btn[0]  # the outline .button; the filled one is Picked
+
+    btn = re.search(r'<button[^>]*class="[^"]*\bunpick\b[^"]*"[^>]*>(.*?)</button>', picked, re.S)
+    assert btn
+    assert text_of(btn[1]).startswith("Picked")
+    assert 'aria-pressed="true"' in btn[0]
+    assert 'd="M5 12.5l4.5 4.5L19 7.5"' in btn[1]  # check icon
+    assert f'action="/plan/options/{lunch[0]}/unpick"' in picked
+    assert 'class="option picked"' in picked
+    assert "picked-label" not in picked
+    assert "&#10003;" not in picked
+    assert 'class="option"' in unpicked
+
+
+def test_button_names_include_dish(make: Make, tmp_path: Path) -> None:
+    client = make()
+    lunch = option_ids(tmp_path, "lunch")
+    pick(client, lunch[0])
+    page = client.get("/plan").text
+    for oid, texts in ((lunch[1], ("Pick", "Show recipe", "Replace")), (lunch[0], ("Picked",))):
+        card = card_of(page, oid)
+        dish = re.search(r"<h3>(.*?)</h3>", card)[1]  # type: ignore[index]
+        for verb in texts:
+            m = re.search(
+                rf"<button[^>]*>\s*(?:<svg.*?</svg>)?\s*{verb}"
+                rf'<span class="visually-hidden"> {re.escape(dish)}</span>\s*</button>',
+                card,
+                re.S,
+            )
+            assert m, (oid, verb)
+
+
+def test_full_meal_type_disables_pick(make: Make, tmp_path: Path) -> None:
+    client = make()
+    lunch = option_ids(tmp_path, "lunch")
+    for i in lunch[:5]:
+        pick(client, i)
+    card = card_of(client.get("/plan").text, lunch[5])
+    assert re.search(r'<button[^>]*class="[^"]*\bpick\b[^"]*"[^>]* disabled', card)
+    assert "You have picked all you can. Unpick one to change." in card
+
+
+def test_unavailable_card_has_no_numbers(make: Make, tmp_path: Path) -> None:
+    client = make()
+    lunch = option_ids(tmp_path, "lunch")
+    pick(client, lunch[0])
+    hit_exclusion(tmp_path)
+    page = client.get("/plan").text
+    for oid, button in ((lunch[0], "unpick"), (lunch[1], "replace")):
+        card = card_of(page, oid)
+        assert "unavailable" in card
+        assert "This option no longer fits your profile" in card
+        assert "data-nutrient" not in card
+        assert '<dl class="strip">' not in card
+        assert "card-media" not in card
+        assert f'class="{button}"' in card or f'class="{button} ' in card
+    conn = db(tmp_path)
+    try:
+        save_profile(conn, 1, DEFAULT_PROFILE, now=THURSDAY)
+    finally:
+        conn.close()
+
+
+def test_tile_class_is_stable(make: Make) -> None:
+    client = make()
+    first = client.get("/plan").text
+    second = client.get("/plan").text
+    ids = [int(i) for i in re.findall(r'<article class="[^"]*" id="option-(\d+)"', first)]
+    assert len(ids) == 16
+    for oid in ids:
+        expected = f'<div class="card-media tile-{oid % 6}">'
+        assert expected in card_of(first, oid)
+        assert expected in card_of(second, oid)
+
+
+def test_plate_is_an_image_with_label(make: Make, tmp_path: Path) -> None:
+    page = make().get("/plan").text
+    opt = slate_options(tmp_path)[0]
+    card = card_of(page, opt.option_id)
+    assert 'role="img"' in card
+    assert f'aria-label="No photo of {opt.draft.name}"' in card
+    order = [card.index(s) for s in ("card-media", "<h3>", 'class="meta"', "<dl", "<details>")]
+    assert order == sorted(order)
+
+
+def test_confirmed_card_has_no_actions(make: Make, tmp_path: Path) -> None:
+    client = make()
+    lunch = option_ids(tmp_path, "lunch")
+    pick(client, lunch[0])
+    assert confirm(client).status_code == 303
+    card = card_of(client.get("/plan").text, lunch[0])
+    assert "<button" not in card
+    assert "<dl" in card
+    assert "<details>" in card
+    assert "card-media" in card
+
+
+def test_media_box_reserved() -> None:
+    found = {s: d for sels, d in rules(read_css()) for s in sels if s == ".card-media"}
+    decls = found[".card-media"]
+    assert decls["aspect-ratio"] == "8 / 5"
+    assert decls["width"] == "100%"
+
+
+def test_picked_card_has_full_outline() -> None:
+    picked = [d for sels, d in rules(read_css()) if ".option.picked" in sels]
+    assert picked
+    assert picked[-1]["border"] == "2px solid var(--green)"
+    unavailable = [d for sels, d in rules(read_css()) if ".option.unavailable" in sels]
+    assert unavailable[-1]["border-style"] == "dashed"

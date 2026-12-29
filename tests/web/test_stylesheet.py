@@ -387,6 +387,7 @@ CONTRAST_TABLE = [
     ("--card", "--green", 4.5, "primary button"),
     ("--green", "--card", 4.5, "outline button text, link text"),
     ("--green", "--ground", 4.5, "link text on the page"),
+    *[("--green", f"--tile-{n}", 3.0, "plate outline on its tile") for n in range(6)],
     # Control outlines and indicators (WCAG 1.4.11).
     ("--line", "--card", 3.0, "input, select and textarea outlines on a card"),
     ("--line", "--ground", 3.0, "input, select and textarea outlines on the page"),

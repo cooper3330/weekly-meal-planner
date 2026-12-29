@@ -62,8 +62,8 @@ def test_confirm_flow(make: Make, tmp_path: Path) -> None:
     for i in chosen:
         assert any(f'id="option-{i}"' in c for c in shown)
     assert 'data-summary="count">3<' in page
-    assert 'class="pick"' not in page
-    assert 'class="unpick"' not in page
+    assert "button pick" not in page
+    assert "button unpick" not in page
     assert "/pick" not in page
     assert "/unpick" not in page
     assert 'action="/plan/limits"' not in page
@@ -78,7 +78,7 @@ def test_reopen_flow(make: Make, tmp_path: Path) -> None:
     r = reopen(client)
     assert r.status_code == 303
     page = client.get("/plan").text
-    assert 'class="pick"' in page or 'class="unpick"' in page
+    assert "button pick" in page or "button unpick" in page
     assert len(cards(page)) == 16
     for i in chosen:
         card = next(c for c in cards(page) if f'id="option-{i}"' in c)
