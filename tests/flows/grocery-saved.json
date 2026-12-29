@@ -1,0 +1,15 @@
+{
+  "proves": [{"issue": 234, "criteria": ["AC-22"]}],
+  "mode": "demo",
+  "scenario": "confirmed_week",
+  "viewport": "360x640",
+  "steps": [
+    {"goto": "/grocery"},
+    {"click": {"role": "checkbox", "name": "Check off Broccoli (raw)"}},
+    {"expect": {"role": "checkbox", "name": "Uncheck Broccoli (raw)"}},
+    {"click": {"role": "checkbox", "name": "Check off Spinach (raw)"}},
+    {"expect": {"role": "checkbox", "name": "Uncheck Spinach (raw)"}},
+    {"goto": "/grocery"},
+    {"expect": {"role": "checkbox", "name": "Uncheck Broccoli (raw)"}, "shows": "AC-22"}
+  ]
+}

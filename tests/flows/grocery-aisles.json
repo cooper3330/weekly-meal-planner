@@ -1,0 +1,11 @@
+{
+  "proves": [{"issue": 234, "criteria": ["AC-7"]}],
+  "mode": "demo",
+  "scenario": "confirmed_week",
+  "viewport": "360x640",
+  "steps": [
+    {"goto": "/grocery"},
+    {"expect": {"role": "heading", "name": "Grocery list"}},
+    {"expect": {"role": "heading", "name": "Produce"}, "shows": "AC-7"}
+  ]
+}

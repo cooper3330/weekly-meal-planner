@@ -1,6 +1,6 @@
 import re
 from collections.abc import Callable, Iterator
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -314,3 +314,282 @@ def test_offline(make: Make, tmp_path: Path) -> None:
     pick_confirm(client, tmp_path, MEAL_1)
     assert client.get("/grocery").status_code == 200
     assert (tmp_path / DB_FILENAME).exists()
+
+
+# --- aisle cards and saved check-offs (#241, ADR 0032 Decision 7) ---------------------------
+
+
+def check_rows(tmp_path: Path) -> int:
+    conn = db(tmp_path)
+    try:
+        return int(conn.execute("SELECT COUNT(*) FROM grocery_checks").fetchone()[0])
+    finally:
+        conn.close()
+
+
+def tick(client: TestClient, ingredient_id: str, value: str = "1", **kw: Any) -> Any:
+    return client.post(
+        f"/grocery/items/{ingredient_id}",
+        data={"checked": value},
+        follow_redirects=False,
+        **kw,
+    )
+
+
+def item_tag(body: str, ingredient_id: str) -> str:
+    return body.split(f'data-item="{ingredient_id}"')[1].split(">")[0]
+
+
+def test_items_under_aisle_cards(make: Make, tmp_path: Path) -> None:
+    client = make()
+    pick_confirm(client, tmp_path, MEAL_1, MEAL_3, MEAL_4)
+    body = client.get("/grocery").text
+    sections = re.findall(r'<section class="aisle card">(.*?)</section>', body, re.S)
+    expected = [["chicken"], ["egg"], ["rice"], ["dense"]]
+    assert len(sections) == len(expected)
+    for section, ids in zip(sections, expected, strict=True):
+        assert re.search(r"<h2[^>]*>", section)
+        assert re.findall(r'<li class="item" id="item-([\w-]+)"', section) == ids
+
+
+def test_row_has_check_form(make: Make, tmp_path: Path) -> None:
+    client = make()
+    pick_confirm(client, tmp_path, MEAL_1)
+    body = client.get("/grocery").text
+    item = item_html(body, "chicken")
+    assert item.count("<form") == 1
+    assert 'method="post" action="/grocery/items/chicken"' in item
+    assert '<input type="hidden" name="checked" value="1">' in item
+    button = re.search(r"<button[^>]*>.*?</button>", item, re.S)
+    assert button
+    assert 'class="check"' in button[0]
+    assert 'role="checkbox"' in button[0]
+    assert 'aria-checked="false"' in button[0]
+    assert 'type="submit"' in button[0]
+    assert "Check off Chicken breast" in text(button[0]).replace(" Chicken", " Chicken")
+    assert '<span class="check-verb">Check off</span>' in button[0]
+    assert "<svg" in button[0]  # the check icon is always in the markup
+    assert "item-name" not in button[0]  # the button does not wrap the item text
+    assert '<li class="item" id="item-chicken" data-item="chicken" data-checked="false">' in body
+    assert "<script" not in body
+
+
+def test_check_saves_and_redirects(make: Make, tmp_path: Path) -> None:
+    client = make()
+    pick_confirm(client, tmp_path, MEAL_1, MEAL_4)
+    r = tick(client, "chicken")
+    assert r.status_code == 303
+    assert r.headers["location"] == "/grocery#item-chicken"
+    body = client.get("/grocery").text
+    item = item_html(body, "chicken")
+    assert 'data-checked="true"' in item_tag(body, "chicken")
+    assert 'aria-checked="true"' in item
+    assert '<input type="hidden" name="checked" value="0">' in item
+    assert "Uncheck Chicken breast" in text(item).replace("  ", " ")
+    assert 'data-checked="false"' in item_tag(body, "egg")
+    assert tick(client, "chicken", "0").status_code == 303
+    assert 'aria-checked="false"' in item_html(client.get("/grocery").text, "chicken")
+
+
+def test_check_is_target_state_not_toggle(make: Make, tmp_path: Path) -> None:
+    client = make()
+    pick_confirm(client, tmp_path, MEAL_1)
+    tick(client, "chicken")
+    tick(client, "chicken")
+    assert 'aria-checked="true"' in item_html(client.get("/grocery").text, "chicken")
+    assert check_rows(tmp_path) == 1
+
+
+def test_new_week_starts_unchecked(make: Make, tmp_path: Path) -> None:
+    client = make()
+    pick_confirm(client, tmp_path, MEAL_1)
+    tick(client, "chicken")
+    next_week = week_start_for(THURSDAY.astimezone().date()) + timedelta(days=7)
+    conn = db(tmp_path)
+    try:
+        generate_slate(
+            conn,
+            # An extra ingredient keeps every meal's ingredient set apart from last week's.
+            FakeLLMClient(
+                [
+                    batch(
+                        *(
+                            option(i, name=f"Next lunch {i}", extra=(("olive_oil", 1, "tsp"),))
+                            for i in range(7)
+                        ),
+                        option(0, name="Next lunch 7", extra=(("soy_sauce", 1, "tbsp"),)),
+                    ),
+                    batch(
+                        *(
+                            option(i, name=f"Next dinner {i}", extra=(("olive_oil", 1, "tsp"),))
+                            for i in range(32, 40)
+                        )
+                    ),
+                ]
+            ),
+            CAT,
+            1,
+            week_start=next_week,
+            now=THURSDAY,
+        )
+        rows = conn.execute(
+            "SELECT id, data FROM slate_options WHERE slate_id = "
+            "(SELECT id FROM slates WHERE week_start = ?) AND replaced_at IS NULL",
+            (next_week.isoformat(),),
+        ).fetchall()
+        new_id = next(r["id"] for r in rows if '"Next lunch 1"' in r["data"])
+    finally:
+        conn.close()
+    client.app.state.clock = lambda: THURSDAY + timedelta(days=7)  # type: ignore[attr-defined]
+    assert client.post(f"/plan/options/{new_id}/pick", follow_redirects=False).status_code == 303
+    assert client.post("/plan/confirm", follow_redirects=False).status_code == 303
+    body = client.get("/grocery").text
+    assert 'data-checked="false"' in body
+    assert 'data-checked="true"' not in body
+    assert 'aria-checked="true"' not in body
+
+
+def test_reconfirm_starts_unchecked(make: Make, tmp_path: Path) -> None:
+    client = make()
+    pick_confirm(client, tmp_path, MEAL_1)
+    tick(client, "chicken")
+    reopen(client)
+    assert client.post("/plan/confirm", follow_redirects=False).status_code == 303
+    body = client.get("/grocery").text
+    assert 'data-checked="false"' in body
+    assert 'data-checked="true"' not in body
+
+
+def test_check_refused_while_open(make: Make, tmp_path: Path) -> None:
+    client = make()
+    assert tick(client, "chicken").status_code == 409
+    pick_confirm(client, tmp_path, MEAL_1)
+    reopen(client)
+    assert tick(client, "chicken").status_code == 409
+    assert check_rows(tmp_path) == 0
+
+
+def test_check_refused_for_item_not_on_list(make: Make, tmp_path: Path) -> None:
+    client = make()
+    pick_confirm(client, tmp_path, MEAL_1)
+    assert tick(client, "no_such_ingredient").status_code == 409
+    assert tick(client, "egg").status_code == 409  # a catalog id, but not in this week's list
+    assert check_rows(tmp_path) == 0
+
+
+def test_check_refused_when_meal_no_longer_fits(make: Make, tmp_path: Path) -> None:
+    client = make()
+    soy = option(5, name="Soy Meal", extra=(("soy_sauce", 1, "tbsp"),))
+    conn = db(tmp_path)
+    try:
+        conn.execute("DELETE FROM slate_options")
+        conn.execute("DELETE FROM slates")
+        conn.commit()
+        items = [option(i) for i in range(8)]
+        items[5] = soy
+        generate_slate(
+            conn,
+            FakeLLMClient([batch(*items), plain_batch(32, 8)]),
+            CAT,
+            1,
+            week_start=week_start_for(THURSDAY.astimezone().date()),
+            now=THURSDAY,
+        )
+    finally:
+        conn.close()
+    pick_confirm(client, tmp_path, "Soy Meal", MEAL_1)
+    assert tick(client, "chicken").status_code == 303
+    conn = db(tmp_path)
+    try:
+        no_soy = DEFAULT_PROFILE.model_copy(update={"exclusions": frozenset({ExclusionTerm.soy})})
+        save_profile(conn, 1, no_soy, now=THURSDAY)
+    finally:
+        conn.close()
+    assert tick(client, "chicken", "0").status_code == 409
+    assert tick(client, "soy_sauce").status_code == 409
+    assert check_rows(tmp_path) == 1  # only the earlier tick
+
+
+def test_check_refused_with_no_meals(make: Make, tmp_path: Path) -> None:
+    client = make()
+    assert client.post("/plan/confirm", follow_redirects=False).status_code == 303
+    assert tick(client, "chicken").status_code == 409
+    assert check_rows(tmp_path) == 0
+
+
+def test_check_without_profile_behaves_like_other_routes(make: Make, tmp_path: Path) -> None:
+    client = make(profile=False)
+    assert tick(client, "chicken").status_code == 409  # like confirm: "Set up your profile first."
+    assert check_rows(tmp_path) == 0
+
+
+@pytest.mark.parametrize("value", [None, "2", "yes", ""])
+def test_check_bad_value(make: Make, tmp_path: Path, value: str | None) -> None:
+    client = make()
+    pick_confirm(client, tmp_path, MEAL_1)
+    data = {} if value is None else {"checked": value}
+    r = client.post("/grocery/items/chicken", data=data, follow_redirects=False)
+    assert r.status_code == 422
+    assert check_rows(tmp_path) == 0
+
+
+def test_check_cross_site_refused(make: Make, tmp_path: Path) -> None:
+    client = make()
+    pick_confirm(client, tmp_path, MEAL_1)
+    r = tick(client, "chicken", headers={"Sec-Fetch-Site": "cross-site"})
+    assert r.status_code in (400, 403)
+    assert check_rows(tmp_path) == 0
+
+
+def test_get_grocery_writes_nothing(make: Make, tmp_path: Path) -> None:
+    client = make()
+    pick_confirm(client, tmp_path, MEAL_1)
+    client.get("/grocery")
+    assert check_rows(tmp_path) == 0
+    tick(client, "chicken")
+    assert check_rows(tmp_path) == 1
+    client.get("/grocery")
+    assert check_rows(tmp_path) == 1
+
+
+def test_other_users_ticks_not_shown(make: Make, tmp_path: Path) -> None:
+    client = make()
+    pick_confirm(client, tmp_path, MEAL_1)
+    conn = db(tmp_path)
+    try:
+        cid = conn.execute("SELECT id FROM selection_confirmations").fetchone()["id"]
+        conn.execute("INSERT INTO users (id, created_at) VALUES (2, '2026-01-01T00:00:00Z')")
+        conn.execute(
+            "INSERT INTO grocery_checks VALUES (?, 2, 'chicken', '2026-01-01T00:00:00Z')", (cid,)
+        )
+        conn.commit()
+    finally:
+        conn.close()
+    assert 'data-checked="true"' not in client.get("/grocery").text
+
+
+def css_rules(selector_part: str, css: str | None = None) -> list[str]:
+    css = re.sub(r"/\*.*?\*/", "", css if css is not None else CSS.read_text(), flags=re.S)
+    return [b for s, b in re.findall(r"([^{}]+)\{([^{}]*)\}", css) if selector_part in s]
+
+
+def test_check_state_css() -> None:
+    bodies = " ".join(css_rules('.item[data-checked="true"]'))
+    assert "line-through" in bodies
+    assert "var(--muted)" in bodies
+
+
+def test_check_box_size() -> None:
+    bodies = " ".join(css_rules(".check"))
+    assert re.search(r"(?<![\w-])width:\s*44px", bodies) or "min-width: 44px" in bodies
+    assert re.search(r"(?<![\w-])height:\s*44px", bodies) or "min-height: 44px" in bodies
+
+
+def test_print_hides_checks_and_strike() -> None:
+    css = CSS.read_text()
+    block = css[css.index("@media print") :]
+    hidden = " ".join(css_rules(".item form", block))
+    assert "display: none" in hidden
+    checked = " ".join(css_rules('.item[data-checked="true"]', block))
+    assert "text-decoration: none" in checked
+    assert "color: #000" in checked

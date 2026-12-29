@@ -1,0 +1,13 @@
+{
+  "proves": [{"issue": 234, "criteria": ["AC-13", "AC-15"]}],
+  "mode": "demo",
+  "scenario": "confirmed_week",
+  "viewport": "360x640",
+  "steps": [
+    {"goto": "/grocery"},
+    {"click": {"text": "Broccoli (raw)"}},
+    {"expect": {"role": "checkbox", "name": "Uncheck Broccoli (raw)"}, "shows": "AC-15"},
+    {"click": {"text": "Broccoli (raw)"}},
+    {"expect": {"role": "checkbox", "name": "Check off Broccoli (raw)"}, "shows": "AC-13"}
+  ]
+}
