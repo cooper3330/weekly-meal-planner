@@ -523,10 +523,66 @@ button:disabled {
   margin: 0;
 }
 
+/* A row: a 44 px check box on the left, the item's text beside it. The row is the containing
+   block for the item name label's ::after overlay, which covers the whole row, so a tap
+   anywhere ticks it. The .check button sits above that overlay (z-index: 1), so the box
+   itself is the hit target. The form is floated, not positioned, so it does not become the
+   containing block. */
 .item {
+  position: relative;
+  display: flow-root;
   border-bottom: 1px solid var(--line);
   padding: var(--space-2) 0;
   overflow-wrap: anywhere;
+}
+
+.item form {
+  float: left;
+  margin: 0 var(--space-3) 0 0;
+}
+
+.check {
+  position: relative; /* above the row-wide label overlay, so the box itself is the hit target */
+  z-index: 1;
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  justify-content: center;
+  background: var(--card);
+  color: var(--card);
+  border: 2px solid var(--green);
+  border-radius: var(--space-2);
+}
+
+/* The item name is the box's label, and its ::after covers the row: a tap anywhere on the
+   row activates the label, which clicks the button. It works with JavaScript off. */
+.item-name::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+
+.check .icon {
+  display: none;
+}
+
+.check[aria-checked="true"] {
+  background: var(--green);
+}
+
+.check[aria-checked="true"] .icon {
+  display: inline;
+}
+
+/* A checked item stays in its aisle and stays readable: struck through and greyed. */
+.item[data-checked="true"] .item-name,
+.item[data-checked="true"] .need,
+.item[data-checked="true"] .buy,
+.item[data-checked="true"] .used-in {
+  text-decoration: line-through;
+  color: var(--muted);
 }
 
 .item p,
@@ -535,7 +591,16 @@ button:disabled {
 }
 
 .item-name {
+  display: block;
+  margin: 0.15rem 0;
   font-weight: 700;
+}
+
+/* The text sits in a column beside the box, never wrapping under it. */
+.item > p,
+.item > .item-name,
+.item > .needs {
+  margin-left: 56px;
 }
 
 /* Recipes (ADR 0025): one column, every control at least 44 px. */
@@ -593,6 +658,30 @@ button.show-recipe {
   .item {
     break-inside: avoid;
     border-color: #000;
+  }
+
+  /* No check boxes, and every item in black with no strike-through, whatever its state. */
+  .item form {
+    display: none;
+  }
+
+  .item > p,
+  .item > .item-name,
+  .item > .needs {
+    margin-left: 0;
+  }
+
+  .item[data-checked="true"] .item-name,
+  .item[data-checked="true"] .need,
+  .item[data-checked="true"] .buy,
+  .item[data-checked="true"] .used-in {
+    text-decoration: none;
+    color: #000;
+  }
+
+  .aisle.card {
+    border: 0;
+    padding: 0;
   }
 
   /* A recipe title is a link on the week's page: keep the words, drop the link look. */

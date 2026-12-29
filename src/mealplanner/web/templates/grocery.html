@@ -2,32 +2,45 @@
 {% set tab = "groceries" %}
 {% block title %}Grocery list{% endblock %}
 {% block content %}
+{% import "_icons.html" as icons -%}
 <h1>Grocery list</h1>
 {% if state == "no_profile" %}
+<div class="card">
 <p>Set up your profile first, so the plan fits your needs.</p>
 <p><a class="button" href="/profile">Go to your profile</a></p>
+</div>
 {% else %}
 <p class="week">{{ week_label }}</p>
 {% if state == "open" %}
+<div class="card">
 <p>Confirm your week's meals to get a grocery list.</p>
 <p><a class="button" href="/plan">Go to this week's plan</a></p>
+</div>
 {% elif state == "unavailable" %}
+<div class="card">
 <div class="error-summary" role="alert">
   <p>A meal in this week's plan no longer fits your profile. Reopen the week to change it.</p>
 </div>
 <p><a class="button" href="/plan">Go to this week's plan</a></p>
+</div>
 {% elif state == "no_meals" %}
+<div class="card">
 <p>No meals planned this week.</p>
-<p><a href="/plan">Back to this week's plan</a></p>
+<p><a class="button" href="/plan">Back to this week's plan</a></p>
+</div>
 {% else %}
 <p class="hint no-print">Use your browser's Print or Share to print or save this list.</p>
 {% for section in sections %}
-<section class="aisle">
+<section class="aisle card">
   <h2>{{ section.label }}</h2>
   <ul class="items">
     {% for item in section["items"] %}
-    <li class="item" data-item="{{ item.ingredient_id }}">
-      <p class="item-name">{{ item.name }}</p>
+    <li class="item" id="item-{{ item.ingredient_id }}" data-item="{{ item.ingredient_id }}" data-checked="{{ 'true' if item.checked else 'false' }}">
+      <form method="post" action="/grocery/items/{{ item.ingredient_id }}">
+        <input type="hidden" name="checked" value="{{ '0' if item.checked else '1' }}">
+        <button type="submit" id="check-{{ item.ingredient_id }}" class="check" role="checkbox" aria-checked="{{ 'true' if item.checked else 'false' }}" aria-labelledby="check-name-{{ item.ingredient_id }}">{{ icons.check() }}<span class="visually-hidden" id="check-name-{{ item.ingredient_id }}"><span class="check-verb">{{ 'Uncheck' if item.checked else 'Check off' }}</span> {{ item.name }}</span></button>
+      </form>
+      <label class="item-name" for="check-{{ item.ingredient_id }}">{{ item.name }}</label>
       <ul class="needs">
         {% for need in item.needs %}<li class="need">{{ need }}</li>{% endfor %}
       </ul>

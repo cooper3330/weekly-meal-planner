@@ -398,7 +398,9 @@ def get_confirmed_plan(
     Downstream features (grocery list, recipes; ADRs 0021, 0024, 0025, 0027) must:
     - Build only from this function. Build nothing when it returns None, when ``meals`` is
       empty (a week with no meals planned) or when ``unavailable`` is non-empty.
-    - Derive what is shown on every read; store no copy keyed to the plan.
+    - Derive what is shown on every read; store no copy keyed to the plan. (``grocery_checks``
+      is the user's own record of what they ticked, keyed to the confirmation, not a copy of
+      the plan.)
     - Re-check any stored per-option artifact on read, so a meal that now fails the profile
       checks is never shown.
 

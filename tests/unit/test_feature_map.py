@@ -258,7 +258,7 @@ def test_existing_flow_file_is_accepted(
     app: FastAPI, real_map: dict[str, Any], tmp_path: Path
 ) -> None:
     (tmp_path / "ok.json").write_text("{}", encoding="utf-8")
-    for listed in (
+    listed_flows = (
         "home",
         "tab-bar",
         "wired-slate",
@@ -266,7 +266,11 @@ def test_existing_flow_file_is_accepted(
         "plan-pick-states",
         "plan-pick-bar",
         "plan-last-card",
-    ):  # entries of the real map list their flows
+        "grocery-aisles",
+        "grocery-checkoff",
+        "grocery-saved",
+    )
+    for listed in listed_flows:  # entries of the real map list their flows
         (tmp_path / f"{listed}.json").write_text("{}", encoding="utf-8")
     entry(real_map, "profile")["flows"] = ["ok"]
     assert check_map(real_map, app_routes(app), flows_dir=tmp_path) == []
