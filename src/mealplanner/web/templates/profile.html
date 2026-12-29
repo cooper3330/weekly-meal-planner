@@ -4,13 +4,17 @@
 {% block content %}
 <h1>Your profile</h1>
 {% if current is none %}
-<p>You have not set up your profile yet.</p>
-<p><a class="button" href="/profile/edit">Create your profile</a></p>
+<div class="card">
+  <p>You have not set up your profile yet.</p>
+</div>
+<p class="actions"><a class="button" href="/profile/edit">Create your profile</a></p>
 {% else %}
 {% set p = current.profile %}
 <p class="meta">Version {{ current.version }}, saved {{ current.created_at }}</p>
+<div class="card">
 {% include "_profile_fields.html" %}
-<p><a class="button" href="/profile/edit">Edit</a></p>
+</div>
+<p class="actions"><a class="button" href="/profile/edit">Edit</a></p>
 {% endif %}
-<p><a href="/profile/history">History</a></p>
+<p class="actions"><a class="button secondary" href="/profile/history">History</a></p>
 {% endblock %}

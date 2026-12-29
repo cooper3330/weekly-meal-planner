@@ -6,12 +6,12 @@
 <h1>Recipe preview</h1>
 <p class="week">{{ week_label }}</p>
 {% if errors %}
-<div class="error-summary no-print" role="alert">
+<div class="card error-summary no-print" role="alert">
   {% for message in errors %}<p>{{ message }}</p>{% endfor %}
 </div>
 {% endif %}
 {% if unavailable %}
-<div class="error-summary" role="alert">
+<div class="card error-summary" role="alert">
   <p>This option no longer fits your profile</p>
 </div>
 {% else %}

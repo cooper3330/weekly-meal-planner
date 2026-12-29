@@ -6,9 +6,9 @@
 {% block content %}
 <h1>This week's options</h1>
 {% if error %}
-<div class="error-summary" role="alert">
+<div class="card error-summary" role="alert">
   <p>{{ error }}</p>
-  {% if profile_link %}<p><a href="/profile">Set up your profile</a></p>{% endif %}
+  {% if profile_link %}<p><a class="button" href="/profile">Set up your profile</a></p>{% endif %}
   {% if reasons %}
   <details>
     <summary>Why options were rejected</summary>
@@ -32,7 +32,7 @@
 <p><a class="button" href="/grocery">Grocery list</a></p>
 <p><a class="button" href="/recipes">This week's recipes</a></p>
 {% if confirmed_unavailable %}
-<div class="error-summary" role="alert">
+<div class="card error-summary" role="alert">
   <p>A meal in this plan no longer fits your profile. Reopen the plan to change it.</p>
 </div>
 {% endif %}

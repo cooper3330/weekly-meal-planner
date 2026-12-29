@@ -5,12 +5,12 @@
 <h1>Recipe</h1>
 <p class="week">{{ week_label }}</p>
 {% if errors %}
-<div class="error-summary no-print" role="alert">
+<div class="card error-summary no-print" role="alert">
   {% for message in errors %}<p>{{ message }}</p>{% endfor %}
 </div>
 {% endif %}
 {% if state == "unavailable" %}
-<div class="error-summary" role="alert">
+<div class="card error-summary" role="alert">
   <p>A planned meal no longer fits your profile. Reopen the week to change it.</p>
 </div>
 <p><a class="button" href="/plan">Go to this week's plan</a></p>
