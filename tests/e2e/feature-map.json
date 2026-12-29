@@ -73,6 +73,7 @@
         "src/mealplanner/web/templates/plan.html",
         "src/mealplanner/web/templates/_option_card.html",
         "src/mealplanner/web/templates/_selection_summary.html",
+        "src/mealplanner/web/templates/_pick_bar.html",
         "src/mealplanner/web/plan.py"
       ],
       "phone_notes": ""
