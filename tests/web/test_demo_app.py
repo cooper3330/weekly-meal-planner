@@ -193,3 +193,9 @@ def test_confirm_false_is_honoured_and_default_is_true(tmp_path: Path) -> None:
         assert conn.execute("SELECT COUNT(*) FROM selection_confirmations").fetchone()[0] == 1
     finally:
         conn.close()
+    build_demo_app(tmp_path / "b", "open_week")
+    conn = sqlite3.connect(tmp_path / "b" / DB_FILENAME)
+    try:
+        assert conn.execute("SELECT COUNT(*) FROM selection_confirmations").fetchone()[0] == 0
+    finally:
+        conn.close()

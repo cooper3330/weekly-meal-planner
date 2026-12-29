@@ -3,6 +3,7 @@
 import json
 import re
 from pathlib import Path
+from typing import Any
 
 from mealplanner.nutrition.compute import display_nutrition
 from mealplanner.planning.view import load_slate_view
@@ -25,7 +26,7 @@ def text_of(fragment: str) -> str:
     return re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", fragment)).strip()
 
 
-def slate_options(tmp_path: Path) -> list:  # type: ignore[type-arg]
+def slate_options(tmp_path: Path) -> list[Any]:
     conn = db(tmp_path)
     try:
         view = load_slate_view(conn, CAT, 1, week_start_for(THURSDAY.astimezone().date()))
@@ -148,7 +149,9 @@ def test_button_names_include_dish(make: Make, tmp_path: Path) -> None:
     page = client.get("/plan").text
     for oid, texts in ((lunch[1], ("Pick", "Show recipe", "Replace")), (lunch[0], ("Picked",))):
         card = card_of(page, oid)
-        dish = re.search(r"<h3>(.*?)</h3>", card)[1]  # type: ignore[index]
+        dish_match = re.search(r"<h3>(.*?)</h3>", card)
+        assert dish_match is not None
+        dish = dish_match[1]
         for verb in texts:
             m = re.search(
                 rf"<button[^>]*>\s*(?:<svg.*?</svg>)?\s*{verb}"
