@@ -12,7 +12,7 @@ Issue #259, part of the UI redesign epic #234. The forms restyle (#243) has a fl
 2. During that step only, a response with exactly status N is not a failure, and the step fails with "expected a N response but none arrived" if no such response came.
 3. Nothing else is relaxed: any other 4xx or 5xx on that step, the same status on any other step, a request that failed outright and any request to a host other than the app's loopback address still fail the run, and nothing is retried.
 4. This is not a general expected-failure field. It excuses one named status on one named step and requires it to happen, so it cannot hide a regression: if the app stops rejecting the input, the step fails.
-5. The flow format in `docs/agent-browser.md` documents the key. ADR 0028's wording is amended: "no skip, expected failure or retry" now reads "no skip, retry or general expected-failure field; a step may name one expected error status (ADR 0034)".
+5. The flow format in `docs/agent-browser.md` documents the key. ADR 0028 is reworded in two places: its "no skip, expected failure or retry" rule becomes "no skip, retry or general expected-failure field; a `goto`, `click` or `press` step may name the single error status it is written to provoke (ADR 0034)", and its list of run failures excepts "the one status a step names with `expect_status`".
 
 ## Alternatives considered
 - **Make the app answer invalid forms with 200.** Changes correct HTTP behaviour and two pinned tests, and the same limit returns for the next error flow.
@@ -25,4 +25,6 @@ Issue #259, part of the UI redesign epic #234. The forms restyle (#243) has a fl
 - `src/agentbrowser/` changes, so the PR is `risk:high` and the owner merges it.
 
 ## Constitution check
-No principle is touched; the change is to test tooling only.
+- P7 (tests first, never weakened) is touched: the ADR 0028 rule against expected failures is labelled P7 (#142 FR-7), and this ADR narrows it. P7 still holds: only one named status on one `goto`, `click` or `press` step is excused, that step fails if the status never arrives, nothing is skipped or retried, and no existing test is changed or removed.
+- P1 (local first) is respected: a request to any host other than the app's loopback address still fails the run whatever its status.
+- The other principles are not touched; the change is to test tooling only.

@@ -1,5 +1,5 @@
 # ADR 0028: Agent browser: Playwright flows as JSON files, a demo entry point, and a secrets-free `e2e` job whose evidence the reviewer reads as data
-- Status: Proposed
+- Status: Proposed. Amended by ADR 0034 (#259), which lets a flow step name the one error status it is written to provoke.
 - Date: 2026-11-25
 - Supersedes in part: ADR 0005 (the rejection of Playwright viewport tests, and the consequence that phone-size layout is checked only by a human checklist)
 - Amends: ADR 0010 (a second, separate test target, `make e2e`, and a second CI job, `e2e`)
