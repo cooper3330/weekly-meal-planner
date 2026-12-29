@@ -9,7 +9,7 @@ Weekly meal planner: local, Claude-based app for one user that recommends weekly
 - Work from the GitHub issue you were assigned. Do not expand scope into unrelated work; file a new issue for that.
 - Finish small fixes in the PR they belong to. A small fix or gap that comes up in a PR's own work (a missed edge case, a stale doc line, a test the change needs) is fixed in that PR: never defer it, never push it off to a follow-up PR or issue. The work is fully complete within the PR before it is called ready to merge. Stay focused: a problem unrelated to the PR's work does not join it; file a new issue for that.
 - Architecture decisions are recorded as ADRs in `docs/adr/`. There are no spec files in the repo.
-- Everything runs locally. No hosted backends; the only network call is to the Claude API.
+- Everything runs locally. No hosted backends; the only network calls are to the Claude API and, for dish photos, Wikimedia Commons (ADR 0033).
 - Nutrition numbers (calories, protein, carbohydrates, fat) are computed and validated in code, never trusted from model prose alone.
 - Build for one user first; keep user-owned data separable so adding users later is an extension, not a rewrite. Do not build accounts or tenancy now.
 - Never commit secrets. API keys come from environment variables; `.env` is gitignored.
