@@ -51,7 +51,7 @@ class _WeekClient:
 
 
 def _seed_week(conn: sqlite3.Connection, catalog: Catalog, week: dict[str, Any]) -> None:
-    """Generate, pick and confirm the week of ``FIXED_NOW`` through the planning functions."""
+    """Generate, pick and (unless ``confirm`` is false) confirm the week of ``FIXED_NOW``."""
     week_start = week_start_for(FIXED_NOW.date())
     if get_slate(conn, DEMO_USER_ID, week_start) is not None:
         return  # already seeded
@@ -75,7 +75,8 @@ def _seed_week(conn: sqlite3.Connection, catalog: Catalog, week: dict[str, Any])
         if name not in ids:
             raise DemoError(f"Scenario picks {name!r}, which is not one of its options")
         pick_option(conn, catalog, DEMO_USER_ID, ids[name], now=FIXED_NOW)
-    confirm_selection(conn, catalog, DEMO_USER_ID, week_start, now=FIXED_NOW)
+    if week.get("confirm", True):  # "confirm": false leaves the week open, with its picks
+        confirm_selection(conn, catalog, DEMO_USER_ID, week_start, now=FIXED_NOW)
 
 
 def seed_scenario(db_path: Path, name: str) -> None:

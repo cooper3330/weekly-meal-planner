@@ -262,6 +262,8 @@ def test_existing_flow_file_is_accepted(
         "home",
         "tab-bar",
         "wired-slate",
+        "plan-cards",
+        "plan-pick-states",
         "grocery-aisles",
         "grocery-checkoff",
         "grocery-saved",

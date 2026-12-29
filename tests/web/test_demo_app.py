@@ -157,3 +157,45 @@ def test_confirmed_week_seeding_twice_does_not_duplicate(tmp_path: Path) -> None
         assert conn.execute("SELECT COUNT(*) FROM selection_confirmations").fetchone()[0] == 1
     finally:
         conn.close()
+
+
+def test_open_week_scenario_has_picks_not_confirmed(tmp_path: Path) -> None:
+    with make(tmp_path, "open_week") as client:
+        plan = client.get("/plan", headers=HEADERS)
+    assert plan.status_code == 200
+    assert "This week&#39;s plan is confirmed" not in plan.text
+    assert "This week's plan is confirmed" not in plan.text
+    assert 'action="/plan/confirm"' in plan.text
+    assert 'data-summary="count">2<' in plan.text
+    hidden = '<span class="visually-hidden">'
+    assert f"Pick{hidden} Tomato pasta with spinach" in plan.text
+    assert f"Picked{hidden} Lemon chicken and rice" in plan.text
+    assert f"Picked{hidden} Roasted salmon and broccoli" in plan.text
+    assert f"Picked{hidden} Chicken and pepper stir-fry" not in plan.text
+
+
+def test_open_week_seeding_twice_does_not_duplicate(tmp_path: Path) -> None:
+    build_demo_app(tmp_path, "open_week")
+    seed_scenario(tmp_path / DB_FILENAME, "open_week")
+    conn = sqlite3.connect(tmp_path / DB_FILENAME)
+    try:
+        assert conn.execute("SELECT COUNT(*) FROM slates").fetchone()[0] == 1
+        assert conn.execute("SELECT COUNT(*) FROM selection_confirmations").fetchone()[0] == 0
+        assert conn.execute("SELECT COUNT(*) FROM slate_options").fetchone()[0] == 4
+    finally:
+        conn.close()
+
+
+def test_confirm_false_is_honoured_and_default_is_true(tmp_path: Path) -> None:
+    build_demo_app(tmp_path / "a", "confirmed_week")
+    conn = sqlite3.connect(tmp_path / "a" / DB_FILENAME)
+    try:
+        assert conn.execute("SELECT COUNT(*) FROM selection_confirmations").fetchone()[0] == 1
+    finally:
+        conn.close()
+    build_demo_app(tmp_path / "b", "open_week")
+    conn = sqlite3.connect(tmp_path / "b" / DB_FILENAME)
+    try:
+        assert conn.execute("SELECT COUNT(*) FROM selection_confirmations").fetchone()[0] == 0
+    finally:
+        conn.close()
