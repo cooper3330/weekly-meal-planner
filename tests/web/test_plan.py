@@ -153,6 +153,41 @@ def test_plan_without_slate_shows_form(make: Make) -> None:
     assert cards(r.text) == []
 
 
+def test_generate_note_kept(make: Make) -> None:
+    client, _ = make()
+    text = client.get("/plan").text
+    form = re.search(r'<form method="post" action="/plan/generate">.*?</form>', text, re.S)
+    assert form
+    note = "Generating can take a minute. Stay on this page."
+    assert note in form[0]
+    button = re.search(r'<button[^>]*class="([^"]*)"[^>]*>\s*Generate options\s*</button>', form[0])
+    assert button, "Generate options is a button"
+    assert "secondary" not in button[1].split()  # the primary (filled) button
+    assert form[0].index(note) < form[0].index("Generate options")  # the note stays above it
+    for name in ("lunch_count", "dinner_count"):
+        field = re.search(rf'<div class="field">\s*<label for="{name}">[^<]+</label>', form[0])
+        assert field, name
+
+
+def test_generate_error_is_a_card_with_a_full_outline(make: Make) -> None:
+    client, _ = make([batch()] * 3)
+    r = client.post("/plan/generate", data=DEFAULT_FORM)
+    assert '<div class="card error-summary" role="alert">' in r.text
+    assert "The meal planner returned something invalid. Try again." in r.text
+
+
+def test_limits_form_uses_the_shared_fields(make: Make, tmp_path: Path) -> None:
+    client, _ = make()
+    client.post("/plan/generate", data=DEFAULT_FORM)
+    text = client.get("/plan").text
+    limits = re.search(
+        r'<form method="post" action="/plan/limits" class="limits">.*?</form>', text, re.S
+    )
+    assert limits
+    assert limits[0].count('<div class="field">') == 2
+    assert re.search(r"<button[^>]*>\s*Set limits\s*</button>", limits[0])
+
+
 def test_home_links_to_plan(make: Make) -> None:
     client, _ = make()
     assert 'href="/plan"' in client.get("/").text

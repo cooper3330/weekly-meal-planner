@@ -1,0 +1,11 @@
+{
+  "proves": [{"issue": 234, "criteria": ["AC-1"]}],
+  "mode": "demo",
+  "scenario": "profile",
+  "viewport": "360x640",
+  "steps": [
+    {"goto": "/plan"},
+    {"expect": {"role": "button", "name": "Generate options"}},
+    {"expect_text": "Generating can take a minute. Stay on this page.", "shows": "AC-1"}
+  ]
+}

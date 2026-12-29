@@ -411,3 +411,41 @@ def test_required_tokens_exist() -> None:
     for name in ("--tabbar-h", "--pickbar-h"):
         assert name in found
     assert any(k.startswith("--space") for k in found)
+
+
+# --- forms and errors (#243) -------------------------------------------------------------
+
+
+def rule_for(selector: str, prop: str) -> str | None:
+    """The value of ``prop`` in the last rule that lists ``selector`` and sets it."""
+    found = None
+    for selectors, decls in rules(read_css()):
+        if selector in selectors and prop in decls:
+            found = decls[prop]
+    return found
+
+
+def test_error_summary_full_outline() -> None:
+    assert rule_for(".error-summary", "border") == "2px solid var(--danger)"
+    found = tokens(read_css())
+    assert contrast(found["--danger"], found["--card"]) >= 4.5  # the summary is a white card
+    assert contrast(found["--danger"], found["--ground"]) >= 4.5
+    assert rule_for(".error-summary", "color") == "var(--danger)"
+    assert rule_for(".field-error", "color") == "var(--danger)"
+
+
+def test_form_controls_44px() -> None:
+    for selector in ("input", "select", "textarea", 'input[type="checkbox"]'):
+        assert rule_for(selector, "min-height") == "44px", selector
+    assert rule_for('input[type="checkbox"]', "width") == "44px"
+
+
+def test_field_controls_share_one_outline() -> None:
+    for selector in ("input", "select", "textarea"):
+        assert rule_for(selector, "border") == "1px solid var(--line)", selector
+    assert rule_for(".field label", "font-size") == "var(--fs-body)"
+
+
+def test_fieldset_has_no_rule_of_its_own() -> None:
+    """A fieldset is a ``.card`` in the markup, so the stylesheet draws it once."""
+    assert rule_for("fieldset", "border") is None
