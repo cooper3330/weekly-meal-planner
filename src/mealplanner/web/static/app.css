@@ -523,9 +523,11 @@ button:disabled {
   margin: 0;
 }
 
-/* A row: a 44 px check box on the left, the item's text beside it. The button's ::after
-   covers the whole row (the row is the containing block), so a tap anywhere ticks it. The
-   form is floated, not positioned, so it does not become that containing block. */
+/* A row: a 44 px check box on the left, the item's text beside it. The row is the containing
+   block for the item name label's ::after overlay, which covers the whole row, so a tap
+   anywhere ticks it. The .check button sits above that overlay (z-index: 1), so the box
+   itself is the hit target. The form is floated, not positioned, so it does not become the
+   containing block. */
 .item {
   position: relative;
   display: flow-root;
