@@ -177,6 +177,8 @@ def test_grocery_page_open_week(make: Make, tmp_path: Path) -> None:
     )
     assert 'href="/plan"' in page.text
     assert 'class="item"' not in page.text
+    assert '<div class="card">' in page.text
+    assert 'class="button" href="/plan"' in page.text
 
 
 def test_grocery_page_unavailable(make: Make, tmp_path: Path) -> None:
@@ -217,6 +219,8 @@ def test_grocery_page_unavailable(make: Make, tmp_path: Path) -> None:
     )
     assert 'href="/plan"' in body
     assert 'class="item"' not in body
+    assert '<div class="card">' in body
+    assert 'class="button" href="/plan"' in body
     for name in ("Chicken breast", "Soy sauce", "dense", "Test dense fuel"):
         assert name not in body
 
@@ -234,6 +238,8 @@ def test_grocery_page_no_meals(make: Make) -> None:
     body = client.get("/grocery").text
     assert "No meals planned this week." in body
     assert 'class="item"' not in body
+    assert '<div class="card">' in body
+    assert 'class="button" href="/plan"' in body
 
 
 def test_grocery_page_no_profile(make: Make) -> None:
@@ -242,6 +248,8 @@ def test_grocery_page_no_profile(make: Make) -> None:
     assert page.status_code == 200
     assert 'href="/profile"' in page.text
     assert 'class="item"' not in page.text
+    assert '<div class="card">' in page.text
+    assert 'class="button" href="/profile"' in page.text
 
 
 def test_print_css_present(make: Make, tmp_path: Path) -> None:
@@ -366,7 +374,7 @@ def test_row_has_check_form(make: Make, tmp_path: Path) -> None:
     assert 'role="checkbox"' in button[0]
     assert 'aria-checked="false"' in button[0]
     assert 'type="submit"' in button[0]
-    assert "Check off Chicken breast" in text(button[0]).replace(" Chicken", " Chicken")
+    assert "Check off Chicken breast" in text(button[0]).replace("  ", " ")
     assert '<span class="check-verb">Check off</span>' in button[0]
     assert "<svg" in button[0]  # the check icon is always in the markup
     assert "item-name" not in button[0]  # the button does not wrap the item text
@@ -440,7 +448,7 @@ def test_new_week_starts_unchecked(make: Make, tmp_path: Path) -> None:
         new_id = next(r["id"] for r in rows if '"Next lunch 1"' in r["data"])
     finally:
         conn.close()
-    client.app.state.clock = lambda: THURSDAY + timedelta(days=7)  # type: ignore[attr-defined]
+    client.app.state.clock = lambda: THURSDAY + timedelta(days=7)  # type: ignore[attr-defined]  # app.state is dynamic
     assert client.post(f"/plan/options/{new_id}/pick", follow_redirects=False).status_code == 303
     assert client.post("/plan/confirm", follow_redirects=False).status_code == 303
     body = client.get("/grocery").text

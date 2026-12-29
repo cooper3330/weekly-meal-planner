@@ -71,7 +71,9 @@ def test_tap_row_text_toggles(app: str, browser: Browser) -> None:
     assert row_of(page, ITEM) == before
     row = page.locator("li.item", has=page.get_by_text(ITEM, exact=True))
     # The #item-... fragment scrolled the page to the row (it can sit a pixel above the top).
-    assert -1 <= row.bounding_box()["y"] < PHONE["height"]  # type: ignore[index]
+    row_box = row.bounding_box()
+    assert row_box is not None
+    assert -1 <= row_box["y"] < PHONE["height"]
     page.get_by_text(ITEM, exact=True).click()
     page.get_by_role("checkbox", name=f"Check off {ITEM}").wait_for()
     assert decoration(page, ITEM) == "none"
