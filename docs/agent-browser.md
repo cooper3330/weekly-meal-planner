@@ -35,9 +35,9 @@ A flow is a JSON file. Flows that guard the app live in `tests/flows/<name>.json
 - `mode`: `demo` (default) or `wired` (the real supervisor with a stub `claude`).
 - `scenario`: the data to start with (default `profile`).
 - `viewport`: `WIDTHxHEIGHT`, default `360x640`.
-- `steps`: `goto` (a path), `click`, `fill`, `select`, `press` (a key), `expect_text`, `expect_no_text`, and `expect` (an element visible within 5 seconds). A step may add `"shows": "AC-n"`, one of the `proves` criteria, to mark the screenshot that shows it.
+- `steps`: `goto` (a path), `click`, `fill`, `select`, `press` (a key), `expect_text`, `expect_no_text`, and `expect` (an element visible within 5 seconds). A step may add `"shows": "AC-n"`, one of the `proves` criteria, to mark the screenshot that shows it. A `goto`, `click` or `press` step may add `"expect_status": 400` (any 4xx or 5xx) when the step is written to get the app to reject a request, such as a form with invalid input. Only that step may see that status, and it fails if the status never arrives; every other 4xx or 5xx, on any step, still fails the flow.
 
-There is no skip, expected-failure or retry field; a flaky flow is a bug to fix.
+There is no skip, retry or general expected-failure field; a flaky flow is a bug to fix.
 
 Worked example, a flow that opens the options page from the home page and fills in the form:
 

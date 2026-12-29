@@ -271,10 +271,20 @@ class _Recorder:
         self.console.append({"type": "pageerror", "text": str(error), "url": ""})
 
     def failures(
-        self, console: slice = slice(None), requests: slice = slice(None), prefix: str = ""
+        self,
+        console: slice = slice(None),
+        requests: slice = slice(None),
+        prefix: str = "",
+        expect_status: int | None = None,
     ) -> list[str]:
-        """Failures among the given console messages and requests, each starting with ``prefix``."""
+        """Failures among the given console messages and requests, each starting with ``prefix``.
+
+        ``expect_status`` is the one status the step was written to provoke: a response with it is
+        not a failure, but the step fails if none arrived. A request that failed outright or left
+        the app is a failure whatever its status.
+        """
         out: list[str] = []
+        expected_seen = False
         for entry in self.console[console]:
             if entry["type"] not in ("error", "pageerror"):
                 continue
@@ -289,20 +299,28 @@ class _Recorder:
             elif record["failed"]:
                 out.append(f"{prefix}request failed: {line}: {record.get('error')}")
             elif record["status"] is not None and record["status"] >= 400:
-                out.append(f"{prefix}request failed: {line} -> {record['status']}")
+                if record["status"] == expect_status:
+                    expected_seen = True
+                else:
+                    out.append(f"{prefix}request failed: {line} -> {record['status']}")
+        if expect_status is not None and not expected_seen:
+            out.append(f"{prefix}expected a {expect_status} response but none arrived")
         return out
 
-    def failures_by_step(self, starts: list[tuple[int, int, str]]) -> list[str]:
+    def failures_by_step(
+        self, starts: list[tuple[int, int, str]], expected: dict[int, int] | None = None
+    ) -> list[str]:
         """Failures named for the step during which they arrived.
 
         ``starts`` holds, per step, the console and request log lengths when it began and its
         label. Entries that arrive after the last step began (its settling included) are its.
+        ``expected`` maps a step's position (from 0) to the one error status it may provoke.
         """
         end = (len(self.console), len(self.requests), "")
         bounds = [*starts, end]
         out: list[str] = []
-        for (c0, r0, label), (c1, r1, _) in zip(bounds, bounds[1:], strict=False):
-            out.extend(self.failures(slice(c0, c1), slice(r0, r1), label))
+        for i, ((c0, r0, label), (c1, r1, _)) in enumerate(zip(bounds, bounds[1:], strict=False)):
+            out.extend(self.failures(slice(c0, c1), slice(r0, r1), label, (expected or {}).get(i)))
         return out
 
 
@@ -517,7 +535,8 @@ def run_flow(
         result.failures.extend(checked.failures())
     _write_json(out_dir / "console.json", recorder.console)
     _write_json(out_dir / "requests.json", recorder.requests)
-    result.failures.extend(recorder.failures_by_step(starts))
+    expected = {i: step.expect_status for i, step in enumerate(flow.steps) if step.expect_status}
+    result.failures.extend(recorder.failures_by_step(starts, expected))
     return result
 
 

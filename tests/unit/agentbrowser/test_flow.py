@@ -193,3 +193,35 @@ def test_not_json_and_missing_file(tmp_path: Path) -> None:
 
 def test_top_level_must_be_object(tmp_path: Path) -> None:
     _fails(tmp_path, "[]", "object")
+
+
+def test_expect_status_is_read_on_a_click_step(tmp_path: Path) -> None:
+    data = _flow(steps=[{"click": {"role": "button", "name": "Save"}, "expect_status": 400}])
+    assert flow.load(_write(tmp_path, data)).steps[0].expect_status == 400
+
+
+@pytest.mark.parametrize("status", [200, 399, 600, 0, -1, "400", 400.5, True])
+def test_expect_status_must_be_a_4xx_or_5xx_integer(tmp_path: Path, status: Any) -> None:
+    data = _flow(steps=[{"click": {"role": "button", "name": "Save"}, "expect_status": status}])
+    with pytest.raises(flow.FlowError):
+        flow.load(_write(tmp_path, data))
+
+
+@pytest.mark.parametrize(
+    "step",
+    [
+        {"fill": {"label": "Name", "value": "x"}},
+        {"select": {"label": "Skill", "value": "x"}},
+        {"expect_text": "x"},
+        {"expect_no_text": "x"},
+        {"expect": {"text": "x"}},
+    ],
+)
+def test_expect_status_only_goes_on_a_step_that_makes_a_request(
+    tmp_path: Path, step: dict[str, Any]
+) -> None:
+    _fails(tmp_path, _flow(steps=[{**step, "expect_status": 400}]), "expect_status")
+
+
+def test_expect_status_is_not_a_step_kind(tmp_path: Path) -> None:
+    _fails(tmp_path, _flow(steps=[{"expect_status": 400}]), "exactly one of")
