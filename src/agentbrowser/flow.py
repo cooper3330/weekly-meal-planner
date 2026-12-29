@@ -79,6 +79,9 @@ class Step(_Strict):
     expect_no_text: str | None = Field(default=None, min_length=1)
     expect: Locator | None = None  # visible within the bounded wait
     shows: str | None = Field(default=None, pattern=CRITERION)
+    # The one HTTP error status this step is meant to provoke (a form the app rejects). Only a
+    # step that makes a request may name it; every other 4xx or 5xx still fails the flow.
+    expect_status: int | None = Field(default=None, ge=400, le=599, strict=True)
 
     @model_validator(mode="after")
     def _one_kind(self) -> Self:
@@ -86,6 +89,8 @@ class Step(_Strict):
         if len(kinds) != 1:
             raise ValueError(f"a step has exactly one of {', '.join(STEP_KINDS)}; got {kinds}")
         kind = kinds[0]
+        if self.expect_status is not None and kind not in ("goto", "click", "press"):
+            raise ValueError(f"expect_status goes on a goto, click or press step, not {kind}")
         if kind == "goto":
             path = self.goto or ""
             if not path.startswith("/") or path.startswith("//") or "\\" in path:

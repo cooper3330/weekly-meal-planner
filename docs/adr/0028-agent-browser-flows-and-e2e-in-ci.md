@@ -1,5 +1,5 @@
 # ADR 0028: Agent browser: Playwright flows as JSON files, a demo entry point, and a secrets-free `e2e` job whose evidence the reviewer reads as data
-- Status: Proposed
+- Status: Proposed. Amended by ADR 0034 (#259), which lets a flow step name the one error status it is written to provoke.
 - Date: 2026-11-25
 - Supersedes in part: ADR 0005 (the rejection of Playwright viewport tests, and the consequence that phone-size layout is checked only by a human checklist)
 - Amends: ADR 0010 (a second, separate test target, `make e2e`, and a second CI job, `e2e`)
@@ -48,14 +48,14 @@ Constraints: everything stays on loopback (P1, ADR 0012); `make check` stays off
   ```
 - Step kinds: `goto` (a path starting with `/`; an absolute URL is rejected before the browser starts), `click`, `fill`, `select`, `press`, `expect_text`, `expect_no_text`. Elements are found by accessible role and name, by label, or by visible text, never by CSS selector, so flows survive a restyle and the feature map (#152) can reuse the same locators as its landmarks. An optional `shows` names the criterion a step's screenshot demonstrates (#131 FR-2).
 - `proves` is required in `tests/flows/` (#142 FR-3) and optional for an ad hoc steps file run with `make browse`, so a bug report's steps (`viewport` and `steps`) paste into a steps file unchanged (FR-8). `mode` (`demo` or `wired`) defaults to `demo`; `scenario` defaults to `profile`; `viewport` defaults to `360x640`.
-- **No skip, expected failure or retry exists (P7, #142 FR-7).** The schema has no such field, unknown keys are errors, the runner retries nothing, and a test fails if one is introduced.
+- **No skip, retry or general expected-failure field exists (P7, #142 FR-7); ADR 0034 adds one narrow exception: a `goto`, `click` or `press` step may name the single error status it is written to provoke.** The schema has no other such field, unknown keys are errors, the runner retries nothing, and a test fails if one is introduced.
 - The feature map (#152) is a separate file beside the flows that refers to flows by name; its format is #152's plan, and it reuses this loader and these locators.
 
 **Runner and commands (FR-3, FR-5).**
 - `make browse STEPS=<file> [URL=...] [OUT=...]` runs one steps file against an app started with `make app-up` (URL from its state file by default).
 - `make e2e [FLOW=tests/flows/<name>.json]` runs every flow (or one): for each flow a fresh app in the flow's mode and scenario, one shared headless Chromium, then the app is stopped whatever happens. With no flows it prints `no flows` and exits 0. Before running it prints the issues and criteria covered.
 - On every page reached, the **phone checks** run automatically (FR-4): no horizontal scroll (`scrollWidth` greater than the viewport width, naming the widest offending element), computed body font size at least 16 px, every visible link, button, input, select and textarea at least 44 px tall (a link inside running text, a `p` or `li` with other text, is exempt, as in WCAG 2.5.8), every request to loopback only, and the three security headers on each document response. There is no separate phone-check command.
-- A run fails (non-zero exit) on: a failed or timed-out step (bounded wait), a console error or uncaught page exception, a failed request (status 400 or more, or a network error), any request to a host other than the app's loopback address, a failed phone check, or an invalid flow. Playwright's request routing aborts non-loopback requests, so a page cannot actually reach out even when the check is what reports it.
+- A run fails (non-zero exit) on: a failed or timed-out step (bounded wait), a console error or uncaught page exception, a failed request (status 400 or more, or a network error; except the one status a step names with `expect_status`, ADR 0034), any request to a host other than the app's loopback address, a failed phone check, or an invalid flow. Playwright's request routing aborts non-loopback requests, so a page cannot actually reach out even when the check is what reports it.
 - **Failure output (#142 FR-5).** For each failing flow: the flow, the step number and kind, expected and actual, console errors, failed or external requests, failed checks with the element, the artifact paths, and last the line `Reproduce: make e2e FLOW=tests/flows/<name>.json`.
 
 **Evidence bundle (one layout for local runs, CI, the reviewer and #131).** `OUT` defaults to `.agent-tmp/e2e/<run-id>/`:
