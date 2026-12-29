@@ -4,13 +4,15 @@
 {% block content %}
 <h1>Profile history</h1>
 {% if entries %}
-<ul>
+<ul class="plain">
   {% for e in entries %}
-  <li><a href="/profile/history/{{ e.version }}">Version {{ e.version }}</a>, saved {{ e.saved }}{% if e.is_current %} (current){% endif %}</li>
+  <li><div class="row card"><a class="button secondary" href="/profile/history/{{ e.version }}">Version {{ e.version }}</a><span>saved {{ e.saved }}{% if e.is_current %} (current){% endif %}</span></div></li>
   {% endfor %}
 </ul>
 {% else %}
-<p>No history yet. Your profile has not been saved.</p>
+<div class="card">
+  <p>No history yet. Your profile has not been saved.</p>
+</div>
 {% endif %}
-<p><a href="/profile">Back to your profile</a></p>
+<p class="actions"><a class="button secondary" href="/profile">Back to your profile</a></p>
 {% endblock %}
