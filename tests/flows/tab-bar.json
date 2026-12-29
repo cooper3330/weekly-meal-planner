@@ -1,0 +1,17 @@
+{
+  "proves": [{"issue": 234, "criteria": ["AC-1"]}],
+  "mode": "demo",
+  "scenario": "profile",
+  "viewport": "360x640",
+  "steps": [
+    {"goto": "/"},
+    {"expect": {"role": "link", "name": "This week"}},
+    {"expect": {"role": "link", "name": "Groceries"}},
+    {"expect": {"role": "link", "name": "Recipes"}},
+    {"expect": {"role": "link", "name": "Profile"}, "shows": "AC-1"},
+    {"click": {"role": "link", "name": "Profile"}},
+    {"expect": {"role": "heading", "name": "Your profile"}},
+    {"click": {"role": "link", "name": "Groceries"}},
+    {"expect": {"role": "heading", "name": "Grocery list"}}
+  ]
+}

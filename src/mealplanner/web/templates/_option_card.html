@@ -1,6 +1,7 @@
+{% import "_icons.html" as icons -%}
 {% if card.available %}
 <article class="option{% if card.picked %} picked{% endif %}" id="option-{{ card.id }}">
-  {% if card.picked %}<p class="picked-label"><strong>&#10003; Picked</strong></p>{% endif %}
+  {% if card.picked %}<p class="picked-label"><strong>{{ icons.check() }} Picked</strong></p>{% endif %}
   <h3>{{ card.name }}</h3>
   <p>{{ card.description }}</p>
   <p class="meta">{{ card.cook_minutes }} min</p>
@@ -23,40 +24,40 @@
   </ul>
   {% if not confirmed %}
   <form method="post" action="/plan/options/{{ card.id }}/recipe">
-    <button type="submit" class="show-recipe">Show recipe</button>
+    <button type="submit" class="show-recipe">Show recipe<span class="visually-hidden"> {{ card.name }}</span></button>
     <span class="hint">May take a moment</span>
   </form>
   {% if card.picked %}
   <form method="post" action="/plan/options/{{ card.id }}/unpick">
-    <button type="submit" class="unpick">Unpick</button>
+    <button type="submit" class="unpick">Unpick<span class="visually-hidden"> {{ card.name }}</span></button>
   </form>
   {% else %}
   <form method="post" action="/plan/options/{{ card.id }}/pick">
-    <button type="submit" class="pick"{% if card.full %} disabled{% endif %}>Pick</button>
+    <button type="submit" class="pick"{% if card.full %} disabled{% endif %}>Pick<span class="visually-hidden"> {{ card.name }}</span></button>
     {% if card.full %}<span class="hint">You have picked all you can. Unpick one to change.</span>{% endif %}
   </form>
   {% endif %}
   {% if not card.picked %}
   <form method="post" action="/plan/options/{{ card.id }}/reroll">
-    <button type="submit" class="replace">Replace</button>
+    <button type="submit" class="replace">Replace<span class="visually-hidden"> {{ card.name }}</span></button>
   </form>
   {% endif %}
   {% endif %}
 </article>
 {% else %}
 <article class="option unavailable{% if card.picked %} picked{% endif %}" id="option-{{ card.id }}">
-  {% if card.picked %}<p class="picked-label"><strong>&#10003; Picked</strong></p>{% endif %}
+  {% if card.picked %}<p class="picked-label"><strong>{{ icons.check() }} Picked</strong></p>{% endif %}
   <p><strong>This option no longer fits your profile</strong></p>
   <p>{{ card.reason }}</p>
   {% if not confirmed %}
   {% if card.picked %}
   <form method="post" action="/plan/options/{{ card.id }}/unpick">
-    <button type="submit" class="unpick">Unpick</button>
+    <button type="submit" class="unpick">Unpick<span class="visually-hidden"> unavailable option {{ card.id }}</span></button>
   </form>
   {% endif %}
   {% if not card.picked %}
   <form method="post" action="/plan/options/{{ card.id }}/reroll">
-    <button type="submit" class="replace">Replace</button>
+    <button type="submit" class="replace">Replace<span class="visually-hidden"> unavailable option {{ card.id }}</span></button>
   </form>
   {% endif %}
   {% endif %}

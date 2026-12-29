@@ -19,7 +19,16 @@ from mealplanner.planning.generate import generate_slate
 from mealplanner.planning.week import week_start_for
 from mealplanner.profile.models import DEFAULT_PROFILE
 from mealplanner.profile.store import save_profile
-from tests.web.plan_support import CAT, OWNER, ROOT, batch, db, option, plain_batch
+from tests.web.plan_support import (
+    CAT,
+    OWNER,
+    ROOT,
+    batch,
+    db,
+    option,
+    plain_batch,
+    without_tabbar,
+)
 from tests.web.test_plan_selection import DAY_NAMES
 
 INFO = load_grocery_info(CAT, ROOT / "tests" / "fixtures" / "grocery" / "planning.csv")
@@ -260,11 +269,12 @@ def test_plan_links_grocery_when_confirmed(make: Make, tmp_path: Path) -> None:
 
 
 def test_plan_no_grocery_link_while_open(make: Make, tmp_path: Path) -> None:
+    # Narrowed by ADR 0032 Decision 6: the tab bar's own four links are the one exception.
     client = make()
-    assert "/grocery" not in client.get("/plan").text
+    assert "/grocery" not in without_tabbar(client.get("/plan").text)
     pick_confirm(client, tmp_path, MEAL_1)
     reopen(client)
-    page = client.get("/plan").text
+    page = without_tabbar(client.get("/plan").text)
     assert "/grocery" not in page
     assert "Grocery list" not in page
 

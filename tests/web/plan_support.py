@@ -1,5 +1,6 @@
 """Helpers for the slate page tests: scripted batches over the planning fixture catalog."""
 
+import re
 import sqlite3
 from collections.abc import Callable
 from datetime import UTC, datetime
@@ -60,3 +61,34 @@ def plain_batch(start: int, count: int) -> dict[str, Any]:
 
 def good_slate(lunches: int = 8, dinners: int = 8) -> list[dict[str, Any]]:
     return [plain_batch(0, lunches), plain_batch(32, dinners)]
+
+
+TABBAR = re.compile(r'<nav class="tabbar" aria-label="Main">(.*?)</nav>', re.S)
+TAB_LINKS = [
+    ("/", "This week"),
+    ("/grocery", "Groceries"),
+    ("/recipes", "Recipes"),
+    ("/profile", "Profile"),
+]
+
+
+def without_tabbar(html: str) -> str:
+    """The page minus its tab bar (ADR 0032 Decision 6), after checking what the bar holds.
+
+    The bar may hold exactly the four tab links and no other element with text, so the
+    exemption cannot hide grocery content, recipe steps or a form. Removing it is the one
+    change to the "no downstream links" tests; every other assertion stays as it was.
+    """
+    bars = list(TABBAR.finditer(html))
+    assert len(bars) == 1, "expected exactly one tab bar"
+    bar = bars[0]
+    inner = bar[1]
+    links = re.findall(r'<a href="([^"]*)"[^>]*>(.*?)</a>', inner, re.S)
+    got = [
+        (href, re.sub(r"\s+", " ", re.sub(r"<[^>]+>", "", body)).strip()) for href, body in links
+    ]
+    assert got == TAB_LINKS
+    # Nothing but the links: strip them and their icons, and no text or other element is left.
+    rest = re.sub(r"<a\b.*?</a>", "", inner, flags=re.S)
+    assert not re.search(r"\S", rest), f"unexpected content in the tab bar: {rest!r}"
+    return html.replace(bar[0], "")

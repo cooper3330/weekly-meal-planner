@@ -1,7 +1,7 @@
 {% extends "base.html" %}
+{% set tab = "week" %}
 {% block title %}This week's options{% endblock %}
 {% block content %}
-<p><a href="/">Home</a></p>
 <h1>This week's options</h1>
 {% if error %}
 <div class="error-summary" role="alert">
@@ -28,7 +28,7 @@
 {% if confirmed %}
 <p class="status"><strong>This week's plan is confirmed</strong></p>
 <p><a class="button" href="/grocery">Grocery list</a></p>
-<p><a class="button" href="/recipes">Recipes</a></p>
+<p><a class="button" href="/recipes">This week's recipes</a></p>
 {% if confirmed_unavailable %}
 <div class="error-summary" role="alert">
   <p>A meal in this plan no longer fits your profile. Reopen the plan to change it.</p>
