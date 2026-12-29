@@ -2,6 +2,7 @@
 - Status: Proposed
 - Date: 2026-12-27
 - Amends: ADR 0024 and ADR 0026 (one sentence each: `/plan` may carry the tab bar's Groceries and Recipes links while the week is open, see Decision 6). ADR 0024 also gets a second change: the list itself stays derived and unstored, but the user's check-offs are stored and, with JavaScript on, saved in the background by `grocery.js`, see Decision 7.
+- Amended by: ADR 0035 (Decisions 1, 2, 5 and 7: button variants and borders, added tests, the meta line in columns, the "Not saved" wording; see its Decision 12)
 - Builds on: ADR 0005 (server-rendered, one hand-written stylesheet, no build step, no external assets, works without JavaScript, and "small, page-specific vanilla JS is allowed only as progressive enhancement"), ADR 0012 (Content-Security-Policy `default-src 'self'`)
 
 ## Context
