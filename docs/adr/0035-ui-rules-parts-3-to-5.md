@@ -60,14 +60,14 @@ The spec leaves the exact copy list, the error wording beyond AC-42, the radius 
 
    The fields and the grocery check box keep their line because WCAG 1.4.11 needs a 3:1 boundary to show where the control is, and a white box on a white card has none. The check box is a `<button role="checkbox" aria-checked>`: a check box, not an action button. Decision 2's table already says "the check boxes are not buttons". The failed-save row outline of ADR 0032 Decision 7 goes (Decision 12): the sign in words is the cue.
 
-   - `test_stylesheet.py` gains `test_borders_only_on_allowed_selectors`. Any `border`, `border-*` or `outline` declaration other than `none` or `0` must be on a selector in the allow-list:
+   - `test_stylesheet.py` gains `test_borders_only_on_allowed_selectors`. Any `border`, `border-*` or `outline` declaration other than `none` or `0` must be on a selector in the allow-list. `border-radius` is not a line and is left out of this test: Decision 5's `test_radii_are_tokens` checks it, on every selector. The same goes for `outline-offset`, which only moves an allowed outline:
      - the dividers `.row + .row`, `.item + .item` and `.recipe-item + .recipe-item` (`border-top: 1px solid var(--line)`, and `border-top-color: #000` inside `@media print`);
      - `input`, `select` and `textarea` (`1px solid var(--line)`);
      - `.check` (`2px solid var(--green)`);
      - the picked ring `.option.picked` and `.option.unavailable` (outline only);
-     - the shared `:focus-visible` rule (outline only).
+     - the shared focus rule, any selector that ends in `:focus-visible` (outline only).
 
-     A unit test feeds the checker a `.card { border: 1px solid red }` and a `button { outline: 1px solid }` and expects both to fail.
+     A unit test feeds the checker a `.card { border: 1px solid red }` and a `button { outline: 1px solid }` and expects both to fail, and a `.card { border-radius: var(--radius-outer) }` and expects it to pass.
    - The existing `test_error_summary_full_outline` (#243) asserts `border: 2px solid var(--danger)`. Its border assertion becomes `rule_for(".error-summary", "border") is None`; its contrast and colour assertions stay. AC-37 is approved and says only the picked ring remains, so this follows the spec (P7, as with the copy in Decision 9).
    - `test_ui_rules.py` gains `test_no_bordered_container_holds_bordered_children`. A "bordered container" is an element drawn with a line on all four sides: `.option.picked` and `.option.unavailable` (the ring), `input`, `select`, `textarea` and `.check`. Only elements that draw a line count, on both sides of the check: an `input type="hidden"` draws nothing, so it is neither a container nor a bordered descendant. The one-sided dividers (`.row + .row`, `.item + .item`, `.recipe-item + .recipe-item`) are not containers: a line between two rows encloses nothing. The `:focus-visible` outline is not a container either, because it shows only while one control has focus. The test walks every rendered page and fails when a bordered container has a descendant that matches any allow-listed selector, a divider included. Edge cases, as unit tests on small HTML fragments:
      - a grocery list with two rows, `li.item` then `li.item` each holding `button.check`, passes (the second row matches `.item + .item` but is a divider, not a container);
