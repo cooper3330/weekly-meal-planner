@@ -80,27 +80,29 @@
     },
     {
       "name": "grocery",
-      "routes": ["GET /grocery"],
+      "routes": ["GET /grocery", "POST /grocery/items/{ingredient_id}"],
       "scenario": "confirmed_week",
       "reach": [
         {"goto": "/"},
-        {"click": {"role": "link", "name": "This week's options"}},
-        {"click": {"role": "link", "name": "Grocery list"}}
+        {"click": {"role": "link", "name": "Groceries"}}
       ],
       "landmarks": [
-        {"role": "heading", "name": "Grocery list"}
+        {"role": "heading", "name": "Grocery list"},
+        {"role": "heading", "name": "Produce"}
       ],
       "actions": [
+        {"control": {"role": "checkbox", "name": "Check off Broccoli (raw)"}, "result": "the item is saved as checked and the page returns to its row, struck through and greyed, with the box named Uncheck Broccoli (raw)"},
         {"control": {"role": "link", "name": "This week"}, "result": "the home page (tab bar)"},
         {"control": {"role": "link", "name": "Groceries"}, "result": "the grocery page (tab bar)"},
         {"control": {"role": "link", "name": "Recipes"}, "result": "the recipes page (tab bar)"},
         {"control": {"role": "link", "name": "Profile"}, "result": "the profile page (tab bar)"}
       ],
       "implements": [{"issue": 9, "criteria": ["AC-1", "AC-4", "AC-5", "AC-6", "AC-7", "AC-8"]}],
-      "flows": [],
+      "flows": ["grocery-aisles", "grocery-checkoff", "grocery-saved"],
       "sources": [
         "src/mealplanner/web/templates/grocery.html",
-        "src/mealplanner/web/grocery.py"
+        "src/mealplanner/web/grocery.py",
+        "src/mealplanner/grocery/checks.py"
       ],
       "phone_notes": ""
     },

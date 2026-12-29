@@ -35,6 +35,7 @@ class NoMealsPlanned:
 @dataclass(frozen=True)
 class Ready:
     list: GroceryList
+    confirmation_id: int
 
 
 GroceryPage = WeekOpen | MealNoLongerFits | NoMealsPlanned | Ready
@@ -63,5 +64,6 @@ def load_grocery_page(
             catalog=catalog,
             grocery_info=grocery_info,
             servings=current.profile.servings,
-        )
+        ),
+        plan.confirmation_id,
     )
