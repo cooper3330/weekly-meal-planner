@@ -13,7 +13,7 @@ How to start the app, drive it in a phone-sized browser, check it and reproduce 
 
 Example: `make app-up APP_NAME=bug SCENARIO=confirmed_week`, then `make app-down APP_NAME=bug`. The instance's URL, port, pid, data directory and log are in `.agent-tmp/app/<name>.json`.
 
-Scenarios are the files in `src/mealplanner/demo/scenarios/`: `empty` (nothing saved), `profile` (a saved profile) and `confirmed_week` (a confirmed week).
+Scenarios are the files in `src/mealplanner/demo/scenarios/`: `empty` (nothing saved), `profile` (a saved profile), `confirmed_week` (a confirmed week) and `open_week` (a slate with two picks, not confirmed; a scenario's week may set `"confirm": false`).
 
 ## Demo mode
 

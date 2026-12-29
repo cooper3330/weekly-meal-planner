@@ -300,7 +300,7 @@ def test_open_plan_has_a_full_slate(site: dict[str, str]) -> None:
 
 def test_per_item_buttons_name_the_dish(site: dict[str, str]) -> None:
     controls = Page(site["/plan (open)"]).controls + Page(site["/plan (picked)"]).controls
-    kinds = {"pick": "Pick", "unpick": "Unpick", "replace": "Replace", "show-recipe": "Show recipe"}
+    kinds = {"pick": "Pick", "unpick": "Picked", "replace": "Replace", "show-recipe": "Show recipe"}
     seen = set()
     for c in controls:
         for cls, verb in kinds.items():
@@ -334,17 +334,21 @@ def test_visible_text_stays_short(site: dict[str, str]) -> None:
     """The dish is in a visually hidden span, so the visible label stays "Pick"."""
     body = site["/plan (open)"]
     assert re.search(
-        r'<button[^>]*class="pick"[^>]*>\s*Pick\s*<span class="visually-hidden">', body
+        r'<button[^>]*class="button pick"[^>]*>(?:<svg.*?</svg>)?Pick'
+        r'<span class="visually-hidden">',
+        body,
+        re.S,
     )
 
 
-def test_picked_label_text_and_icon(site: dict[str, str]) -> None:
+def test_picked_button_text_and_icon(site: dict[str, str]) -> None:
+    """The state is carried by the button (text and icon), not by a separate label."""
     body = site["/plan (picked)"]
-    labels = re.findall(r'<p class="picked-label">(.*?)</p>', body, re.S)
-    assert len(labels) == 3
-    for label in labels:
-        assert "Picked" in label
-        assert "<svg" in label
+    buttons = re.findall(r'<button[^>]*class="button unpick"[^>]*>(.*?)</button>', body, re.S)
+    assert len(buttons) == 3
+    for button in buttons:
+        assert re.match(r"<svg.*?</svg>Picked<span", button, re.S)
+    assert "picked-label" not in body
     assert "&#10003;" not in body
 
 
