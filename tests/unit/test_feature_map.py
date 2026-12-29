@@ -264,6 +264,8 @@ def test_existing_flow_file_is_accepted(
         "wired-slate",
         "plan-cards",
         "plan-pick-states",
+        "plan-pick-bar",
+        "plan-last-card",
     ):  # entries of the real map list their flows
         (tmp_path / f"{listed}.json").write_text("{}", encoding="utf-8")
     entry(real_map, "profile")["flows"] = ["ok"]

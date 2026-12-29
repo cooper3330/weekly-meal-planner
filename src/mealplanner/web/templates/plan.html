@@ -1,6 +1,8 @@
 {% extends "base.html" %}
 {% set tab = "week" %}
 {% block title %}This week's options{% endblock %}
+{% block main_attrs %}{% if has_profile and has_slate and not confirmed %} class="has-pickbar"{% endif %}{% endblock %}
+{% block bars %}{% if has_profile and has_slate and not confirmed %}{% include "_pick_bar.html" %}{% endif %}{% endblock %}
 {% block content %}
 <h1>This week's options</h1>
 {% if error %}
@@ -62,9 +64,16 @@
 </form>
 {% endif %}
 <p class="meta">Numbers are per serving.</p>
+{% if not confirmed %}
+<nav aria-label="Meal type">
+  {% for section in sections %}
+  <a class="button secondary" href="#{{ section.noun }}">{{ section.heading }}, {{ section.picked }} of {{ section.limit }}</a>
+  {% endfor %}
+</nav>
+{% endif %}
 {% for section in sections %}
 {% if not confirmed or section.cards %}
-<section>
+<section id="{{ section.noun }}">
   {% if confirmed %}
   <h2>{{ section.heading }}: {{ section.picked }} chosen</h2>
   {% else %}
