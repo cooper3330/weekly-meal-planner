@@ -16,12 +16,13 @@ ADR 0005 forbids "web fonts". Its reasons were no third-party requests (P1, the 
    - The licence text sits beside them as `OFL.txt`, with a `README.md` naming the source, its version and each file's SHA-256.
    - **The source is the Fontsource package `@fontsource/bricolage-grotesque`**: its files `bricolage-grotesque-latin-400-normal.woff2` and `bricolage-grotesque-latin-700-normal.woff2`, renamed. Fontsource ships static per-weight Latin subsets of the Google Fonts build, so the app needs no subsetting tool and no build step (P8). The upstream project is `github.com/ateliertriay/bricolage` (the designer's repository, OFL 1.1), and Google Fonts lists it as `ofl/bricolagegrotesque`. The task takes `OFL.txt` from the package or upstream unchanged.
    - The files are committed: a font is an app asset, not user data, and the OFL allows redistribution with the licence.
-   - **The licence and size check is open, and this ADR waits on the owner for it.** The owner's decision on #234 gives the check to the architect. The architecture runs for this ADR had no network access: `npm view`, `curl`, web fetch and web search were all refused. So the package version, the two files' byte sizes and the licence as published in the package could not be read, and nothing here is estimated. This ADR is not to be accepted (merged) until this bullet holds the figures. The owner either supplies them or allows a run with network access, which runs:
-     - `npm view @fontsource/bricolage-grotesque version license`;
-     - a download of `https://cdn.jsdelivr.net/npm/@fontsource/bricolage-grotesque@<version>/files/bricolage-grotesque-latin-400-normal.woff2` and the same for `-700-normal`, then `wc -c` and `sha256sum` on each;
-     - a check that the package's `LICENSE` is the SIL Open Font License 1.1.
+   - **Licence and size check (done).** The owner downloaded the package from the npm registry on 2026-12-29 and measured it (the architecture runs had no network access); the figures are from the owner's `/revise` comment on PR #263:
+     - package `@fontsource/bricolage-grotesque` **version 6.0.2**, licence field `OFL-1.1`. Its `LICENSE` file is the SIL Open Font License 1.1, "Copyright 2022 The Bricolage Grotesque Project Authors (https://github.com/ateliertriay/bricolage)".
+     - `files/bricolage-grotesque-latin-400-normal.woff2`: **24,520 bytes** (within Decision 3's 40 KB), SHA-256 `9f110a546c028d07572b40ec175c4dea9581ed517c150e6082becb969d74291c`.
+     - `files/bricolage-grotesque-latin-700-normal.woff2`: **24,256 bytes** (within 40 KB), SHA-256 `4dad7d05ee30410632b073659a5305c98ec18a9162e29b5de66d7144d8252abe`.
+     - Total **48,776 bytes**, within the 80 KB total. Both files fit, so Decision 6's fallback is not needed.
 
-     The figures then go here, as: version, each file's bytes against Decision 3's 40 KB, their total against 80 KB, and the licence. If either file is over budget, this ADR switches to Decision 6's fallback before merging, rather than leaving that to the task. The font task (#270) then downloads the same version, checks that the SHA-256s match the ones recorded here, and records them in `README.md`.
+     The font task (#270) downloads version 6.0.2, re-checks that each file's bytes and SHA-256 match the figures above, takes `OFL.txt` from the package's `LICENSE`, and records the version and SHA-256s in `README.md`. If they do not match, it stops and asks the owner rather than committing a different file.
 3. **Budget.** Each file is at most 40 KB and the two together at most 80 KB. A test fails above it. If the Latin subset of a weight does not fit, the task does not raise the budget; it uses the fallback font (Decision 6) or asks the owner.
 4. **Serving.**
    - `@font-face` in `app.css` (the only stylesheet), one rule per weight: `src: url("/static/fonts/....woff2") format("woff2")`, `font-weight` 400 or 700, and **`font-display: optional`**.
@@ -56,13 +57,12 @@ ADR 0005 forbids "web fonts". Its reasons were no third-party requests (P1, the 
 ## Consequences
 - A rare cold, slow first load shows the system font for that one page; the next page shows the app font. Text never swaps in place.
 - Every page's `<head>` carries two preload links, so both weights load even on a page that uses only one. Together they are within the 80 KB budget.
-- The repo carries about 80 KB of binary font files and their licence.
-- The ADR cannot be accepted until the owner supplies the version, the sizes and the licence check, or allows a run with network access (Decision 2).
-- A developer run may also be unable to download the files. Then the task stops and asks the owner to add the two files and their licence, with the SHA-256s recorded here, rather than committing a font from anywhere else.
+- The repo carries 48,776 bytes of binary font files (Decision 2) and their licence.
+- A developer run may be unable to download the files. Then the task stops and asks the owner to add the two files and their licence, matching the SHA-256s recorded in Decision 2, rather than committing a font from anywhere else.
 
 ## Constitution check
 - P1 Local first: the browser loads the font from the app's own address; no outbound call is added.
 - P8 Simple over clever: no build step and no dependency; two static files and two `@font-face` rules.
 - P7: the licence, budget and serving rules are tests. No existing test is changed: ADR 0032's zero-layout-shift test still measures the first load as written.
-- P6: AC-35 is planned as worded (one self-hosted open-licence font, no external request, a system-font fallback, a budget, the licence in the repo, and ADR 0005 amended). The budget and licence are not verified for Bricolage Grotesque until Decision 2's figures are recorded, and that is the open question for the owner.
+- P6: AC-35 is planned as worded (one self-hosted open-licence font, no external request, a system-font fallback, a budget, the licence in the repo, and ADR 0005 amended). The budget and licence are verified for Bricolage Grotesque 6.0.2 in Decision 2: 24,520 and 24,256 bytes (48,776 in total) against 40 KB per file and 80 KB in total, under the SIL OFL 1.1.
 - The other principles are not touched.
