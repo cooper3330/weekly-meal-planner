@@ -68,7 +68,7 @@
       "implements": [{"issue": 7, "criteria": ["AC-1", "AC-2", "AC-3", "AC-6", "AC-7", "AC-8", "AC-9"]},
         {"issue": 8, "criteria": ["AC-1", "AC-2", "AC-3", "AC-4", "AC-5", "AC-6", "AC-7", "AC-8", "AC-9", "AC-10"]}
       ],
-      "flows": ["wired-slate", "plan-cards", "plan-pick-states", "plan-pick-bar", "plan-last-card"],
+      "flows": ["wired-slate", "plan-cards", "plan-pick-states", "plan-pick-bar", "plan-last-card", "plan-generate-form"],
       "sources": [
         "src/mealplanner/web/templates/plan.html",
         "src/mealplanner/web/templates/_option_card.html",
@@ -217,7 +217,7 @@
         {"control": {"role": "link", "name": "Profile"}, "result": "the profile page (tab bar)"}
       ],
       "implements": [{"issue": 6, "criteria": ["AC-1", "AC-2", "AC-5"]}],
-      "flows": [],
+      "flows": ["profile-errors", "profile-all-exclusions"],
       "sources": [
         "src/mealplanner/web/templates/profile_edit.html",
         "src/mealplanner/web/profile.py"

@@ -236,3 +236,90 @@ def test_edit_inputs_are_mobile_friendly(client: TestClient) -> None:
 
 def test_home_links_to_profile(client: TestClient) -> None:
     assert 'href="/profile"' in client.get("/").text
+
+
+# --- restyled forms and errors (#243, #234 AC-1) -------------------------------------------
+
+
+def test_profile_edit_error_state(client: TestClient, db: sqlite3.Connection) -> None:
+    r = client.post("/profile", data=form(servings="0"))
+    assert r.status_code == 400
+    text = r.text
+    summary = re.search(r'<div class="card error-summary" role="alert">(.*?)</div>', text, re.S)
+    assert summary, "the error summary is a .card with role=alert"
+    assert "Please fix the errors below. Nothing was saved." in summary[1]
+    assert "Servings must be a whole number from 1 to 12." in summary[1]
+    # The field error sits right under its field, inside the same .field block.
+    field = re.search(r'<div class="field">\s*<label for="servings">.*?</div>', text, re.S)
+    assert field
+    assert '<p class="field-error" id="servings-error">' in field[0]
+    assert field[0].index("<input") < field[0].index("field-error")
+    assert 'aria-describedby="servings-error"' in field[0]
+    assert 'aria-invalid="true"' in field[0]
+    # The other typed values and ticked boxes are kept.
+    assert 'value="50"' in text
+    assert "&lt;script&gt;" in text
+    ticked = re.findall(r'<input[^>]*name="exclusions"[^>]*checked[^>]*>', text)
+    assert sorted(re.findall(r'value="(\w+)"', " ".join(ticked))) == ["milk", "pork"]
+    assert version_count(db) == 0
+
+
+def test_edit_form_shows_its_own_messages_not_the_browsers(client: TestClient) -> None:
+    """Without novalidate a phone browser blocks 0 servings with its own tooltip and the
+    page's error summary and field message are never seen (#243 flow profile-errors)."""
+    text = client.get("/profile/edit").text
+    assert re.search(r'<form method="post" action="/profile" novalidate>', text)
+
+
+def test_valid_edit_form_has_no_error_markup(client: TestClient) -> None:
+    text = client.get("/profile/edit").text
+    assert "error-summary" not in text
+    assert "aria-invalid" not in text
+
+
+def test_edit_fieldsets_are_cards_and_boxes_are_rows(client: TestClient) -> None:
+    text = client.get("/profile/edit").text
+    assert re.findall(r"<fieldset[^>]*>", text) == ['<fieldset class="card">'] * 2
+    rows = re.findall(r'<div class="row choice">\s*<input type="checkbox"[^>]*>', text)
+    assert len(rows) == len(ExclusionTerm)
+    for term in ExclusionTerm:
+        assert f'id="excl-{term.value}" name="exclusions" value="{term.value}"' in text
+
+
+def test_all_exclusions_ticked_keep_every_box_checked(client: TestClient) -> None:
+    every = [t.value for t in ExclusionTerm]
+    client.post("/profile", data=form(exclusions=every))
+    boxes = re.findall(r'<input[^>]*name="exclusions"[^>]*>', client.get("/profile/edit").text)
+    assert len(boxes) == len(every)
+    assert all("checked" in b for b in boxes)
+
+
+def links_of(html: str) -> dict[str, str]:
+    """Visible link text -> class attribute, outside the tab bar."""
+    body = re.sub(r'<nav class="tabbar".*?</nav>', "", html, flags=re.S)
+    found: dict[str, str] = {}
+    for tag, inner in re.findall(r"<a ([^>]*)>(.*?)</a>", body, re.S):
+        cls = re.search(r'class="([^"]*)"', tag)
+        text = re.sub(r"\s+", " ", re.sub(r"<[^>]+>", "", inner)).strip()
+        found[text] = cls[1] if cls else ""
+    return found
+
+
+def test_profile_links_are_buttons_or_rows(client: TestClient) -> None:
+    assert links_of(client.get("/profile").text) == {
+        "Create your profile": "button",
+        "History": "button secondary",
+    }
+    client.post("/profile", data=form())
+    client.post("/profile", data=form(servings="5"))
+    pages = {
+        "/profile": ["Edit", "History"],
+        "/profile/edit": ["Cancel"],
+        "/profile/history": ["Version 2", "Version 1", "Back to your profile"],
+        "/profile/history/1": ["Back to history", "Your profile"],
+    }
+    for path, names in pages.items():
+        found = links_of(client.get(path).text)
+        assert list(found) == names, path
+        for name, cls in found.items():
+            assert {"button", "row"} & set(cls.split()), (path, name, cls)

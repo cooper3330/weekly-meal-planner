@@ -1,0 +1,15 @@
+{
+  "proves": [{"issue": 234, "criteria": ["AC-1"]}],
+  "mode": "demo",
+  "scenario": "profile_all_exclusions",
+  "viewport": "360x640",
+  "steps": [
+    {"goto": "/"},
+    {"click": {"role": "link", "name": "Profile"}},
+    {"click": {"role": "link", "name": "Edit"}},
+    {"expect_text": "Edit your profile"},
+    {"fill": {"label": "Servings", "value": "0"}},
+    {"click": {"role": "button", "name": "Save profile"}, "expect_status": 400},
+    {"expect_text": "Servings must be a whole number from 1 to 12.", "shows": "AC-1"}
+  ]
+}

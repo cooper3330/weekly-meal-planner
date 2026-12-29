@@ -352,6 +352,67 @@ def test_picked_button_text_and_icon(site: dict[str, str]) -> None:
     assert "&#10003;" not in body
 
 
+# --- forms, errors and the profile pages (#243) ------------------------------------------
+
+PROFILE_PAGES = ["/profile", "/profile/edit", "/profile/history", "/profile/history/1"]
+
+
+def test_profile_page_links_are_not_default_looking(site: dict[str, str]) -> None:
+    for label in PROFILE_PAGES:
+        page = Page(site[label])
+        for link in page.links:
+            if link in page.tabs:
+                continue
+            assert {"button", "row"} & link.classes, (label, link.name)
+
+
+def test_every_error_summary_is_a_card(site: dict[str, str]) -> None:
+    for label, body in site.items():
+        for tag in re.findall(r"<[a-z]+[^>]*error-summary[^>]*>", body):
+            assert 'class="card error-summary"' in tag, (label, tag)
+
+
+def test_every_fieldset_is_a_card(site: dict[str, str]) -> None:
+    for label, body in site.items():
+        for tag in re.findall(r"<fieldset[^>]*>", body):
+            assert tag == '<fieldset class="card">', (label, tag)
+
+
+def test_every_form_control_sits_in_a_field_or_row(site: dict[str, str]) -> None:
+    """Number inputs, selects and textareas live in a ``.field`` with a label above; check
+    boxes live in a ``.row``. No bare control is left in the default style."""
+    for label, body in site.items():
+        for kind in ("input", "select", "textarea"):
+            for m in re.finditer(rf"<{kind}\b([^>]*)>", body):
+                if 'type="hidden"' in m[1]:
+                    continue
+                before = body[: m.start()]
+                opener = max(before.rfind('<div class="field">'), before.rfind('<div class="row'))
+                assert opener != -1, (label, m[0])
+                assert "</div>" not in before[opener:], (label, m[0])  # still inside that block
+
+
+def test_no_eyebrow_labels(site: dict[str, str]) -> None:
+    for label, body in site.items():
+        assert not re.search(r'class="[^"]*(eyebrow|kicker|overline)', body), label
+    css = read_css()
+    assert not re.search(r"eyebrow|kicker|overline|uppercase", css)
+
+
+def test_no_repeated_caption(site: dict[str, str]) -> None:
+    """A hint or meta line is said once per page: no caption repeated on every card or row."""
+    for label in PROFILE_PAGES:
+        body = site[label]
+        texts = [
+            re.sub(r"\s+", " ", t).strip()
+            for t in re.findall(
+                r'<(?:p|span) class="(?:hint|meta)[^"]*">(.*?)</(?:p|span)>', body, re.S
+            )
+        ]
+        repeated = {t for t in texts if texts.count(t) > 1}
+        assert not repeated, (label, repeated)
+
+
 # --- print -------------------------------------------------------------------------------
 
 
