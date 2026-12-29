@@ -8,9 +8,10 @@
   <link rel="stylesheet" href="/static/app.css">
 </head>
 <body>
-  <main>
+  <main{% block main_attrs %}{% endblock %}>
     {% block content %}{% endblock %}
   </main>
+  {% block bars %}{% endblock %}
   <nav class="tabbar" aria-label="Main">
     <a href="/"{% if tab == "week" %} class="current" aria-current="page"{% endif %}>{{ icons.home() }}<span>This week</span></a>
     <a href="/grocery"{% if tab == "groceries" %} class="current" aria-current="page"{% endif %}>{{ icons.basket() }}<span>Groceries</span></a>
