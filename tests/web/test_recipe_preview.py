@@ -13,7 +13,7 @@ from mealplanner.planning.view import load_slate_view
 from mealplanner.planning.week import week_start_for
 from mealplanner.profile.models import DEFAULT_PROFILE
 from mealplanner.profile.store import save_profile
-from tests.web.plan_support import CAT, THURSDAY, Make, db
+from tests.web.plan_support import CAT, THURSDAY, Make, db, without_tabbar
 from tests.web.test_plan_confirm import confirm, hit_exclusion, reopen
 from tests.web.test_plan_selection import (
     DAY_NAMES,
@@ -251,7 +251,8 @@ def test_plan_open_still_has_no_downstream_links(make: Make, tmp_path: Path) -> 
     assert pick(client, oid).status_code == 303
 
     def check(html: str, when: str) -> None:
-        low = html.lower()
+        # Narrowed by ADR 0032 Decision 6: the tab bar's own four links are the one exception.
+        low = without_tabbar(html).lower()
         assert "/grocery" not in low, f"grocery {when}"
         assert "grocery" not in text(low), f"grocery {when}"
         assert "/recipes" not in low, f"recipes link {when}"
