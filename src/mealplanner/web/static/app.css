@@ -56,6 +56,24 @@
   box-sizing: border-box;
 }
 
+/* The one font, served by the app (ADR 0036). font-display: optional never swaps text in late,
+   so nothing shifts; the two preloads in base.html make it ready on the first paint. */
+@font-face {
+  font-family: "Bricolage Grotesque";
+  font-style: normal;
+  font-weight: 400;
+  font-display: optional;
+  src: url("/static/fonts/bricolage-grotesque-400.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "Bricolage Grotesque";
+  font-style: normal;
+  font-weight: 700;
+  font-display: optional;
+  src: url("/static/fonts/bricolage-grotesque-700.woff2") format("woff2");
+}
+
 html {
   -webkit-text-size-adjust: 100%;
 }
@@ -64,7 +82,7 @@ body {
   margin: 0;
   background: var(--ground);
   color: var(--ink);
-  font-family: system-ui, sans-serif;
+  font-family: "Bricolage Grotesque", system-ui, sans-serif;
   font-size: var(--fs-body); /* 16 px minimum for body text */
   font-weight: 400;
   line-height: 1.5;
@@ -154,6 +172,7 @@ input,
 select,
 textarea {
   min-height: 44px; /* tap target */
+  font-family: inherit; /* form controls ignore the body font unless told to follow it */
   font-size: var(--fs-body);
 }
 
@@ -190,11 +209,8 @@ summary:focus-visible {
   flex: none;
   width: 24px;
   height: 24px;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 2;
-  stroke-linecap: round;
-  stroke-linejoin: round;
+  fill: currentColor;
+  stroke: none;
   vertical-align: middle;
 }
 

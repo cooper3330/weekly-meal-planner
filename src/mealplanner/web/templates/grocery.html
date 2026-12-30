@@ -38,7 +38,7 @@
     <li class="item" id="item-{{ item.ingredient_id }}" data-item="{{ item.ingredient_id }}" data-checked="{{ 'true' if item.checked else 'false' }}">
       <form method="post" action="/grocery/items/{{ item.ingredient_id }}">
         <input type="hidden" name="checked" value="{{ '0' if item.checked else '1' }}">
-        <button type="submit" id="check-{{ item.ingredient_id }}" class="check" role="checkbox" aria-checked="{{ 'true' if item.checked else 'false' }}" aria-labelledby="check-name-{{ item.ingredient_id }}">{{ icons.check() }}<span class="visually-hidden" id="check-name-{{ item.ingredient_id }}"><span class="check-verb">{{ 'Uncheck' if item.checked else 'Check off' }}</span> {{ item.name }}</span></button>
+        <button type="submit" id="check-{{ item.ingredient_id }}" class="check" role="checkbox" aria-checked="{{ 'true' if item.checked else 'false' }}" aria-labelledby="check-name-{{ item.ingredient_id }}">{{ icons.tick() }}<span class="visually-hidden" id="check-name-{{ item.ingredient_id }}"><span class="check-verb">{{ 'Uncheck' if item.checked else 'Check off' }}</span> {{ item.name }}</span></button>
       </form>
       <label class="item-name" for="check-{{ item.ingredient_id }}">{{ item.name }}</label>
       <ul class="needs">

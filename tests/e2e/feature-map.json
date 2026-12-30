@@ -22,7 +22,7 @@
         {"control": {"role": "link", "name": "Profile"}, "result": "the profile page (tab bar)"}
       ],
       "implements": [],
-      "flows": ["home", "tab-bar", "frame-edges"],
+      "flows": ["home", "tab-bar", "frame-edges", "font-and-icons"],
       "sources": [
         "src/mealplanner/web/templates/home.html",
         "src/mealplanner/web/routes.py"

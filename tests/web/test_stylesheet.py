@@ -852,3 +852,10 @@ def test_legend_floats_inside_the_fieldset_card() -> None:
     """With no border a bare legend straddles the card top edge; floating it keeps it inside."""
     assert rule_for("legend", "float") == "left"
     assert rule_for("legend", "width") == "100%"
+
+
+def test_icons_are_solid() -> None:
+    # ADR 0035 Decision 16: solid shapes filled with the text colour, no outline.
+    assert rule_for(".icon", "fill") == "currentColor"
+    assert rule_for(".icon", "stroke") == "none"
+    assert rule_for(".icon", "stroke-width") is None

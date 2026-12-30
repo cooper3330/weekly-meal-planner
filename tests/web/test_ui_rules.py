@@ -770,3 +770,72 @@ def test_switch_is_text_links(site: dict[str, str]) -> None:
     assert [c.text for c in nav.children] == ["Lunches, 0 of 5", "Dinners, 0 of 5"]
     assert all({"button", "text"} <= c.classes for c in nav.children)
     assert find(nav, "button") == []
+
+
+# --- the icon set (#270, ADR 0035 Decision 16) --------------------------------------------
+
+ICONS = ["home_plate", "basket", "pot", "sprout", "tick", "add", "chevron"]
+TAB_ICONS = ["home_plate", "basket", "pot", "sprout"]
+TEMPLATES = ROOT / "src" / "mealplanner" / "web" / "templates"
+
+
+def test_icon_set_is_the_seven() -> None:
+    from jinja2 import Environment, FileSystemLoader
+
+    source = (TEMPLATES / "_icons.html").read_text(encoding="utf-8")
+    assert re.findall(r"{%\s*macro\s+(\w+)\(", source) == ICONS
+    template = Environment(loader=FileSystemLoader(TEMPLATES)).get_template("_icons.html")
+    for name in ICONS:
+        svg = str(getattr(template.module, name)())
+        assert svg.count("<svg") == 1, name
+        assert re.match(
+            rf'<svg class="icon" data-icon="{name}" viewBox="0 0 24 24" '
+            r'aria-hidden="true" focusable="false">',
+            svg,
+        ), name
+        assert "stroke" not in svg, name
+        assert "<path" in svg or "<circle" in svg, name
+
+
+def test_every_svg_is_from_the_set(site: dict[str, str]) -> None:
+    for label, body in site.items():
+        for tag in re.findall(r"<svg\b[^>]*>", body):
+            if 'class="plate"' in tag:
+                continue
+            assert 'class="icon"' in tag, (label, tag)
+            assert 'aria-hidden="true"' in tag, (label, tag)
+            found = re.search(r'data-icon="(\w+)"', tag)
+            assert found, (label, tag)
+            assert found[1] in ICONS, (label, tag)
+
+
+def test_tab_icons_are_the_set(site: dict[str, str]) -> None:
+    for label, body in site.items():
+        nav = re.search(r'<nav class="tabbar".*?</nav>', body, re.S)
+        assert nav, label
+        links = re.findall(r"<a\b.*?</a>", nav[0], re.S)
+        assert [re.findall(r'data-icon="(\w+)"', link) for link in links] == [
+            [n] for n in TAB_ICONS
+        ], label
+
+
+def test_pick_and_check_icons(site: dict[str, str]) -> None:
+    pick = re.findall(
+        r'<button[^>]*class="button tonal pick"[^>]*>(.*?)</button>', site["/plan (open)"], re.S
+    )
+    assert pick
+    assert all('data-icon="add"' in b for b in pick)
+    picked = re.findall(
+        r'<button[^>]*class="button tonal unpick"[^>]*>(.*?)</button>', site["/plan (picked)"], re.S
+    )
+    assert picked
+    assert all('data-icon="tick"' in b for b in picked)
+    checks = re.findall(r'<button[^>]*class="check"[^>]*>(.*?)</button>', site["/grocery"], re.S)
+    assert checks
+    assert all('data-icon="tick"' in b for b in checks)
+
+
+def test_no_icon_is_an_arrow_in_a_button(site: dict[str, str]) -> None:
+    for label, body in site.items():
+        for button in re.findall(r"<button\b.*?</button>", body, re.S):
+            assert 'data-icon="chevron"' not in button, label

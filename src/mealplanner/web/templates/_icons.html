@@ -1,8 +1,8 @@
-{# Inline SVG icons (ADR 0032 Decision 3). Decorative: the text label beside each one carries the meaning. #}
-{% macro check() %}<svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>{% endmacro %}
-{% macro plus() %}<svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 5v14M5 12h14"/></svg>{% endmacro %}
-{% macro home() %}<svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 11l8-7 8 7v9H4z"/><path d="M10 20v-6h4v6"/></svg>{% endmacro %}
-{% macro basket() %}<svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 9h18l-2 11H5z"/><path d="M8 9l4-5 4 5"/></svg>{% endmacro %}
-{% macro book() %}<svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 5h7a2 2 0 0 1 2 2v13a2 2 0 0 0-2-2H4z"/><path d="M20 5h-7v15a2 2 0 0 1 2-2h5z"/></svg>{% endmacro %}
-{% macro person() %}<svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg>{% endmacro %}
-{% macro clock() %}<svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>{% endmacro %}
+{# Inline SVG icons (ADR 0035 Decision 16): seven solid shapes on a 24 px grid, filled with currentColor, no stroke. Decorative: the text label beside each one carries the meaning. #}
+{% macro home_plate() %}<svg class="icon" data-icon="home_plate" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5 4h14v9l-7 7-7-7z"/></svg>{% endmacro %}
+{% macro basket() %}<svg class="icon" data-icon="basket" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 10h18l-1.6 10H4.6z"/><path d="M7 10l4-6h2l4 6h-2.5L12 6.5 9.5 10z"/></svg>{% endmacro %}
+{% macro pot() %}<svg class="icon" data-icon="pot" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 10h16v6a4 4 0 0 1-4 4H8a4 4 0 0 1-4-4z"/><path d="M3 7h18v2H3z"/><path d="M10 4h4v2h-4z"/></svg>{% endmacro %}
+{% macro sprout() %}<svg class="icon" data-icon="sprout" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M11 21v-8h2v8z"/><path d="M11 13C5 13 3 9 3 5c5 0 8 2 8 8z"/><path d="M13 11c0-4 3-7 8-7 0 5-3 8-8 8z"/></svg>{% endmacro %}
+{% macro tick() %}<svg class="icon" data-icon="tick" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M9.5 17.5L4 12l2-2 3.5 3.5L18 5l2 2z"/></svg>{% endmacro %}
+{% macro add() %}<svg class="icon" data-icon="add" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M10.5 4h3v6.5H20v3h-6.5V20h-3v-6.5H4v-3h6.5z"/></svg>{% endmacro %}
+{% macro chevron() %}<svg class="icon" data-icon="chevron" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M9 4.5L16.5 12 9 19.5 7 17.5 12.5 12 7 6.5z"/></svg>{% endmacro %}
