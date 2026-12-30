@@ -411,6 +411,19 @@ fieldset {
   min-width: 0;
 }
 
+/* With no border a bare legend sits across the card's top edge. Floating it puts it inside
+   the card's padding, and what follows it starts below. */
+legend {
+  float: left;
+  width: 100%;
+  padding: 0;
+  margin-bottom: var(--space-2);
+}
+
+legend + * {
+  clear: both;
+}
+
 /* A tick box and its label: a shared .row, 44 px tall, the box never squeezed. */
 .row.choice {
   align-items: flex-start;

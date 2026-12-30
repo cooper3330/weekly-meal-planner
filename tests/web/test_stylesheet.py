@@ -846,3 +846,9 @@ def test_button_variants_in_the_stylesheet() -> None:
     for selectors, decls in rules(read_css()):
         if any(s in ("button", ".button") for s in selectors):
             assert decls.get("background") != "var(--green)"  # only .primary fills
+
+
+def test_legend_floats_inside_the_fieldset_card() -> None:
+    """With no border a bare legend straddles the card top edge; floating it keeps it inside."""
+    assert rule_for("legend", "float") == "left"
+    assert rule_for("legend", "width") == "100%"

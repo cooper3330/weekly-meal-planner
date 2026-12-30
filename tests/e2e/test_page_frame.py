@@ -124,3 +124,33 @@ def test_same_left_edge_and_width(viewport: ViewportSize) -> None:
 def test_no_horizontal_scroll_after_frame_change() -> None:
     for label, measured in measure_all(PHONE):
         assert measured["scrollWidth"] <= measured["innerWidth"], (label, measured)
+
+
+LEGENDS = """() => [...document.querySelectorAll('fieldset > legend')].map((l) => {
+  const f = l.parentElement.getBoundingClientRect();
+  const r = l.getBoundingClientRect();
+  return {text: l.textContent.trim(), top: r.top, bottom: r.bottom,
+          fieldTop: f.top, fieldBottom: f.bottom};
+})"""
+
+
+@pytest.mark.parametrize("viewport", [PHONE, DESKTOP], ids=["360x640", "1024x768"])
+def test_legend_sits_inside_its_card(viewport: ViewportSize) -> None:
+    """A fieldset's legend lies fully inside the card, never across its top edge (#264)."""
+    with sync_playwright() as playwright:
+        browser = playwright.chromium.launch(headless=True)
+        handle = lifecycle.start("e2e-page-frame", "profile")
+        try:
+            context = browser.new_context(
+                viewport=viewport, extra_http_headers={"Tailscale-User-Login": DEMO_OWNER}
+            )
+            page = context.new_page()
+            page.goto(handle.url + "/profile/edit")
+            legends = page.evaluate(LEGENDS)
+        finally:
+            lifecycle.stop("e2e-page-frame")
+            browser.close()
+    assert len(legends) >= 2
+    for legend in legends:
+        assert legend["top"] >= legend["fieldTop"] + 8, legend
+        assert legend["bottom"] <= legend["fieldBottom"], legend
