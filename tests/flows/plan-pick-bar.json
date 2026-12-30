@@ -1,11 +1,13 @@
 {
-  "proves": [{"issue": 234, "criteria": ["AC-4"]}],
+  "proves": [{"issue": 234, "criteria": ["AC-4", "AC-30"]}],
   "mode": "demo",
   "scenario": "open_week",
   "viewport": "360x640",
   "steps": [
     {"goto": "/plan"},
     {"press": "End"},
-    {"expect_text": "2 meals picked", "shows": "AC-4"}
+    {"press": "Shift+Tab"},
+    {"expect_text": "2 meals picked", "shows": "AC-4"},
+    {"expect": {"role": "link", "name": "Review picks"}, "shows": "AC-30"}
   ]
 }

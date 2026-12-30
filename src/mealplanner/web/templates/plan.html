@@ -49,21 +49,8 @@
   <button type="submit" class="button tonal confirm"{% if has_unavailable_pick %} disabled{% endif %}>Confirm this week's picks</button>
   {% if has_unavailable_pick %}<span class="hint">A picked meal no longer fits your profile. Unpick it to confirm.</span>{% endif %}
 </form>
-<form method="post" action="/plan/limits" class="limits">
-  <div class="field">
-    <label for="lunch_limit">Lunches to pick</label>
-    <input id="lunch_limit" name="lunch_limit" type="number" inputmode="numeric"
-           min="{{ min_limit }}" max="{{ max_limit }}" step="1" value="{{ limit_values[0] }}" required>
-  </div>
-  <div class="field">
-    <label for="dinner_limit">Dinners to pick</label>
-    <input id="dinner_limit" name="dinner_limit" type="number" inputmode="numeric"
-           min="{{ min_limit }}" max="{{ max_limit }}" step="1" value="{{ limit_values[1] }}" required>
-  </div>
-  <button type="submit" class="button tonal set-limits">Set limits</button>
-</form>
 {% endif %}
-<p class="meta">Numbers are per serving.</p>
+<p class="meta">Numbers are per serving. Recipes are written for {{ servings }} servings.{% if has_recipe_buttons %} Show recipe can take a moment.{% endif %}</p>
 {% if not confirmed %}
 <nav aria-label="Meal type">
   {% for section in sections %}
@@ -74,10 +61,26 @@
 {% for section in sections %}
 {% if not confirmed or section.cards %}
 <section id="{{ section.noun }}">
-  {% if confirmed %}
-  <h2>{{ section.heading }}: {{ section.picked }} chosen</h2>
-  {% else %}
-  <h2>{{ section.heading }}: {{ section.picked }} of {{ section.limit }} picked</h2>
+  <div class="section-head">
+    {% if confirmed %}
+    <h2>{{ section.heading }}: {{ section.picked }} chosen</h2>
+    {% else %}
+    <h2>{{ section.heading }}: {{ section.picked }} of {{ section.limit }} picked</h2>
+    <form method="post" action="/plan/limits" class="limits">
+      <div class="field">
+        <label for="{{ section.limit_field }}">{{ section.heading }} limit</label>
+        <input id="{{ section.limit_field }}" name="{{ section.limit_field }}" type="number" inputmode="numeric"
+               min="{{ min_limit }}" max="{{ max_limit }}" step="1" value="{{ section.limit_value }}" required>
+      </div>
+      <input type="hidden" name="{{ section.other_field }}" value="{{ section.other_value }}">
+      <button type="submit" class="button tonal set-limits">Change limit<span class="visually-hidden"> for {{ section.noun }}</span></button>
+    </form>
+    {% endif %}
+  </div>
+  {% if section.limit_error %}
+  <div class="card error-summary" role="alert">
+    <p>{{ section.limit_error }}</p>
+  </div>
   {% endif %}
   {% for card in section.cards %}
   {% include "_option_card.html" %}

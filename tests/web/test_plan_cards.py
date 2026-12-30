@@ -57,13 +57,54 @@ def test_zero_fat_shows_zero_not_blank(make: Make, tmp_path: Path) -> None:
     assert numbers(card_of(page, opt.option_id))[3] != ""
 
 
-def test_card_meta_line(make: Make, tmp_path: Path) -> None:
+def meta_cells(card: str) -> list[tuple[str, str]]:
+    """The (hidden label, value) of each cell of the card's ``dl.meta``."""
+    meta = re.search(r'<dl class="meta">(.*?)</dl>', card, re.S)
+    assert meta, "no dl.meta"
+    return re.findall(
+        r'<div>\s*<dt class="visually-hidden">([^<]*)</dt>\s*<dd>([^<]*)</dd>\s*</div>', meta[1]
+    )
+
+
+def test_card_meta_cells(make: Make, tmp_path: Path) -> None:
+    """AC-29: the cook time and each tag in their own cell, in the stored order."""
     page = make().get("/plan").text
+    for opt in slate_options(tmp_path):
+        card = card_of(page, opt.option_id)
+        assert meta_cells(card) == [
+            ("Cook time", f"{opt.draft.cook_minutes} min"),
+            *(("Tag", tag) for tag in opt.draft.tags),
+        ]
+        assert not re.search(r'<p class="meta">', card)
+        meta = re.search(r'<dl class="meta">(.*?)</dl>', card, re.S)
+        assert meta
+        assert not re.search(r"[,·|/]", re.sub(r"<[^>]+>", "", meta[1]))
+    first = card_of(page, slate_options(tmp_path)[0].option_id)
+    assert meta_cells(first) == [("Cook time", "30 min"), ("Tag", "quick")]
+    assert not re.search(r'class="[^"]*\b(chip|badge|tag)\b', first)
+
+
+def test_card_meta_keeps_the_stored_tag_order(make: Make, tmp_path: Path) -> None:
+    client = make()
     opt = slate_options(tmp_path)[0]
-    card = card_of(page, opt.option_id)
-    assert '<p class="meta">30 min, quick</p>' in card
-    assert '<ul class="tags"' not in card
-    assert not re.search(r'class="[^"]*\b(chip|badge|tag)\b', card)
+    conn = db(tmp_path)
+    try:
+        row = conn.execute("SELECT data FROM slate_options WHERE id = ?", (opt.option_id,))
+        data = json.loads(row.fetchone()["data"])
+        data["tags"] = ["quick", "high-protein", "vegan"]
+        conn.execute(
+            "UPDATE slate_options SET data = ? WHERE id = ?", (json.dumps(data), opt.option_id)
+        )
+        conn.commit()
+    finally:
+        conn.close()
+    card = card_of(client.get("/plan").text, opt.option_id)
+    assert meta_cells(card) == [
+        ("Cook time", "30 min"),
+        ("Tag", "quick"),
+        ("Tag", "high-protein"),
+        ("Tag", "vegan"),
+    ]
 
 
 def test_card_without_tags_shows_only_minutes(make: Make, tmp_path: Path) -> None:
@@ -81,7 +122,7 @@ def test_card_without_tags_shows_only_minutes(make: Make, tmp_path: Path) -> Non
     finally:
         conn.close()
     card = card_of(client.get("/plan").text, opt.option_id)
-    assert '<p class="meta">30 min</p>' in card
+    assert meta_cells(card) == [("Cook time", "30 min")]
 
 
 def test_per_serving_said_once(make: Make) -> None:
@@ -89,6 +130,40 @@ def test_per_serving_said_once(make: Make) -> None:
     assert page.lower().count("per serving") == 1
     assert "Numbers are per serving" in page
     assert page.index("Numbers are per serving") < page.index("<article")
+
+
+def test_servings_said_once(make: Make) -> None:
+    """Rule 2: the line above the cards holds the servings; no card says it again."""
+    page = make().get("/plan").text
+    line = (
+        "Numbers are per serving. Recipes are written for 2 servings. "
+        "Show recipe can take a moment."
+    )
+    assert page.count(line) == 1
+    assert page.index(line) < page.index("<article")
+    assert page.count("Written for") == 0
+    assert page.count("May take a moment") == 0
+    assert page.count("can take a moment") == 1
+
+
+def test_confirmed_line_has_no_show_recipe_sentence(make: Make, tmp_path: Path) -> None:
+    client = make()
+    pick(client, option_ids(tmp_path, "lunch")[0])
+    assert confirm(client).status_code == 303
+    page = client.get("/plan").text
+    assert "Numbers are per serving. Recipes are written for 2 servings." in page
+    assert "Show recipe" not in page
+    assert "take a moment" not in page
+
+
+def test_servings_follow_the_profile(make: Make, tmp_path: Path) -> None:
+    client = make()
+    conn = db(tmp_path)
+    try:
+        save_profile(conn, 1, DEFAULT_PROFILE.model_copy(update={"servings": 4}), now=THURSDAY)
+    finally:
+        conn.close()
+    assert "Recipes are written for 4 servings." in client.get("/plan").text
 
 
 def test_per_serving_said_once_when_confirmed(make: Make, tmp_path: Path) -> None:
@@ -108,7 +183,7 @@ def test_ingredients_in_details(make: Make, tmp_path: Path) -> None:
         for ing in opt.draft.ingredients:
             name = CAT.get(ing.ingredient_id).name
             assert name in inner
-        assert f"Written for {opt.servings} servings" in inner
+        assert "Written for" not in inner  # said once above the cards (rule 2)
         assert "<details open" not in card
         assert "<h4>" not in card
 
@@ -211,7 +286,10 @@ def test_plate_is_an_image_with_label(make: Make, tmp_path: Path) -> None:
     card = card_of(page, opt.option_id)
     assert 'role="img"' in card
     assert f'aria-label="No photo of {opt.draft.name}"' in card
-    order = [card.index(s) for s in ("card-media", "<h3>", 'class="meta"', "<dl", "<details>")]
+    order = [
+        card.index(s)
+        for s in ("card-media", "<h3>", '<dl class="meta"', '<dl class="strip"', "<details>")
+    ]
     assert order == sorted(order)
 
 

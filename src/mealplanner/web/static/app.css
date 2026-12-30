@@ -39,7 +39,7 @@
   --inset: var(--space-4);
   --tap: 44px;
   --tabbar-h: 64px;
-  --pickbar-h: 64px;
+  --pickbar-h: 108px; /* measured at 360 px: 44 title row + 43.5 strip + gaps (test_plan_layout) */
 
   /* Plate tile tints, one per tile-N class. */
   --tile-0: #dfeccf;
@@ -274,19 +274,25 @@ main.has-pickbar {
   border-radius: var(--radius-outer) var(--radius-outer) 0 0;
 }
 
+/* Two rows (AC-30): the title and "Review picks" side by side, then the four totals in the
+   same strip as a card. --pickbar-h is the measured height of both rows at 360 px. */
 .pickbar-inner {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: var(--space-1);
+  height: 100%;
+  max-width: var(--page-width);
+  margin-inline: auto;
+  padding-block: var(--space-2);
+  padding-inline: var(--inset);
+}
+
+.pickbar-title {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: var(--space-3);
-  height: 100%;
-  max-width: var(--page-width);
-  margin-inline: auto;
-  padding-inline: var(--inset);
-}
-
-.pickbar-text {
-  min-width: 0;
 }
 
 .pickbar p {
@@ -294,12 +300,9 @@ main.has-pickbar {
 }
 
 .pickbar-count {
+  min-width: 0;
   font-weight: 700;
-}
-
-.pickbar-total {
-  font-size: var(--fs-small);
-  color: var(--muted);
+  white-space: nowrap;
 }
 
 .pickbar .button {
@@ -522,6 +525,39 @@ dt {
   color: var(--muted);
 }
 
+/* The card's meta: the cook time and each tag in a cell of their own (AC-29), wrapping as a
+   row. The visually hidden dt names each cell. */
+dl.meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-4);
+}
+
+dl.meta dd {
+  margin: 0;
+}
+
+/* A section header holds the heading and its own "Change limit" form (AC-31). */
+.section-head {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.limits {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--space-3);
+}
+
+.limits > * + * {
+  margin-top: 0;
+}
+
+.limits .field {
+  width: 8rem;
+}
+
 button.generate {
   min-height: 44px;
   width: 100%;
@@ -674,15 +710,36 @@ a.row:focus-visible,
    containing block. */
 .item {
   position: relative;
-  display: flow-root;
+  display: grid;
+  grid-template-columns: var(--tap) minmax(0, 1fr) fit-content(7rem);
+  align-items: start;
+  column-gap: var(--space-3);
   padding: var(--space-2);
   border-radius: var(--radius-inner);
   overflow-wrap: anywhere;
 }
 
 .item form {
-  float: left;
-  margin: 0 var(--space-3) 0 0;
+  margin: 0;
+}
+
+/* The amount in its own right-aligned cell (AC-29); a long buy line wraps inside it. */
+.amount {
+  text-align: right;
+}
+
+.item-text > * + *,
+.amount > * + * {
+  margin-top: var(--space-1);
+}
+
+.meals {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-3);
 }
 
 .check {
@@ -729,22 +786,9 @@ a.row:focus-visible,
   color: var(--muted);
 }
 
-.item p,
-.needs {
-  margin: var(--space-1) 0;
-}
-
 .item-name {
   display: block;
-  margin: var(--space-1) 0;
   font-weight: 700;
-}
-
-/* The text sits in a column beside the box, never wrapping under it. */
-.item > p,
-.item > .item-name,
-.item > .needs {
-  margin-left: calc(var(--tap) + var(--space-3));
 }
 
 /* Recipes (ADR 0025): one column, every control at least 44 px. */
@@ -816,10 +860,8 @@ button.show-recipe {
     display: none;
   }
 
-  .item > p,
-  .item > .item-name,
-  .item > .needs {
-    margin-left: 0;
+  .item {
+    grid-template-columns: minmax(0, 1fr) auto;
   }
 
   .item[data-checked="true"] .item-name,

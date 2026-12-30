@@ -162,16 +162,129 @@ def test_pick_full_409(make: Make, tmp_path: Path) -> None:
 def test_limits_form_and_change(make: Make, tmp_path: Path) -> None:
     client = make()
     page = client.get("/plan").text
-    assert 'action="/plan/limits"' in page
+    assert page.count('action="/plan/limits"') == 2  # one per section header (#266)
     assert len(re.findall(r'inputmode="numeric"', page)) >= 2
     r = client.post(
         "/plan/limits", data={"lunch_limit": "2", "dinner_limit": "7"}, follow_redirects=False
     )
     assert r.status_code == 303
-    assert r.headers["location"] == "/plan"
+    assert r.headers["location"] == "/plan"  # both changed: the route cannot say which header
     page = client.get("/plan").text
     assert "Lunches: 0 of 2 picked" in page
     assert "Dinners: 0 of 7 picked" in page
+
+
+def section_html(page: str, noun: str) -> str:
+    found = re.search(rf'<section id="{noun}">.*?</section>', page, re.S)
+    assert found, noun
+    return found[0]
+
+
+def test_change_lunch_limit_keeps_dinner_limit(make: Make, tmp_path: Path) -> None:
+    client = make()
+    client.post("/plan/limits", data={"lunch_limit": "5", "dinner_limit": "7"})
+    page = client.get("/plan").text
+    # The lunches form carries the dinner limit in its hidden field.
+    form = re.search(r'<form method="post" action="/plan/limits"[^>]*>.*?</form>', page, re.S)
+    assert form
+    assert '<input type="hidden" name="dinner_limit" value="7">' in form[0]
+    r = client.post(
+        "/plan/limits", data={"lunch_limit": "3", "dinner_limit": "7"}, follow_redirects=False
+    )
+    assert r.status_code == 303
+    assert r.headers["location"] == "/plan#lunches"
+    page = client.get("/plan").text
+    assert "Lunches: 0 of 3 picked" in page
+    assert "Dinners: 0 of 7 picked" in page
+    r = client.post(
+        "/plan/limits", data={"lunch_limit": "3", "dinner_limit": "9"}, follow_redirects=False
+    )
+    assert r.headers["location"] == "/plan#dinners"
+    assert "Dinners: 0 of 9 picked" in client.get("/plan").text
+
+
+def test_stale_hidden_limit_wins(make: Make) -> None:
+    """The dinner limit was changed in another tab, so this tab's hidden value is stale.
+
+    The route is unchanged: the posted values are saved as they came, so the stale dinner
+    value overwrites the newer one. That is the documented behaviour (ADR 0035 Decision 11).
+    """
+    client = make()
+    client.post("/plan/limits", data={"lunch_limit": "5", "dinner_limit": "8"})  # other tab
+    client.post("/plan/limits", data={"lunch_limit": "3", "dinner_limit": "5"})  # stale form
+    page = client.get("/plan").text
+    assert "Lunches: 0 of 3 picked" in page
+    assert "Dinners: 0 of 5 picked" in page
+
+
+def test_lunch_limit_below_picks_is_refused_in_the_lunches_header(
+    make: Make, tmp_path: Path
+) -> None:
+    client = make()
+    for i in option_ids(tmp_path, "lunch")[:3]:
+        pick(client, i)
+    r = client.post("/plan/limits", data={"lunch_limit": "2", "dinner_limit": "5"})
+    assert r.status_code == 409
+    lunches = section_html(r.text, "lunches")
+    dinners = section_html(r.text, "dinners")
+    assert "You have picked 3 lunches. Unpick some before lowering the limit to 2." in lunches
+    assert 'role="alert"' in lunches
+    assert 'role="alert"' not in dinners
+    assert lunches.index('role="alert"') < lunches.index("<article")
+    assert r.text.count('role="alert"') == 1
+    assert 'value="2"' in lunches  # what was typed stays in the field
+    assert "Lunches: 3 of 5 picked" in r.text
+    # And for dinners, beside the Dinners header.
+    for i in option_ids(tmp_path, "dinner")[:2]:
+        pick(client, i)
+    r = client.post("/plan/limits", data={"lunch_limit": "5", "dinner_limit": "1"})
+    assert r.status_code == 409
+    assert 'role="alert"' in section_html(r.text, "dinners")
+    assert 'role="alert"' not in section_html(r.text, "lunches")
+
+
+def test_bad_number_message_stays_at_the_top(make: Make) -> None:
+    r = make().post("/plan/limits", data={"lunch_limit": "x", "dinner_limit": "5"})
+    assert r.status_code == 400
+    assert r.text.index("whole number from 0 to 14") < r.text.index('<section id="lunches"')
+
+
+def test_no_limits_control_when_confirmed(make: Make, tmp_path: Path) -> None:
+    client = make()
+    pick(client, option_ids(tmp_path, "lunch")[0])
+    assert client.post("/plan/confirm", follow_redirects=False).status_code == 303
+    page = client.get("/plan").text
+    assert "/plan/limits" not in page
+    assert "Change limit" not in page
+    assert "set-limits" not in page
+
+
+def test_summary_uses_strips(make: Make, tmp_path: Path) -> None:
+    """AC-4: the total and the average are four-cell strips with the computed values."""
+    client = make()
+    ids = option_ids(tmp_path, "lunch")[:2]
+    for i in ids:
+        pick(client, i)
+    page = client.get("/plan").text
+    a, b = (computed(tmp_path, i) for i in ids)
+    total = Nutrition(
+        kcal=a.kcal + b.kcal,
+        protein_g=a.protein_g + b.protein_g,
+        carbs_g=a.carbs_g + b.carbs_g,
+        fat_g=a.fat_g + b.fat_g,
+    )
+    average = Nutrition(
+        kcal=total.kcal / 2,
+        protein_g=total.protein_g / 2,
+        carbs_g=total.carbs_g / 2,
+        fat_g=total.fat_g / 2,
+    )
+    for hook, expected in (("total", total), ("average", average)):
+        strip = re.search(rf'<dl class="strip totals" data-summary="{hook}">(.*?)</dl>', page, re.S)
+        assert strip, hook
+        assert len(re.findall(r'data-nutrient="', strip[1])) == 4
+        assert numbers(strip[1]) == shown(expected)
+    assert not re.search(r'<p class="nutrition"', page)
 
 
 @pytest.mark.parametrize(

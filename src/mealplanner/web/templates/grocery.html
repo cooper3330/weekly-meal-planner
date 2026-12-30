@@ -40,12 +40,21 @@
         <input type="hidden" name="checked" value="{{ '0' if item.checked else '1' }}">
         <button type="submit" id="check-{{ item.ingredient_id }}" class="check" role="checkbox" aria-checked="{{ 'true' if item.checked else 'false' }}" aria-labelledby="check-name-{{ item.ingredient_id }}">{{ icons.tick() }}<span class="visually-hidden" id="check-name-{{ item.ingredient_id }}"><span class="check-verb">{{ 'Uncheck' if item.checked else 'Check off' }}</span> {{ item.name }}</span></button>
       </form>
-      <label class="item-name" for="check-{{ item.ingredient_id }}">{{ item.name }}</label>
-      <ul class="needs">
-        {% for need in item.needs %}<li class="need">{{ need }}</li>{% endfor %}
-      </ul>
-      {% if item.buy %}<p class="buy">{{ item.buy }}</p>{% endif %}
-      <p class="used-in">Used in: {{ item.meals }}</p>
+      <div class="item-text">
+        <label class="item-name" for="check-{{ item.ingredient_id }}">{{ item.name }}</label>
+        <div class="used-in">
+          <p class="used-label">Used in:</p>
+          <ul class="meals">
+            {% for meal in item.meals %}<li>{{ meal }}</li>{% endfor %}
+          </ul>
+        </div>
+      </div>
+      <div class="amount">
+        <ul class="needs">
+          {% for need in item.needs %}<li class="need">{{ need }}</li>{% endfor %}
+        </ul>
+        {% if item.buy %}<p class="buy">{{ item.buy }}</p>{% endif %}
+      </div>
     </li>
     {% endfor %}
   </ul>

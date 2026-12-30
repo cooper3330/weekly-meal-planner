@@ -176,16 +176,18 @@ def test_generate_error_is_a_card_with_a_full_outline(make: Make) -> None:
     assert "The meal planner returned something invalid. Try again." in r.text
 
 
-def test_limits_form_uses_the_shared_fields(make: Make, tmp_path: Path) -> None:
+def test_limits_forms_use_the_shared_fields(make: Make, tmp_path: Path) -> None:
     client, _ = make()
     client.post("/plan/generate", data=DEFAULT_FORM)
     text = client.get("/plan").text
-    limits = re.search(
+    limits = re.findall(
         r'<form method="post" action="/plan/limits" class="limits">.*?</form>', text, re.S
     )
-    assert limits
-    assert limits[0].count('<div class="field">') == 2
-    assert re.search(r"<button[^>]*>\s*Set limits\s*</button>", limits[0])
+    assert len(limits) == 2  # one per section header; the single "Set limits" form is gone
+    assert "Set limits" not in text
+    for form, noun in zip(limits, ("lunches", "dinners"), strict=True):
+        assert form.count('<div class="field">') == 1
+        assert re.search(r"<button[^>]*>\s*Change limit<span[^>]*> for " + noun + "</span>", form)
 
 
 def test_home_links_to_plan(make: Make) -> None:
@@ -245,7 +247,7 @@ def test_card_content(make: Make) -> None:
     assert "30 min" in card
     assert "quick" in card
     assert "200 g Test dense fuel (500 kcal per 100 g)" in card
-    assert "2 servings" in card
+    assert "Written for" not in card  # the servings are said once above the cards (#266)
 
 
 def test_model_numbers_never_shown(make: Make) -> None:

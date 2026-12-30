@@ -13,6 +13,9 @@ from fastapi.testclient import TestClient
 from mealplanner.app import create_app
 from mealplanner.config import load_settings
 from mealplanner.llm.fake import FakeLLMClient
+from mealplanner.nutrition.compute import display_nutrition
+from mealplanner.planning.selection import load_selection_view
+from mealplanner.planning.week import week_start_for
 from mealplanner.profile.models import DEFAULT_PROFILE
 from mealplanner.profile.store import save_profile
 from tests.web.plan_support import CAT, OWNER, THURSDAY, Make, db
@@ -29,7 +32,7 @@ def _one(found: re.Match[str] | None) -> str:
 
 
 def bar_of(page: str) -> str:
-    found = re.search(r'<div class="pickbar">.*?</a>\s*</div>', page, re.S)
+    found = re.search(r'<div class="pickbar">.*?</dl>\s*</div>\s*</div>', page, re.S)
     assert found, "no pick bar"
     return found[0]
 
@@ -43,13 +46,13 @@ def totals_in(fragment: str) -> tuple[str, ...]:
 
 
 def bar_totals(page: str) -> tuple[str, ...]:
-    total = re.search(r'data-pickbar="total".*?</p>', bar_of(page), re.S)
+    total = re.search(r'data-pickbar="total".*?</dl>', bar_of(page), re.S)
     assert total
     return totals_in(total[0])
 
 
 def summary_totals(page: str) -> tuple[str, ...]:
-    total = re.search(r'data-summary="total".*?</p>', page, re.S)
+    total = re.search(r'data-summary="total".*?</dl>', page, re.S)
     assert total
     return totals_in(total[0])
 
@@ -82,6 +85,41 @@ def test_pick_bar_matches_summary(make: Make, tmp_path: Path) -> None:
     page = client.get("/plan").text
     assert_matches_summary(page)
     assert bar_count(page) == "2"
+
+
+def test_pick_bar_two_rows(make: Make, tmp_path: Path) -> None:
+    """AC-30: a title row (count and link), then the card's strip with exactly four cells."""
+    client = make()
+    for picks in (0, 2):
+        for oid in option_ids(tmp_path, "lunch")[:picks]:
+            assert pick(client, oid).status_code == 303
+        page = client.get("/plan").text
+        bar = bar_of(page)
+        title = re.search(r'<div class="pickbar-title">(.*?)</div>', bar, re.S)
+        assert title
+        assert 'class="pickbar-count"' in title[1]
+        assert re.findall(r"<a [^>]*>(.*?)</a>", title[1], re.S) == ["Review picks"]
+        assert bar.index("pickbar-title") < bar.index('<dl class="strip')
+        strip = re.search(r'<dl class="strip"[^>]* data-pickbar="total">(.*?)</dl>', bar, re.S)
+        assert strip, "the totals are the same strip as a card's"
+        assert len(re.findall(r"<div>\s*<dt>", strip[1])) == 4
+        assert re.findall(r"<dt>(\w+)</dt>", strip[1]) == list(NUTRIENTS)
+        conn = db(tmp_path)
+        try:
+            view = load_selection_view(conn, CAT, 1, week_start_for(THURSDAY.astimezone().date()))
+        finally:
+            conn.close()
+        assert view is not None
+        d = display_nutrition(view.summary.total)
+        assert bar_totals(page) == (str(d.kcal), str(d.protein_g), str(d.carbs_g), str(d.fat_g))
+        assert bar_count(page) == str(picks)
+        assert bar_totals(page) == summary_totals(page)
+    # With no picks the bar still has four cells of 0, the same as the summary.
+
+
+def test_pick_bar_zero_picks_has_four_cells(make: Make) -> None:
+    page = make().get("/plan").text
+    assert bar_totals(page) == ("0", "0.0", "0.0", "0.0") == summary_totals(page)
 
 
 def test_pick_bar_singular_and_zero(make: Make, tmp_path: Path) -> None:
