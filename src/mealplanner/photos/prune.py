@@ -33,7 +33,7 @@ def prune_unpicked_photos(
 
     The file is deleted first, then the row, so a row never points at a file that was removed
     half-way. A file that cannot be deleted keeps its row and is tried again the next time. A
-    missing file still loses its row. This never raises: pruning must not stop a plan page or a
+    missing file still loses its row. This never raises: pruning must not stop a
     generation, so a database error is logged and ends the run.
     """
     cutoff = (today - timedelta(days=7)).isoformat()
