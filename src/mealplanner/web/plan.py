@@ -7,7 +7,6 @@ domain checks, so nutrition is computed in code and nothing invalid is rendered.
 import logging
 import re
 import sqlite3
-from dataclasses import dataclass
 from datetime import date, datetime
 from typing import Annotated, Any
 
@@ -17,7 +16,7 @@ from fastapi.responses import HTMLResponse, PlainTextResponse, RedirectResponse,
 from mealplanner.llm.client import LLMClient
 from mealplanner.llm.errors import LLMConfigError, LLMOutputError, LLMUnavailableError
 from mealplanner.nutrition.catalog import Catalog
-from mealplanner.nutrition.compute import Nutrition, display_nutrition
+from mealplanner.nutrition.compute import Nutrition
 from mealplanner.planning.errors import (
     OptionNotFoundError,
     OptionPickedError,
@@ -46,8 +45,10 @@ from mealplanner.planning.selection import (
 )
 from mealplanner.planning.week import week_start_for
 from mealplanner.profile.store import get_current_profile
+from mealplanner.web import messages
 from mealplanner.web.auth import current_user_id
 from mealplanner.web.deps import get_catalog, get_db, get_llm_client, get_now
+from mealplanner.web.messages import Problem
 from mealplanner.web.routes import templates
 
 router = APIRouter()
@@ -61,21 +62,7 @@ CatalogDep = Annotated[Catalog, Depends(get_catalog)]
 
 TILE_COUNT = 6  # the plate tile has six colour classes, tile-0 to tile-5
 DEFAULT_COUNT = "8"
-COUNT_MESSAGE = f"Enter a whole number from {MIN_COUNT} to {MAX_COUNT} for each meal type."
 _WHOLE_NUMBER = re.compile(r"[0-9]{1,6}")
-
-SLATE_FAILED = "Could not put together enough options that fit your profile. Try again."
-OUTPUT_INVALID = "The meal planner returned something invalid. Try again."
-UNAVAILABLE = "The meal planner is unavailable. Try again in a minute."
-
-
-@dataclass(frozen=True)
-class CardLine:
-    text: str
-
-
-def _week_label(week_start: date) -> str:
-    return f"Week of {week_start:%a} {week_start.day} {week_start:%b}"
 
 
 def _today(now: datetime) -> date:
@@ -90,13 +77,10 @@ def _parse_count(raw: object) -> int | None:
     return value if MIN_COUNT <= value <= MAX_COUNT else None
 
 
-def _quantity(value: float) -> str:
-    return f"{value:g}"
-
-
 def _nutrition(n: Nutrition) -> dict[str, Any]:
-    d = display_nutrition(n)
-    return {"kcal": d.kcal, "protein": d.protein_g, "carbs": d.carbs_g, "fat": d.fat_g}
+    """The computed, unrounded values. The templates show them through ``calories`` and
+    ``grams`` (web/format.py), so nothing here rounds."""
+    return {"kcal": n.kcal, "protein": n.protein_g, "carbs": n.carbs_g, "fat": n.fat_g}
 
 
 def _cards(view: SelectionView, catalog: Catalog, meal_type: MealType) -> list[dict[str, Any]]:
@@ -129,7 +113,11 @@ def _cards(view: SelectionView, catalog: Catalog, meal_type: MealType) -> list[d
                 "tags": slot.draft.tags,
                 "servings": slot.servings,
                 "ingredients": [
-                    f"{_quantity(i.quantity)} {i.unit.value} {catalog.get(i.ingredient_id).name}"
+                    {
+                        "quantity": i.quantity,
+                        "unit": i.unit.value,
+                        "name": catalog.get(i.ingredient_id).name,
+                    }
                     for i in slot.draft.ingredients
                 ],
                 "nutrition": _nutrition(slot.nutrition),
@@ -161,16 +149,19 @@ def _render(
     now: datetime,
     *,
     status_code: int = 200,
-    error: str | None = None,
+    error: Problem | None = None,
     reasons: list[str] | None = None,
     profile_link: bool = False,
     counts: tuple[str, str] = (DEFAULT_COUNT, DEFAULT_COUNT),
     limits: tuple[str, str] | None = None,
-    limit_error: str | None = None,
+    limit_problem: tuple[MealType, Problem] | None = None,
+    card_problem: tuple[int, Problem] | None = None,
 ) -> HTMLResponse:
+    """``error`` shows at the top (or in the generate form); ``card_problem`` inside the card
+    whose Replace failed; ``limit_problem`` in the header of the section whose limit failed."""
     week_start = week_start_for(_today(now))
     context: dict[str, Any] = {
-        "week_label": _week_label(week_start),
+        "week_start": week_start,
         "error": error,
         "reasons": reasons or [],
         "profile_link": profile_link,
@@ -182,6 +173,8 @@ def _render(
         "sections": [],
         "min_limit": MIN_LIMIT,
         "max_limit": MAX_LIMIT,
+        "no_fit_problem": messages.PLANNED_MEAL_NO_LONGER_FITS,
+        "confirm_blocked": messages.CONFIRM_BLOCKED,
     }
     view = (
         load_selection_view(conn, catalog, user_id, week_start) if context["has_profile"] else None
@@ -196,9 +189,6 @@ def _render(
         )
         context["confirmed_unavailable"] = bool(view.confirmed_unavailable)
         values = limits or (str(view.lunch_limit), str(view.dinner_limit))
-        refused = _refused_section(view, values) if limit_error else None
-        if limit_error and refused is None:
-            context["error"] = limit_error  # no section to put it beside: show it at the top
         context["servings"] = _servings(conn, user_id)
         sections: list[dict[str, Any]] = []
         for index, (meal_type, heading, noun) in enumerate(
@@ -212,6 +202,10 @@ def _render(
             if view.confirmed:
                 # A confirmed week lists only the chosen meals.
                 section_cards = [c for c in section_cards if c["picked"]]
+            for card in section_cards:
+                card["problem"] = (
+                    card_problem[1] if card_problem and card_problem[0] == card["id"] else None
+                )
             sections.append(
                 {
                     "heading": heading,
@@ -224,7 +218,11 @@ def _render(
                     "limit_value": values[index],
                     "other_field": f"{other_type.value}_limit",
                     "other_value": values[1 - index],
-                    "limit_error": limit_error if refused == meal_type else None,
+                    "limit_problem": (
+                        limit_problem[1]
+                        if limit_problem and limit_problem[0] == meal_type
+                        else None
+                    ),
                 }
             )
         context["sections"] = sections
@@ -274,11 +272,11 @@ async def generate_plan(
             user_id,
             now,
             status_code=400,
-            error=COUNT_MESSAGE,
+            error=messages.bad_count(MIN_COUNT, MAX_COUNT),
             counts=(shown[0][:6], shown[1][:6]),
         )
 
-    def fail(status: int, message: str, **extra: Any) -> HTMLResponse:
+    def fail(status: int, problem: Problem, **extra: Any) -> HTMLResponse:
         return _render(
             request,
             conn,
@@ -286,7 +284,7 @@ async def generate_plan(
             user_id,
             now,
             status_code=status,
-            error=message,
+            error=problem,
             counts=(str(lunch), str(dinner)),
             **extra,
         )
@@ -305,8 +303,8 @@ async def generate_plan(
     except SlateExistsError:
         pass
     except _HANDLED as e:
-        status, message, extra = _failure("slate generation", e)
-        return fail(status, message, **extra)
+        status, problem, extra = _failure("slate generation", e, "find meals", "Find meals")
+        return fail(status, problem, **extra)
     return RedirectResponse("/plan", status_code=303)
 
 
@@ -319,25 +317,30 @@ _HANDLED = (
 )
 
 
-def _failure(what: str, e: Exception) -> tuple[int, str, dict[str, Any]]:
-    """Status, message and extra render arguments for an error shared by generate and reroll."""
+def _failure(
+    what: str, e: Exception, action: str = "find meals", again: str = "Find meals"
+) -> tuple[int, Problem, dict[str, Any]]:
+    """Status, problem and extra render arguments for an error shared by generate and reroll.
+
+    ``action`` is what the user was doing ("find meals") and ``again`` the button to tap.
+    The words come from ``messages.py``; no model text is ever shown, only logged.
+    """
     if isinstance(e, ProfileRequiredError):
-        return 409, "Set up your profile first.", {"profile_link": True}
+        return 409, messages.NO_PROFILE, {"profile_link": True}
     if isinstance(e, SlateGenerationError):
         # Reasons only: they come from the code checks, and no dish name is shown.
         reasons = list(dict.fromkeys(r.reason for r in e.rejections))
         logger.warning("%s failed: rejected options (%s)", what, "; ".join(reasons))
-        return 502, SLATE_FAILED, {"reasons": reasons}
+        return 502, messages.too_few_meals(again), {"reasons": reasons}
     if isinstance(e, LLMOutputError):
         # No message: it could carry model text.
         logger.warning("%s failed: LLMOutputError (invalid model output)", what)
-        return 502, OUTPUT_INVALID, {}
+        return 502, messages.model_unusable(action, again), {}
     if isinstance(e, LLMConfigError):
-        # The bridge client's own message says what to fix (not set up, not signed in, ...).
         logger.warning("%s failed: LLMConfigError: %s", what, e)
-        return 503, str(e), {}
+        return 503, messages.model_unreachable(action, again), {}
     logger.warning("%s failed: %s: %s", what, type(e).__name__, e)
-    return 503, UNAVAILABLE, {}
+    return 503, messages.model_unavailable(action, again), {}
 
 
 @router.post("/plan/options/{option_id}/reroll", response_model=None)
@@ -362,7 +365,7 @@ async def reroll_plan_option(
             user_id,
             now,
             status_code=409,
-            error="Unpick this meal before replacing it.",
+            card_problem=(option_id, messages.PICKED_CANT_REPLACE),
         )
     except SelectionLockedError:
         return _render(
@@ -372,13 +375,16 @@ async def reroll_plan_option(
             user_id,
             now,
             status_code=409,
-            error="Reopen the week to change it.",
+            error=messages.WEEK_CONFIRMED,
         )
     except _HANDLED as e:
-        status, message, extra = _failure("option replacement", e)
-        return _render(
-            request, conn, catalog, user_id, now, status_code=status, error=message, **extra
+        status, problem, extra = _failure("option replacement", e, "replace this meal", "Replace")
+        beside = (
+            {"error": problem}
+            if isinstance(e, ProfileRequiredError)
+            else {"card_problem": (option_id, problem)}
         )
+        return _render(request, conn, catalog, user_id, now, status_code=status, **beside, **extra)
     new_id = _replacement_id(conn, user_id, option_id)
     return RedirectResponse(f"/plan#option-{new_id}", status_code=303)
 
@@ -392,7 +398,6 @@ def _replacement_id(conn: sqlite3.Connection, user_id: int, option_id: int) -> i
 
 
 NOT_FOUND = PlainTextResponse("Option not found.", status_code=404)
-LIMIT_MESSAGE = f"Enter a whole number from {MIN_LIMIT} to {MAX_LIMIT} for each limit."
 
 
 @router.post("/plan/options/{option_id}/pick", response_model=None)
@@ -411,14 +416,26 @@ async def pick_plan_option(
             user_id,
             now,
             status_code=409,
-            error="This option no longer fits your profile, so it cannot be picked.",
+            card_problem=(option_id, messages.PICK_NO_LONGER_FITS),
         )
-    except (SelectionLimitError, SelectionLockedError) as e:
-        return _render(request, conn, catalog, user_id, now, status_code=409, error=str(e))
-    except ProfileRequiredError as e:
-        status, message, extra = _failure("pick", e)
+    except SelectionLimitError:
         return _render(
-            request, conn, catalog, user_id, now, status_code=status, error=message, **extra
+            request,
+            conn,
+            catalog,
+            user_id,
+            now,
+            status_code=409,
+            card_problem=(option_id, messages.LIST_FULL),
+        )
+    except SelectionLockedError:
+        return _render(
+            request, conn, catalog, user_id, now, status_code=409, error=messages.WEEK_CONFIRMED
+        )
+    except ProfileRequiredError as e:
+        status, problem, extra = _failure("pick", e)
+        return _render(
+            request, conn, catalog, user_id, now, status_code=status, error=problem, **extra
         )
     return RedirectResponse(f"/plan#option-{option_id}", status_code=303)
 
@@ -431,8 +448,10 @@ async def unpick_plan_option(
         unpick_option(conn, user_id, option_id, now=now)
     except OptionNotFoundError:
         return NOT_FOUND
-    except SelectionLockedError as e:
-        return _render(request, conn, catalog, user_id, now, status_code=409, error=str(e))
+    except SelectionLockedError:
+        return _render(
+            request, conn, catalog, user_id, now, status_code=409, error=messages.WEEK_CONFIRMED
+        )
     return RedirectResponse(f"/plan#option-{option_id}", status_code=303)
 
 
@@ -457,6 +476,8 @@ async def set_plan_limits(
         raw_dinner[:6] if isinstance(raw_dinner, str) else "",
     )
     if lunch is None or dinner is None:
+        # Beside the header whose box holds the bad number (ADR 0035 Decision 11).
+        section = MealType.lunch if lunch is None else MealType.dinner
         return _render(
             request,
             conn,
@@ -464,7 +485,7 @@ async def set_plan_limits(
             user_id,
             now,
             status_code=400,
-            error=LIMIT_MESSAGE,
+            limit_problem=(section, messages.bad_limit(MIN_LIMIT, MAX_LIMIT)),
             limits=shown,
         )
     week = week_start_for(_today(now))
@@ -473,14 +494,33 @@ async def set_plan_limits(
         set_pick_limits(conn, user_id, week, lunch, dinner, now=now)
     except SlateNotFoundError:
         return PlainTextResponse("No options for this week.", status_code=404)
-    except SelectionLockedError as e:
+    except SelectionLockedError:
         return _render(
-            request, conn, catalog, user_id, now, status_code=409, error=str(e), limits=shown
+            request,
+            conn,
+            catalog,
+            user_id,
+            now,
+            status_code=409,
+            error=messages.WEEK_CONFIRMED,
+            limits=shown,
         )
-    except SelectionLimitError as e:
+    except SelectionLimitError:
         # Beside the header whose limit was refused (ADR 0035 Decision 11).
+        assert before is not None  # set_pick_limits found a slate, so the view exists
+        refused = _refused_section(before, shown) or MealType.lunch
+        problem = messages.limit_below_picks(
+            "lunches" if refused is MealType.lunch else "dinners", before.pick_counts[refused]
+        )
         return _render(
-            request, conn, catalog, user_id, now, status_code=409, limit_error=str(e), limits=shown
+            request,
+            conn,
+            catalog,
+            user_id,
+            now,
+            status_code=409,
+            limit_problem=(refused, problem),
+            limits=shown,
         )
     return RedirectResponse(_limits_landing(before, lunch, dinner), status_code=303)
 
@@ -507,12 +547,18 @@ async def confirm_plan(
         confirm_selection(conn, catalog, user_id, week_start_for(_today(now)), now=now)
     except SlateNotFoundError:
         return PlainTextResponse("No options for this week.", status_code=404)
-    except (SelectionLockedError, UnavailablePickError) as e:
-        return _render(request, conn, catalog, user_id, now, status_code=409, error=str(e))
-    except ProfileRequiredError as e:
-        status, message, extra = _failure("confirmation", e)
+    except SelectionLockedError:
         return _render(
-            request, conn, catalog, user_id, now, status_code=status, error=message, **extra
+            request, conn, catalog, user_id, now, status_code=409, error=messages.WEEK_CONFIRMED
+        )
+    except UnavailablePickError:
+        return _render(
+            request, conn, catalog, user_id, now, status_code=409, error=messages.CONFIRM_BLOCKED
+        )
+    except ProfileRequiredError as e:
+        status, problem, extra = _failure("confirmation", e)
+        return _render(
+            request, conn, catalog, user_id, now, status_code=status, error=problem, **extra
         )
     return RedirectResponse("/plan", status_code=303)
 
@@ -523,6 +569,8 @@ async def reopen_plan(
 ) -> Response:
     try:
         reopen_selection(conn, user_id, week_start_for(_today(now)), now=now)
-    except SelectionNotConfirmedError as e:
-        return _render(request, conn, catalog, user_id, now, status_code=409, error=str(e))
+    except SelectionNotConfirmedError:
+        return _render(
+            request, conn, catalog, user_id, now, status_code=409, error=messages.WEEK_NOT_CONFIRMED
+        )
     return RedirectResponse("/plan", status_code=303)

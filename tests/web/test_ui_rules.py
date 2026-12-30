@@ -12,12 +12,17 @@ from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
+from httpx import Response
 
 from mealplanner.app import create_app
 from mealplanner.config import load_settings
+from mealplanner.llm.errors import LLMUnavailableError
 from mealplanner.llm.fake import FakeLLMClient
+from mealplanner.nutrition.exclusions import ExclusionTerm
 from mealplanner.profile.models import DEFAULT_PROFILE
 from mealplanner.profile.store import save_profile
+from mealplanner.web import format as fmt
+from mealplanner.web import messages
 from tests.web.plan_support import (
     CAT,
     OWNER,
@@ -27,13 +32,14 @@ from tests.web.plan_support import (
     batch,
     db,
     good_slate,
+    option,
     without_tabbar,
 )
 from tests.web.test_grocery import INFO
 from tests.web.test_plan_confirm import confirm, hit_exclusion, pick_some
 from tests.web.test_plan_selection import option_ids
 from tests.web.test_recipe_preview import meal_of, show
-from tests.web.test_recipes import planned, set_llm, steps_payload
+from tests.web.test_recipes import JUNK, planned, set_llm, steps_payload
 from tests.web.test_stylesheet import print_block, read_css, rules
 
 TABS = ["This week", "Groceries", "Recipes", "Profile"]
@@ -55,7 +61,20 @@ CURRENT_TAB = {
     "/profile/edit": "Profile",
     "/profile/history": "Profile",
     "/profile/history/1": "Profile",
+    # The error states (#267, AC-42): each failure, drawn beside its source.
+    "/profile/edit (field error)": "Profile",
+    "/plan (generate failed)": "This week",
+    "/plan (reroll failed)": "This week",
+    "/plan (limit below picks)": "This week",
+    "/recipes/{id} (make failed)": "Recipes",
 }
+ERROR_STATES = [
+    "/profile/edit (field error)",
+    "/plan (generate failed)",
+    "/plan (reroll failed)",
+    "/plan (limit below picks)",
+    "/recipes/{id} (make failed)",
+]
 
 
 class Element:
@@ -142,14 +161,30 @@ def site(make_with_fake: MakeWithFake, tmp_path: Path) -> dict[str, str]:
     client.app.state.grocery_info = INFO  # type: ignore[attr-defined]  # app.state is dynamic
     pages: dict[str, str] = {}
 
-    def grab(label: str, path: str) -> None:
-        r = client.get(path)
-        assert r.status_code == 200, (label, r.status_code)
+    def keep(label: str, r: Response, status: int = 200) -> None:
+        assert r.status_code == status, (label, r.status_code)
         pages[label] = r.text
+
+    def grab(label: str, path: str) -> None:
+        keep(label, client.get(path))
 
     for path in ("/", "/profile", "/profile/edit", "/profile/history", "/profile/history/1"):
         grab(path, path)
+    # A profile field error: Servings 0 is refused with a 400 and nothing is saved.
+    bad_profile = {
+        "servings": "0",
+        "max_cook_minutes": "30",
+        "skill": "beginner",
+        "repeat_after_weeks": "2",
+        "preferences": "",
+    }
+    keep("/profile/edit (field error)", client.post("/profile", data=bad_profile), 400)
+    keep("/plan (generate failed)", failed_generate(tmp_path / "generate"), 502)
     grab("/plan (open)", "/plan")
+    # A failed Replace: the model is down, so the card says so (and no other card does).
+    set_llm(client, [LLMUnavailableError("down")])
+    dinner = option_ids(tmp_path, "dinner")[0]
+    keep("/plan (reroll failed)", client.post(f"/plan/options/{dinner}/reroll"), 503)
 
     oid = option_ids(tmp_path, "lunch")[0]
     set_llm(client, [steps_payload(meal_of(tmp_path, oid), "alpha")])
@@ -158,6 +193,9 @@ def site(make_with_fake: MakeWithFake, tmp_path: Path) -> dict[str, str]:
 
     pick_some(client, tmp_path)
     grab("/plan (picked)", "/plan")
+    # A limit below the picks: two lunches are picked, so a limit of 0 is refused (409).
+    below = client.post("/plan/limits", data={"lunch_limit": "0", "dinner_limit": "5"})
+    keep("/plan (limit below picks)", below, 409)
     hit_exclusion(tmp_path)  # picked and unpicked cards no longer fit the profile
     grab("/plan (unavailable cards)", "/plan")
     conn = db(tmp_path)
@@ -172,8 +210,36 @@ def site(make_with_fake: MakeWithFake, tmp_path: Path) -> dict[str, str]:
     set_llm(client, [steps_payload(m, "bravo") for m in planned(tmp_path)])
     assert client.post("/recipes/generate", follow_redirects=False).status_code == 303
     grab("/recipes", "/recipes")
-    grab("/recipes/{id}", f"/recipes/{planned(tmp_path)[0].option_id}")
+    first = planned(tmp_path)[0].option_id
+    grab("/recipes/{id}", f"/recipes/{first}")
+    # A failed "Make a new recipe": the model sends nothing usable, and the old recipe stays.
+    set_llm(client, [JUNK] * 3)
+    regenerate = client.post(f"/recipes/{first}/regenerate", follow_redirects=False)
+    keep("/recipes/{id} (make failed)", regenerate, 502)
     return pages
+
+
+def failed_generate(data_dir: Path) -> Response:
+    """Find meals on a fresh week where every option is refused: a 502 beside the form."""
+    data_dir.mkdir()
+    settings = load_settings(
+        {"MEALPLANNER_DATA_DIR": str(data_dir), "MEALPLANNER_OWNER_LOGIN": "owner@example.com"}
+    )
+    soy = batch(option(5, name="Soy Glazed Bowl", extra=(("soy_sauce", 1, "tbsp"),)))
+    app = create_app(
+        settings, llm_client=FakeLLMClient([soy] * 3), catalog=CAT, clock=lambda: THURSDAY
+    )
+    no_soy = DEFAULT_PROFILE.model_copy(update={"exclusions": frozenset({ExclusionTerm.soy})})
+    with TestClient(app, base_url="http://localhost", headers=OWNER) as other:
+        conn = db(data_dir)
+        try:
+            save_profile(conn, 1, no_soy, now=THURSDAY)
+        finally:
+            conn.close()
+        response: Response = other.post(
+            "/plan/generate", data={"lunch_count": "1", "dinner_count": "1"}
+        )
+        return response
 
 
 def test_site_covers_every_page(site: dict[str, str]) -> None:
@@ -328,10 +394,10 @@ def test_per_item_buttons_name_the_dish(site: dict[str, str]) -> None:
     assert regen
     for c in regen:
         assert c.dish
-        assert c.name == f"Regenerate {c.dish}", c.name
+        assert c.name == f"Make a new recipe {c.dish}", c.name
     one = [c for c in Page(site["/recipes/{id}"]).controls if "regenerate" in c.classes]
     assert one
-    assert all(c.name == f"Regenerate {c.dish}" and c.dish for c in one)
+    assert all(c.name == f"Make a new recipe {c.dish}" and c.dish for c in one)
 
 
 def test_unavailable_cards_have_unique_button_names(site: dict[str, str]) -> None:
@@ -341,7 +407,7 @@ def test_unavailable_cards_have_unique_button_names(site: dict[str, str]) -> Non
     assert unpick, "the page state has no picked unavailable card"
     assert replace, "the page state has no unpicked unavailable card"
     for name in unpick + replace:
-        assert re.fullmatch(r"(Unpick|Replace) unavailable option \d+", name), name
+        assert re.fullmatch(r"(Remove pick|Replace) unavailable option \d+", name), name
 
 
 def test_visible_text_stays_short(site: dict[str, str]) -> None:
@@ -694,6 +760,11 @@ PRIMARY = {
     "/profile/edit": "Save profile",
     "/profile/history": "Back to your profile",
     "/profile/history/1": "Your profile",
+    "/profile/edit (field error)": "Save profile",
+    "/plan (generate failed)": "Find meals",
+    "/plan (reroll failed)": "Review picks",
+    "/plan (limit below picks)": "Review picks",
+    "/recipes/{id} (make failed)": "All recipes",
 }
 
 
@@ -738,7 +809,7 @@ def test_one_primary_in_the_generate_error_state(tmp_path: Path) -> None:
             conn.close()
         body = client.post("/plan/generate", data={"lunch_count": "8", "dinner_count": "8"}).text
     assert "error-summary" in body
-    assert primaries(body) == ["Generate options"]
+    assert primaries(body) == ["Find meals"]
 
 
 # Three button variants (AC-36)
@@ -886,6 +957,7 @@ UNTOUCHED_UNTIL_240 = {
     "/recipes (none yet)",
     "/recipes",
     "/recipes/{id}",
+    "/recipes/{id} (make failed)",
 }
 
 
@@ -1072,12 +1144,21 @@ def section_header(section: Node) -> Node:
     return header
 
 
+LIMIT_STATES = (
+    "/plan (open)",
+    "/plan (picked)",
+    "/plan (unavailable cards)",
+    "/plan (reroll failed)",
+    "/plan (limit below picks)",
+)
+
+
 def test_change_limit_in_each_section_header(site: dict[str, str]) -> None:
     states = 0
     for label, body in site.items():
         root = tree(body)
         forms = [f for f in find(root, "form") if f.attrs.get("action") == "/plan/limits"]
-        if label not in ("/plan (open)", "/plan (picked)", "/plan (unavailable cards)"):
+        if label not in LIMIT_STATES:
             assert forms == [], label  # no slate, or the confirmed page: no limit control
             continue
         states += 1
@@ -1104,4 +1185,463 @@ def test_change_limit_in_each_section_header(site: dict[str, str]) -> None:
         names = [c.name for c in Page(body).controls if "set-limits" in c.classes]
         assert names == ["Change limit for lunches", "Change limit for dinners"], label
         assert all(any(f is g for g in inside_headers) for f in forms), label
-    assert states == 3
+    assert states == len(LIMIT_STATES)
+
+
+# --- numbers and dates through one formatter (#267, ADR 0035 Decision 8, AC-40) -------------
+
+JINJA_TAG = re.compile(r"\{\{.*?\}\}|\{%.*?%\}", re.S)
+JINJA_OUTPUT = re.compile(r"\{\{(.*?)\}\}", re.S)
+INLINE_FORMATTING = re.compile(r"\bround\b|format\(|strftime|\|\s*int\b|\|\s*float\b|\"%|'%")
+FILTER_NAMES = set(fmt.FILTERS)
+# Names that hold a shown number, date or amount: printed only through one of the filters.
+SHOWN_VALUES = re.compile(
+    r"\b(?:week_start|week_label|created_at|saved|cook_minutes|prep_minutes|total_minutes"
+    r"|max_cook_minutes|quantity|need|amount|kcal|protein|carbs|fat)\b"
+)
+NUTRIENT_ELEMENT = re.compile(r"<[a-z]+\b[^>]*\bdata-nutrient=[^>]*>(.*?)</", re.S)
+
+
+def formatting_problems(source: str) -> list[str]:
+    """What breaks AC-40 in one template: inline formatting, or a shown value without a filter."""
+    problems = [
+        f"inline formatting: {tag}"
+        for tag in JINJA_TAG.findall(source)
+        if INLINE_FORMATTING.search(tag)
+    ]
+    for inner in NUTRIENT_ELEMENT.findall(source):
+        shown = JINJA_OUTPUT.findall(inner)
+        if not shown or not all(
+            any(re.search(rf"\|\s*{name}\b", s) for name in ("calories", "grams")) for s in shown
+        ):
+            problems.append(f"data-nutrient without calories or grams: {inner.strip()}")
+    # Only text position counts: a form field's own value (an attribute) is not shown text.
+    text_only = re.sub(r"<[a-zA-Z/][^>]*>", " ", source)
+    for expr in JINJA_OUTPUT.findall(text_only):
+        words = re.sub(r"\"[^\"]*\"|'[^']*'", "", expr)  # a quoted name is not a value
+        if SHOWN_VALUES.search(words) and not any(
+            re.search(rf"\|\s*{name}\b", expr) for name in FILTER_NAMES
+        ):
+            problems.append(f"shown value without a filter: {expr.strip()}")
+    return problems
+
+
+def test_templates_format_only_through_filters() -> None:
+    seen = 0
+    for path in sorted(TEMPLATES.glob("*.html")):
+        seen += 1
+        assert formatting_problems(path.read_text()) == [], path.name
+    assert seen >= 15
+
+
+@pytest.mark.parametrize(
+    "bad",
+    [
+        '{{ "%.1f"|format(x) }}',
+        "{{ x|round }}",
+        "{{ x|round(1) }}",
+        '{{ d.strftime("%a") }}',
+        "{{ x|int }}",
+        "{{ x | float }}",
+        "{% set s = '%d' %}",
+        '<span data-nutrient="kcal">{{ n.kcal }}</span>',
+        '<span data-nutrient="fat">{{ n.fat|grams }} {{ n.fat }}</span>',
+        '<span data-nutrient="fat">12.3</span>',
+        "<p>{{ week_start }}</p>",
+        "<p>{{ card.cook_minutes }} min</p>",
+        "<p>Saved {{ current.created_at }}</p>",
+        "<li>{{ need }}</li>",
+    ],
+)
+def test_formatting_checker_refuses(bad: str) -> None:
+    assert formatting_problems(bad)
+
+
+@pytest.mark.parametrize(
+    "good",
+    [
+        '<span data-nutrient="kcal">{{ n.kcal|calories }}</span>',
+        '<span data-nutrient="fat">{{ n.fat|grams }}</span>',
+        "<p>{{ week_start|week }}</p>",
+        "<p>{{ card.cook_minutes|minutes }}</p>",
+        "<p>Saved {{ current.created_at|day }}</p>",
+        "<li>{{ quantity|amount(unit) }}</li>",
+        "<p>Serves {{ recipe.servings }}</p>",  # a plain count is not formatted
+        "{# round and strftime in a comment #}<p>x</p>",
+    ],
+)
+def test_formatting_checker_allows(good: str) -> None:
+    assert formatting_problems(good) == []
+
+
+NUMBER = re.compile(r"-?\d+(?:\.\d)?")
+
+
+def test_rendered_numbers_and_dates_have_one_format(site: dict[str, str]) -> None:
+    seen = 0
+    for label, body in site.items():
+        root = tree(body)
+        for node in find(root, "span"):
+            kind = node.attrs.get("data-nutrient")
+            if kind is None:
+                continue
+            seen += 1
+            pattern = r"\d+" if kind == "kcal" else r"\d+\.\d"
+            assert re.fullmatch(pattern, node.text), (label, kind, node.text)
+        words = " ".join(text_nodes(root))
+        assert not re.search(r"\d{4}-\d{2}-\d{2}", words), label  # no ISO date or stamp
+        assert not re.search(r"\bUTC\b", words), label
+        for found in re.findall(r"Week of (\S+ \S+ \S+)", words):
+            assert re.fullmatch(r"[A-Z][a-z]{2} \d{1,2} [A-Z][a-z]{2}", found), (label, found)
+    assert seen > 100
+
+
+def test_week_label_reads_mon_2_nov(site: dict[str, str]) -> None:
+    # THURSDAY is 2026-10-29; the week starts on Monday 2 Nov.
+    for label in ("/plan (open)", "/grocery", "/recipes"):
+        assert "Week of Mon 2 Nov" in " ".join(text_nodes(tree(site[label]))), label
+
+
+def test_number_cells_are_tabular_and_aligned() -> None:
+    css = read_css()
+    covered: set[str] = set()
+    for sels, decls in rules(css):
+        if decls.get("font-variant-numeric") == "tabular-nums":
+            covered.update(sels)
+    for selector in ("[data-nutrient]", ".strip dd", ".pickbar-count", ".amount", ".need"):
+        assert selector in covered, selector
+    strip = next(d for sels, d in rules(css) if ".strip div" in sels)
+    assert strip["text-align"] == "right"
+    amount = next(d for sels, d in rules(css) if ".amount" in sels and "text-align" in d)
+    assert amount["text-align"] == "right"
+
+
+# --- plain words (#267, ADR 0035 Decision 9, AC-41) -----------------------------------------
+
+# Whole words, case-insensitive, with the stem rule: "Generating" and "regenerated" are
+# caught, "general" is not (a stem ends where the word's own letters stop matching).
+BANNED = [
+    r"kcal",
+    r"generat\w*",
+    r"regenerat\w*",
+    r"unpick\w*",
+    r"set limits",
+    r"seamless\w*",
+    r"effortless\w*",
+    r"unlock\w*",
+    r"supercharge\w*",
+    r"elevat\w*",
+    r"cutting-edge",
+    r"game-changing",
+    r"welcome\w*",
+    r"hello",
+    r"good morning",
+    r"something went wrong",
+    r"error\w*",
+    r"invalid\w*",
+]
+BANNED_WORDS = re.compile(r"(?<![\w-])(?:" + "|".join(BANNED) + r")(?![\w-])", re.I)
+
+
+def banned_in(text: str) -> list[str]:
+    return [m[0] for m in BANNED_WORDS.finditer(text)]
+
+
+def words_of_page(body: str) -> str:
+    """What a visitor sees or hears on a rendered page: text nodes and the kept attributes."""
+    root = tree(body)
+    parts = [d for n in [root, *root.walk()] if n.tag not in ("script", "style") for d in n.data]
+    for n in root.walk():
+        parts.extend(
+            str(n.attrs[name])
+            for name in ("aria-label", "alt", "title", "placeholder")
+            if n.attrs.get(name)
+        )
+    return " ".join(p for p in parts if p and p.strip())
+
+
+def messages_strings() -> list[str]:
+    """Every string literal in messages.py, apart from docstrings."""
+    import ast
+
+    module = ast.parse((ROOT / "src" / "mealplanner" / "web" / "messages.py").read_text())
+    docstrings = {
+        id(node.body[0].value)
+        for node in ast.walk(module)
+        if isinstance(node, ast.Module | ast.FunctionDef | ast.ClassDef)
+        and node.body
+        and isinstance(node.body[0], ast.Expr)
+        and isinstance(node.body[0].value, ast.Constant)
+    }
+    return [
+        n.value
+        for n in ast.walk(module)
+        if isinstance(n, ast.Constant) and isinstance(n.value, str) and id(n) not in docstrings
+    ]
+
+
+def test_no_banned_words_in_templates() -> None:
+    seen = 0
+    for path in sorted(TEMPLATES.glob("*.html")):
+        seen += 1
+        assert banned_in(template_text(path.read_text())) == [], path.name
+    assert seen >= 15
+
+
+def test_no_banned_words_in_messages() -> None:
+    strings = messages_strings()
+    assert len(strings) > 30
+    for s in strings:
+        assert banned_in(s) == [], s
+    for p in messages.all_problems():
+        assert banned_in(str(p)) == [], p
+
+
+def test_no_banned_words(site: dict[str, str]) -> None:
+    """AC-41: the templates' own text, the error strings and every rendered page."""
+    for label, body in site.items():
+        assert banned_in(words_of_page(body)) == [], label
+
+
+@pytest.mark.parametrize(
+    "bad",
+    [
+        "<span>412 kcal</span>",
+        "<p>Welcome back</p>",
+        "<p>Hello there</p>",
+        "<h1>Good morning</h1>",
+        "<h2>Error</h2>",
+        "<p>Invalid input</p>",
+        "<p>Something went wrong</p>",
+        "<button>Generate options</button>",
+        "<p>Generating can take a minute</p>",
+        "<button>Regenerate</button>",
+        '<button aria-label="Unpick {{ name }}">Remove pick</button>',
+        "<button>Set limits</button>",
+        "<p>Unlock your week, seamlessly</p>",
+        "<li>Stir well; the sauce is regenerated as it cooks.</li>",  # a model-written step
+        "<p>3 errors</p>",
+    ],
+)
+def test_banned_words_checker_refuses(bad: str) -> None:
+    assert banned_in(template_text(bad)) or banned_in(words_of_page(bad))
+
+
+@pytest.mark.parametrize(
+    "good",
+    [
+        '<button class="unpick">Remove pick</button>',
+        '<div class="error-summary" id="error-1">Nothing was saved.</div>',
+        "{# Generate the cards #}<p>ok</p>",
+        "<p>{{ kcal }} {% if generate %}x{% endif %}</p>",
+        "<p>A general plan</p>",
+        "<p>Calories</p>",
+        '<a href="/plan/generate" class="generate">Find meals</a>',
+    ],
+)
+def test_banned_words_checker_allows(good: str) -> None:
+    assert banned_in(template_text(good)) == []
+    if "{#" not in good and "{{" not in good:
+        assert banned_in(words_of_page(good)) == []
+
+
+def test_banned_words_checker_reads_what_a_user_sees() -> None:
+    # A class and an href are never read; an aria-label is.
+    assert banned_in(template_text('<button class="regenerate" data-x="kcal">Make</button>')) == []
+    assert banned_in(words_of_page('<button class="unpick">Remove pick</button>')) == []
+    assert banned_in(words_of_page('<img alt="kcal chart" src="/x.png">')) == ["kcal"]
+    assert (
+        banned_in(words_of_page("<p>one</p><script>generate()</script>")) == []
+    )  # code, not words
+
+
+COPY = {
+    "/plan (generate failed)": [
+        "Find meals",
+        "Finding meals can take a minute. Stay on this page.",
+        "Why some meals were left out",
+    ],
+    "/plan (open)": ["Calories", "Protein", "Carbs", "Fat", "Change limit"],
+    "/plan (unavailable cards)": ["Remove pick", "Remove it to confirm."],
+    "/recipes": ["Make a new recipe", "Calories"],
+    "/recipes/{id}": ["Make a new recipe", "Calories"],
+    "/profile": ["Don't repeat for (weeks)"],
+    "/profile/edit": ["Don't repeat for (weeks)"],
+}
+
+
+def test_copy_list_applied(site: dict[str, str]) -> None:
+    """Each "Becomes" string of ADR 0035 Decision 9 is on its page, in the right state."""
+    for label, wanted in COPY.items():
+        words = re.sub(r"\s+", " ", words_of_page(site[label]))
+        for phrase in wanted:
+            assert phrase in words, (label, phrase)
+
+
+# --- errors say what failed and what to do, beside the source (#267, AC-42) -----------------
+
+FIX_VERBS = "Check|Tap|Reload|Lower|Raise|Choose|Go|Try|Set|Remove|Confirm|Reopen|Type|Pick"
+
+
+def test_every_problem_has_a_fix() -> None:
+    found = messages.all_problems()
+    assert len(found) >= 25
+    for p in found:
+        assert p.text.strip(), p
+        assert p.fix.strip(), p
+        assert p.text.endswith("."), p
+        assert p.fix.endswith("."), p
+        assert re.match(rf"(?:{FIX_VERBS})\b", p.fix), p
+
+
+def test_all_problems_lists_every_problem_constant() -> None:
+    listed = {id(p) for p in messages.all_problems()}
+    for name, value in vars(messages).items():
+        if isinstance(value, messages.Problem):
+            assert id(value) in listed, name
+        if (
+            isinstance(value, dict)
+            and value
+            and all(isinstance(v, messages.Problem) for v in value.values())
+        ):
+            assert all(id(v) in listed for v in value.values()), name
+
+
+def test_grocery_save_messages_are_exact() -> None:
+    """The two messages #249 renders (ADR 0035 Decision 10)."""
+    assert str(messages.GROCERY_NOT_SAVED_OFFLINE) == (
+        "Not saved. Check your connection, then tap to try again."
+    )
+    assert (
+        messages.Problem("Not saved. This week's list changed.", "Reload the page.")
+        == messages.GROCERY_NOT_SAVED_CHANGED
+    )
+
+
+def test_macro_draws_text_in_bold_then_the_fix() -> None:
+    from mealplanner.web.routes import templates
+
+    macro = vars(templates.env.get_template("_problem.html").module)["problem"]
+    out = str(macro(messages.Problem("Couldn't do it.", "Tap again."), "x-problem"))
+    assert (
+        out
+        == '<p class="problem" id="x-problem"><strong>Couldn&#39;t do it.</strong> Tap again.</p>'
+    )
+    assert "svg" not in out  # no icon: ADR 0035 Decision 16 has no warning sign
+
+
+ALLOWED_IN_ALERT = ("Set up your profile", "Why some meals were left out")
+ERROR_BLOCK = re.compile(r'<div class="[^"]*\berror-summary\b[^"]*"[^>]*>(.*?)</div>', re.S)
+
+
+def test_no_template_writes_error_text() -> None:
+    """The words of an error live in messages.py; a template only places the macro."""
+    seen = 0
+    for path in sorted(TEMPLATES.glob("*.html")):
+        source = path.read_text()
+        for block in ERROR_BLOCK.findall(source):
+            seen += 1
+            assert "problem(" in block, (path.name, block)
+            left = re.sub(r"\s+", " ", template_text(block)).strip()
+            for allowed in ALLOWED_IN_ALERT:
+                left = left.replace(allowed, "")
+            assert left.strip() == "", (path.name, left)
+        assert "field-error" not in source, path.name  # the old per-field wording is gone
+    assert seen >= 8
+
+
+def test_errors_render_through_the_macro(site: dict[str, str]) -> None:
+    for label, body in site.items():
+        root = tree(body)
+        alerts = [n for n in root.walk() if n.attrs.get("role") == "alert"]
+        for alert in alerts:
+            assert find_problems(alert), (label, alert.text)
+        for problem in all_problem_nodes(root):
+            kids = [c for c in problem.children if c.tag != "#text"]
+            assert problem.tag == "p", label
+            assert [k.tag for k in kids] == ["strong"], (label, problem.text)
+            assert kids[0].text.endswith("."), (label, problem.text)
+            assert problem.text.endswith("."), (label, problem.text)
+        if label in ERROR_STATES:
+            assert all_problem_nodes(root), label
+        else:
+            # A state with no failure draws no problem, except the "no longer fits" states.
+            for problem in all_problem_nodes(root):
+                assert "no longer fits your profile" in problem.text, (label, problem.text)
+
+
+def all_problem_nodes(root: Node) -> list[Node]:
+    return [n for n in root.walk() if "problem" in n.classes]
+
+
+def find_problems(node: Node) -> list[Node]:
+    return [n for n in node.walk() if "problem" in n.classes]
+
+
+def problems_in(root: Node, ancestor_tag: str, **attrs: str) -> list[Node]:
+    return [
+        p
+        for a in root.walk()
+        if a.tag == ancestor_tag and all(a.attrs.get(k) == v for k, v in attrs.items())
+        for p in find_problems(a)
+    ]
+
+
+def test_error_beside_its_source(site: dict[str, str]) -> None:
+    # A failed Replace: the problem is inside that card, and no other card shows one.
+    root = tree(site["/plan (reroll failed)"])
+    articles = [a for a in find(root, "article") if "option" in a.classes]
+    with_problem = [a for a in articles if find_problems(a)]
+    assert len(with_problem) == 1
+    assert len(all_problem_nodes(root)) == 1
+    (failed,) = with_problem
+    assert "Replace" in " ".join(b.text for b in find(failed, "button"))
+    assert "this meal" in find_problems(failed)[0].text
+
+    # A failed limit: inside that section's header, none in the other.
+    root = tree(site["/plan (limit below picks)"])
+    (lunches,) = [s for s in find(root, "section") if s.attrs.get("id") == "lunches"]
+    (dinners,) = [s for s in find(root, "section") if s.attrs.get("id") == "dinners"]
+    assert len(find_problems(section_header(lunches))) == 1
+    assert find_problems(section_header(dinners)) == []
+    assert len(all_problem_nodes(root)) == 1
+    assert "lunches" in find_problems(lunches)[0].text
+
+    # A profile field error: right after its field.
+    root = tree(site["/profile/edit (field error)"])
+    (field_error,) = [n for n in root.walk() if n.attrs.get("id") == "servings-error"]
+    before = field_error.previous
+    assert before is not None
+    assert before.tag == "input"
+    assert before.attrs.get("id") == "servings"
+    summary = [n for n in root.walk() if "error-summary" in n.classes]
+    assert len(summary) == 1
+    assert [a.attrs["href"] for a in find(summary[0], "a")] == ["#servings"]
+
+    # A failed Find meals: inside the generate form, above its button.
+    root = tree(site["/plan (generate failed)"])
+    (form,) = [f for f in find(root, "form") if f.attrs.get("action") == "/plan/generate"]
+    assert len(find_problems(form)) == 1
+    button = find(form, "button")[-1]
+    order = list(form.walk())
+    assert order.index(find_problems(form)[0]) < order.index(button)
+
+    # A failed Make a new recipe: inside that recipe's section.
+    root = tree(site["/recipes/{id} (make failed)"])
+    (recipe,) = [s for s in find(root, "section") if "recipe-item" in s.classes]
+    assert len(find_problems(recipe)) == 1
+    assert "Make a new recipe" in find_problems(recipe)[0].text
+    assert len(all_problem_nodes(root)) == 1
+
+
+def test_error_states_keep_the_old_recipe_and_options(site: dict[str, str]) -> None:
+    """A failure never wipes what was there: the cards and the old recipe are still shown."""
+    assert find(tree(site["/plan (reroll failed)"]), "article")
+    assert 'class="recipe"' in site["/recipes/{id} (make failed)"]
+    assert 'class="option' not in site["/plan (generate failed)"]
+
+
+def test_limit_below_picks_uses_the_singular_for_one_pick() -> None:
+    assert "picked 1 lunch," in messages.limit_below_picks("lunches", 1).text
+    assert "picked 1 dinner," in messages.limit_below_picks("dinners", 1).text
+    assert "picked 3 lunches," in messages.limit_below_picks("lunches", 3).text

@@ -1,7 +1,8 @@
 {% extends "base.html" %}
 {% set tab = "profile" %}
 {% block title %}Edit your profile{% endblock %}
-{% macro error(name) %}{% if errors.get(name) %}<p class="field-error" id="{{ name }}-error">{{ errors[name] }}</p>{% endif %}{% endmacro %}
+{% from "_problem.html" import problem %}
+{% macro error(name) %}{% if errors.get(name) %}{{ problem(errors[name], name ~ "-error") }}{% endif %}{% endmacro %}
 {% macro invalid(name) %}{% if errors.get(name) %} aria-invalid="true" aria-describedby="{{ name }}-error"{% endif %}{% endmacro %}
 {% macro checkboxes(terms) %}
 {% for term in terms %}
@@ -16,9 +17,9 @@
 {{ title_block("Edit your profile") }}
 {% if errors %}
 <div class="card error-summary" role="alert">
-  <p><strong>Please fix the errors below. Nothing was saved.</strong></p>
+  {{ problem(summary) }}
   <ul>
-    {% for message in errors.values() %}<li>{{ message }}</li>{% endfor %}
+    {% for name, p in errors.items() %}<li><a href="#{{ name ~ '-error' if name in ('exclusions', 'form') else name }}">{{ p.text }}</a></li>{% endfor %}
   </ul>
 </div>
 {% endif %}
@@ -51,7 +52,7 @@
     {{ error("skill") }}
   </div>
   <div class="field">
-    <label for="repeat_after_weeks">Repeat after weeks</label>
+    <label for="repeat_after_weeks">Don't repeat for (weeks)</label>
     <input type="number" id="repeat_after_weeks" name="repeat_after_weeks" min="0" max="12" step="1" inputmode="numeric" value="{{ values.repeat_after_weeks }}"{{ invalid("repeat_after_weeks") }}>
     {{ error("repeat_after_weeks") }}
   </div>

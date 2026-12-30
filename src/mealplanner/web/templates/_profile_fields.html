@@ -6,10 +6,10 @@
   <dt>Servings</dt>
   <dd>{{ p.servings }}</dd>
   <dt>Max cook time</dt>
-  <dd>{{ p.max_cook_minutes }} minutes</dd>
+  <dd>{{ p.max_cook_minutes|minutes }}</dd>
   <dt>Cooking skill</dt>
   <dd>{{ p.skill }}</dd>
-  <dt>Repeat after weeks</dt>
+  <dt>Don't repeat for (weeks)</dt>
   <dd>{{ p.repeat_after_weeks }}</dd>
   <dt>Preferences</dt>
   <dd class="preserve">{{ p.preferences if p.preferences else "None" }}</dd>

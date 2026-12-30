@@ -19,6 +19,7 @@ from mealplanner.planning.generate import generate_slate
 from mealplanner.planning.week import week_start_for
 from mealplanner.profile.models import DEFAULT_PROFILE
 from mealplanner.profile.store import save_profile
+from mealplanner.web import messages
 from tests.web.plan_support import (
     CAT,
     OWNER,
@@ -27,6 +28,7 @@ from tests.web.plan_support import (
     db,
     option,
     plain_batch,
+    shown,
     without_tabbar,
 )
 from tests.web.test_plan_selection import DAY_NAMES
@@ -246,10 +248,8 @@ def test_grocery_page_unavailable(make: Make, tmp_path: Path) -> None:
         conn.close()
     body = client.get("/grocery").text
     flat = text(body)
-    assert (
-        "A meal in this week's plan no longer fits your profile. Reopen the week to change it."
-        in (flat.replace("&#39;", "'"))
-    )
+    assert shown(messages.PLANNED_MEAL_NO_LONGER_FITS) in body
+    assert "A planned meal no longer fits your profile." in flat
     assert 'href="/plan"' in body
     assert 'class="item"' not in body
     assert '<div class="card">' in body

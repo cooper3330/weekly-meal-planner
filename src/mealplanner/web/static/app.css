@@ -472,8 +472,15 @@ input[type="checkbox"] {
 
 /* A field error sits under its field; the summary is a card marked by its red text and its
    heading, with no line. */
-.field-error {
+.field-error,
+.problem {
   color: var(--danger);
+}
+
+/* An error is what failed in bold, then what to do (AC-42): the words, not the colour, carry
+   it. It has no icon. */
+.problem {
+  margin: 0;
 }
 
 .error-summary {
@@ -617,6 +624,18 @@ details > * + * {
   background: var(--tile-5);
 }
 
+/* Numbers are tabular so digits line up (AC-40), and right-aligned in the strip, the pick
+   bar totals and the grocery amounts. */
+[data-nutrient],
+.strip dd,
+.pickbar-count,
+.amount,
+.need,
+.buy,
+.meta dd {
+  font-variant-numeric: tabular-nums;
+}
+
 /* The nutrition strip: four equal columns, the value above its label. */
 .strip {
   display: grid;
@@ -628,6 +647,7 @@ details > * + * {
   display: flex;
   flex-direction: column-reverse;
   min-width: 0;
+  text-align: right;
 }
 
 .strip dd {

@@ -1,5 +1,5 @@
 {
-  "proves": [{"issue": 234, "criteria": ["AC-1"]}],
+  "proves": [{"issue": 234, "criteria": ["AC-1", "AC-42"]}],
   "mode": "demo",
   "scenario": "profile",
   "viewport": "360x640",
@@ -9,7 +9,8 @@
     {"click": {"role": "link", "name": "Edit"}},
     {"fill": {"label": "Servings", "value": "0"}},
     {"click": {"role": "button", "name": "Save profile"}, "expect_status": 400},
-    {"expect_text": "Please fix the errors below. Nothing was saved."},
-    {"expect_text": "Servings must be a whole number from 1 to 12.", "shows": "AC-1"}
+    {"expect_text": "Nothing was saved. Check the fields below, then tap Save profile again.", "shows": "AC-1"},
+    {"click": {"role": "link", "name": "Servings isn't a whole number from 1 to 12."}},
+    {"expect_text": "Servings isn't a whole number from 1 to 12. Type a number from 1 to 12.", "shows": "AC-42"}
   ]
 }

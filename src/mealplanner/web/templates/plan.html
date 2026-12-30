@@ -5,19 +5,13 @@
 {% block bars %}{% if has_profile and has_slate and not confirmed %}{% include "_pick_bar.html" %}{% endif %}{% endblock %}
 {% block content %}
 {% from "_title.html" import title_block %}
-{{ title_block("This week's options", week_label if has_profile else None) }}
-{% if error %}
+{% from "_problem.html" import problem %}
+{{ title_block("This week's options", (week_start|week) if has_profile else None) }}
+{# An error with nothing to sit beside shows at the top; the generate form holds its own. #}
+{% if error and not (has_profile and not has_slate) %}
 <div class="card error-summary" role="alert">
-  <p>{{ error }}</p>
+  {{ problem(error) }}
   {% if profile_link %}<p><a class="button primary" href="/profile">Set up your profile</a></p>{% endif %}
-  {% if reasons %}
-  <details>
-    <summary>Why options were rejected</summary>
-    <ul>
-      {% for reason in reasons %}<li>{{ reason }}</li>{% endfor %}
-    </ul>
-  </details>
-  {% endif %}
 </div>
 {% endif %}
 {% if not has_profile %}
@@ -33,7 +27,7 @@
 <p><a class="button tonal" href="/recipes">This week's recipes</a></p>
 {% if confirmed_unavailable %}
 <div class="card error-summary" role="alert">
-  <p>A meal in this plan no longer fits your profile. Reopen the plan to change it.</p>
+  {{ problem(no_fit_problem) }}
 </div>
 {% endif %}
 {% if (sections | map(attribute="cards") | map("length") | sum) == 0 %}
@@ -47,7 +41,7 @@
 {% include "_selection_summary.html" %}
 <form method="post" action="/plan/confirm">
   <button type="submit" class="button tonal confirm"{% if has_unavailable_pick %} disabled{% endif %}>Confirm this week's picks</button>
-  {% if has_unavailable_pick %}<span class="hint">A picked meal no longer fits your profile. Unpick it to confirm.</span>{% endif %}
+  {% if has_unavailable_pick %}{{ problem(confirm_blocked) }}{% endif %}
 </form>
 {% endif %}
 <p class="meta">Numbers are per serving. Recipes are written for {{ servings }} servings.{% if has_recipe_buttons %} Show recipe can take a moment.{% endif %}</p>
@@ -70,18 +64,18 @@
       <div class="field">
         <label for="{{ section.limit_field }}">{{ section.heading }} limit</label>
         <input id="{{ section.limit_field }}" name="{{ section.limit_field }}" type="number" inputmode="numeric"
-               min="{{ min_limit }}" max="{{ max_limit }}" step="1" value="{{ section.limit_value }}" required>
+               min="{{ min_limit }}" max="{{ max_limit }}" step="1" value="{{ section.limit_value }}"{% if section.limit_problem %} aria-invalid="true" aria-describedby="{{ section.limit_field }}-problem"{% endif %} required>
       </div>
       <input type="hidden" name="{{ section.other_field }}" value="{{ section.other_value }}">
       <button type="submit" class="button tonal set-limits">Change limit<span class="visually-hidden"> for {{ section.noun }}</span></button>
     </form>
+    {% if section.limit_problem %}
+    <div class="card error-summary" role="alert">
+      {{ problem(section.limit_problem, section.limit_field ~ "-problem") }}
+    </div>
+    {% endif %}
     {% endif %}
   </div>
-  {% if section.limit_error %}
-  <div class="card error-summary" role="alert">
-    <p>{{ section.limit_error }}</p>
-  </div>
-  {% endif %}
   {% for card in section.cards %}
   {% include "_option_card.html" %}
   {% endfor %}
@@ -100,8 +94,21 @@
     <input id="dinner_count" name="dinner_count" type="number" inputmode="numeric"
            min="{{ min_count }}" max="{{ max_count }}" step="1" value="{{ dinner_count }}" required>
   </div>
-  <p class="hint">Generating can take a minute. Stay on this page.</p>
-  <button type="submit" class="button primary generate">Generate options</button>
+  <p class="hint">Finding meals can take a minute. Stay on this page.</p>
+  {% if error %}
+  <div class="card error-summary" role="alert">
+    {{ problem(error) }}
+    {% if reasons %}
+    <details>
+      <summary>Why some meals were left out</summary>
+      <ul>
+        {% for reason in reasons %}<li>{{ reason }}</li>{% endfor %}
+      </ul>
+    </details>
+    {% endif %}
+  </div>
+  {% endif %}
+  <button type="submit" class="button primary generate">Find meals</button>
 </form>
 {% endif %}
 {% endif %}

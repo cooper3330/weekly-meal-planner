@@ -7,7 +7,7 @@
 {% if entries %}
 <ul class="plain">
   {% for e in entries %}
-  <li><div class="row card"><a class="button text" href="/profile/history/{{ e.version }}">Version {{ e.version }}</a><span>saved {{ e.saved }}{% if e.is_current %} (current){% endif %}</span></div></li>
+  <li><div class="row card"><a class="button text" href="/profile/history/{{ e.version }}">Version {{ e.version }}</a><span>saved {{ e.saved|saved_at }}{% if e.is_current %} (current){% endif %}</span></div></li>
   {% endfor %}
 </ul>
 {% else %}

@@ -1,0 +1,73 @@
+{
+  "proves": [
+    {
+      "issue": 234,
+      "criteria": [
+        "AC-41"
+      ]
+    }
+  ],
+  "mode": "demo",
+  "scenario": "open_week",
+  "viewport": "360x640",
+  "steps": [
+    {
+      "goto": "/profile/edit"
+    },
+    {
+      "click": {
+        "role": "checkbox",
+        "name": "Fish Finned fish such as cod, salmon, bass, tuna and anchovy, and fish sauce"
+      }
+    },
+    {
+      "click": {
+        "role": "button",
+        "name": "Save profile"
+      }
+    },
+    {
+      "goto": "/plan"
+    },
+    {
+      "expect_text": "This option no longer fits your profile"
+    },
+    {
+      "press": "Shift+Tab"
+    },
+    {
+      "press": "Shift+Tab"
+    },
+    {
+      "press": "Shift+Tab"
+    },
+    {
+      "press": "Shift+Tab"
+    },
+    {
+      "press": "Shift+Tab"
+    },
+    {
+      "press": "Shift+Tab"
+    },
+    {
+      "press": "Shift+Tab"
+    },
+    {
+      "press": "Shift+Tab"
+    },
+    {
+      "press": "Shift+Tab"
+    },
+    {
+      "press": "Shift+Tab"
+    },
+    {
+      "expect": {
+        "role": "button",
+        "name": "Remove pick unavailable option 3"
+      },
+      "shows": "AC-41"
+    }
+  ]
+}

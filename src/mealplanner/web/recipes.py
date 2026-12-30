@@ -19,7 +19,6 @@ from mealplanner.llm.errors import LLMConfigError, LLMOutputError, LLMUnavailabl
 from mealplanner.nutrition.catalog import Catalog
 from mealplanner.planning.errors import OptionUnavailableError, ProfileRequiredError
 from mealplanner.planning.week import week_start_for
-from mealplanner.recipes.display import format_amount
 from mealplanner.recipes.errors import (
     MealNoLongerFitsError,
     RecipeGenerationError,
@@ -44,9 +43,11 @@ from mealplanner.recipes.service import (
     preview_recipe,
     regenerate_recipe,
 )
+from mealplanner.web import messages
 from mealplanner.web.auth import current_user_id
 from mealplanner.web.deps import get_catalog, get_db, get_llm_client, get_now
-from mealplanner.web.plan import OUTPUT_INVALID, UNAVAILABLE, _nutrition, _today, _week_label
+from mealplanner.web.messages import Problem
+from mealplanner.web.plan import _nutrition, _today
 from mealplanner.web.routes import templates
 
 router = APIRouter()
@@ -62,35 +63,30 @@ NOT_FOUND = PlainTextResponse("Recipe not found.", status_code=404)
 
 
 @dataclass(frozen=True)
-class Problem:
+class Failure:
     status: int
-    message: str
+    problem: Problem
 
 
-def _could_not_write(meal_name: str) -> str:
-    return f"Could not write a recipe for {meal_name} that fits your profile. Try again."
+def _failure(what: str, cause: type[Exception] | Exception, meal_name: str, again: str) -> Failure:
+    """The status and the problem for a failed generation. Never carries model text.
 
-
-def _problem(what: str, cause: type[Exception] | Exception, meal_name: str) -> Problem:
-    """The status and plain message for a failed generation. Never carries model text.
-
-    Takes an error instance (regenerate) or its class (generate's report). The wording of
-    ``/plan`` is reused for the model errors.
+    Takes an error instance (make a new recipe) or its class (generate's report). ``again`` is
+    the button to tap. The words are in ``messages.py``.
     """
     kind = cause if isinstance(cause, type) else type(cause)
+    action = f"write the recipe for {meal_name}" if meal_name else "write the recipe"
     if issubclass(kind, LLMConfigError):
-        # The client's own message says what to fix (not set up, not signed in, ...).
-        text = str(cause) if isinstance(cause, Exception) else UNAVAILABLE
-        logger.warning("%s failed: LLMConfigError: %s", what, text)
-        return Problem(503, text)
+        logger.warning("%s failed: LLMConfigError: %s", what, cause)
+        return Failure(503, messages.model_unreachable(action, again))
     if issubclass(kind, LLMOutputError):
         logger.warning("%s failed: LLMOutputError (invalid model output)", what)
-        return Problem(502, OUTPUT_INVALID)
+        return Failure(502, messages.model_unusable(action, again))
     if issubclass(kind, RecipeGenerationError):
         logger.warning("%s failed: no recipe passed the checks for a meal", what)
-        return Problem(502, _could_not_write(meal_name))
+        return Failure(502, messages.recipe_not_written(meal_name, again))
     logger.warning("%s failed: %s", what, kind.__name__)
-    return Problem(503, UNAVAILABLE)
+    return Failure(503, messages.model_unavailable(action, again))
 
 
 def _recipe_view(recipe: Recipe) -> dict[str, Any]:
@@ -102,7 +98,8 @@ def _recipe_view(recipe: Recipe) -> dict[str, Any]:
         "cook_minutes": recipe.cook_minutes,
         "total_minutes": recipe.total_minutes,
         "ingredients": [
-            f"{format_amount(i.quantity)} {i.unit.value} {i.name}" for i in recipe.ingredients
+            {"quantity": i.quantity, "unit": i.unit.value, "name": i.name}
+            for i in recipe.ingredients
         ],
         "steps": [s.text for s in recipe.steps],
         "nutrition": _nutrition(recipe.nutrition),
@@ -131,15 +128,18 @@ def _render_list(
     now: datetime,
     *,
     status_code: int = 200,
-    errors: list[str] | None = None,
+    errors: list[Problem] | None = None,
 ) -> HTMLResponse:
+    """``errors`` sit by the "Get recipes" form. A failed "Make a new recipe" is shown on that
+    recipe's own page (``_render_one``), beside the recipe."""
     week_start = week_start_for(_today(now))
     context: dict[str, Any] = {
-        "week_label": _week_label(week_start),
+        "week_start": week_start,
         "errors": errors or [],
         "state": "ready",
         "items": [],
         "missing": 0,
+        "no_fit_problem": messages.PLANNED_MEAL_NO_LONGER_FITS,
     }
     try:
         view = load_recipes_view(conn, catalog, user_id, week_start)
@@ -167,12 +167,13 @@ def _render_one(
     option_id: int,
     *,
     status_code: int = 200,
-    errors: list[str] | None = None,
+    problem: Problem | None = None,
 ) -> Response:
     week_start = week_start_for(_today(now))
     context: dict[str, Any] = {
-        "week_label": _week_label(week_start),
-        "errors": errors or [],
+        "week_start": week_start,
+        "item_problem": problem,
+        "no_fit_problem": messages.PLANNED_MEAL_NO_LONGER_FITS,
         "state": "ready",
         "item": None,
     }
@@ -208,25 +209,29 @@ async def generate_recipes(
         return _render_list(request, conn, catalog, user_id, now, status_code=409)
     except LLMConfigError as e:
         # Raised for the whole run; recipes saved before it are shown from the store.
-        problem = _problem("recipe generation", e, "")
+        failure = _failure("recipe generation", e, "", "Get recipes")
         return _render_list(
             request,
             conn,
             catalog,
             user_id,
             now,
-            status_code=problem.status,
-            errors=[problem.message],
+            status_code=failure.status,
+            errors=[failure.problem],
         )
     if not report.failed:
         return RedirectResponse("/recipes", status_code=303)
-    problems = [(f, _problem("recipe generation", f.cause, f.meal_name)) for f in report.failed]
-    messages = [
-        p.message if issubclass(f.cause, RecipeGenerationError) else f"{f.meal_name}: {p.message}"
-        for f, p in problems
+    failures = [
+        _failure("recipe generation", f.cause, f.meal_name, "Get recipes") for f in report.failed
     ]
     return _render_list(
-        request, conn, catalog, user_id, now, status_code=problems[0][1].status, errors=messages
+        request,
+        conn,
+        catalog,
+        user_id,
+        now,
+        status_code=failures[0].status,
+        errors=[f.problem for f in failures],
     )
 
 
@@ -260,7 +265,7 @@ async def regenerate(
         return _render_one(request, conn, catalog, user_id, now, option_id, status_code=409)
     except (RecipeGenerationError, LLMOutputError, LLMUnavailableError, LLMConfigError) as e:
         name = e.meal_name if isinstance(e, RecipeGenerationError) else ""
-        problem = _problem("recipe regeneration", e, name)
+        failure = _failure("recipe regeneration", e, name, "Make a new recipe")
         return _render_one(
             request,
             conn,
@@ -268,8 +273,8 @@ async def regenerate(
             user_id,
             now,
             option_id,
-            status_code=problem.status,
-            errors=[problem.message],
+            status_code=failure.status,
+            problem=failure.problem,
         )
     return RedirectResponse(f"/recipes/{option_id}", status_code=303)
 
@@ -286,12 +291,13 @@ def _render_preview(
     option_id: int,
     *,
     status_code: int = 200,
-    errors: list[str] | None = None,
+    problem: Problem | None = None,
 ) -> Response:
     week_start = week_start_for(_today(now))
     context: dict[str, Any] = {
-        "week_label": _week_label(week_start),
-        "errors": errors or [],
+        "week_start": week_start,
+        "item_problem": problem,
+        "preview_no_fit": messages.PREVIEW_NO_LONGER_FITS,
         "option_id": option_id,
         "item": None,
         "unavailable": False,
@@ -341,7 +347,7 @@ async def show_preview(
         return _render_preview(request, conn, catalog, user_id, now, option_id)
     except (RecipeGenerationError, LLMOutputError, LLMUnavailableError, LLMConfigError) as e:
         name = e.meal_name if isinstance(e, RecipeGenerationError) else ""
-        problem = _problem("recipe preview", e, name)
+        failure = _failure("recipe preview", e, name, "Show recipe")
         return _render_preview(
             request,
             conn,
@@ -349,7 +355,7 @@ async def show_preview(
             user_id,
             now,
             option_id,
-            status_code=problem.status,
-            errors=[problem.message],
+            status_code=failure.status,
+            problem=failure.problem,
         )
     return RedirectResponse(f"/plan/options/{option_id}/recipe", status_code=303)

@@ -19,8 +19,9 @@ from mealplanner.planning.selection import get_confirmed_plan
 from mealplanner.planning.week import week_start_for
 from mealplanner.profile.models import DEFAULT_PROFILE
 from mealplanner.profile.store import save_profile
-from mealplanner.recipes.display import format_amount
-from tests.web.plan_support import CAT, OWNER, ROOT, db, plain_batch, without_tabbar
+from mealplanner.web import format as fmt
+from mealplanner.web import messages
+from tests.web.plan_support import CAT, OWNER, ROOT, db, plain_batch, shown, without_tabbar
 from tests.web.test_plan_selection import DAY_NAMES, FORBIDDEN
 
 THURSDAY = datetime(2026, 10, 29, 12, 0, 0, tzinfo=UTC)
@@ -203,7 +204,7 @@ def test_ingredients_match_meal(make: Make, tmp_path: Path) -> None:
     generate(client)
     meal = planned(tmp_path)[0]
     expected = [
-        f"{format_amount(line.quantity)} {line.unit.value} {CAT.get(line.ingredient_id).name}"
+        f"{fmt.amount(line.quantity, line.unit.value)} {CAT.get(line.ingredient_id).name}"
         for line in meal.draft.ingredients
     ]
     assert li_texts(client.get(f"/recipes/{meal.option_id}").text, "ingredients") == expected
@@ -245,8 +246,9 @@ def test_invalid_output_never_shown(make: Make, tmp_path: Path) -> None:
     set_llm(client, [JUNK, JUNK, JUNK, steps_payload(second, "bravo")])
     r = client.post("/recipes/generate", follow_redirects=False)
     assert r.status_code == 502
-    assert f"{first.draft.name}: The meal planner returned something invalid. Try again." in text(
-        r.text
+    assert (
+        shown(messages.model_unusable(f"write the recipe for {first.draft.name}", "Get recipes"))
+        in r.text
     )
     assert "SECRETJUNK" not in r.text
     assert "bravo" in client.get(f"/recipes/{second.option_id}").text
@@ -276,10 +278,7 @@ def test_excluded_never_shown(make: Make, tmp_path: Path) -> None:
     set_llm(client, drafts)
     r = client.post("/recipes/generate", follow_redirects=False)
     assert r.status_code == 502
-    assert (
-        f"Could not write a recipe for {meal.draft.name} that fits your profile. Try again."
-        in text(r.text)
-    )
+    assert shown(messages.recipe_not_written(meal.draft.name, "Get recipes")) in r.text
     assert "peanut" not in r.text.lower()
     assert "peanut" not in client.get("/recipes").text.lower()
     assert "peanut" not in client.get(f"/recipes/{meal.option_id}").text.lower()
@@ -312,7 +311,7 @@ def test_regenerate_failure_keeps_old(make: Make, tmp_path: Path) -> None:
     set_llm(client, [JUNK, JUNK, JUNK])
     r = client.post(f"/recipes/{b.option_id}/regenerate", follow_redirects=False)
     assert r.status_code == 502
-    assert "The meal planner returned something invalid. Try again." in text(r.text)
+    assert shown(messages.model_unusable("write the recipe", "Make a new recipe")) in r.text
     assert "bravo style" in r.text  # B's old steps
     assert "SECRETJUNK" not in r.text
     assert "bravo style" in client.get(f"/recipes/{b.option_id}").text
@@ -325,11 +324,13 @@ def test_regenerate_unavailable_and_config_errors(make: Make, tmp_path: Path) ->
     set_llm(client, [LLMUnavailableError("down")])
     r = client.post(f"/recipes/{a.option_id}/regenerate", follow_redirects=False)
     assert r.status_code == 503
-    assert "The meal planner is unavailable. Try again in a minute." in text(r.text)
+    action = "write the recipe"
+    assert shown(messages.model_unavailable(action, "Make a new recipe")) in r.text
     set_llm(client, [LLMConfigError("Sign in to claude first.")])
     r = client.post(f"/recipes/{a.option_id}/regenerate", follow_redirects=False)
     assert r.status_code == 503
-    assert "Sign in to claude first." in text(r.text)
+    assert shown(messages.model_unreachable(action, "Make a new recipe")) in r.text
+    assert "Sign in to claude first." not in r.text  # the client's sentence is logged, not shown
     assert "alpha style" in r.text
 
 
@@ -340,14 +341,16 @@ def test_generate_unavailable_and_config(make: Make, tmp_path: Path) -> None:
     set_llm(client, [steps_payload(a, "alpha"), LLMUnavailableError("down")])
     r = client.post("/recipes/generate", follow_redirects=False)
     assert r.status_code == 503
-    assert f"{b.draft.name}: The meal planner is unavailable. Try again in a minute." in text(
-        r.text
+    assert (
+        shown(messages.model_unavailable(f"write the recipe for {b.draft.name}", "Get recipes"))
+        in r.text
     )
     assert "alpha style" in r.text  # the stored recipe is still shown
     set_llm(client, [LLMConfigError("Bridge not set up.")])
     r = client.post("/recipes/generate", follow_redirects=False)
     assert r.status_code == 503
-    assert "Bridge not set up." in text(r.text)
+    assert shown(messages.model_unreachable("write the recipe", "Get recipes")) in r.text
+    assert "Bridge not set up." not in r.text
 
 
 def test_regenerate_outside_plan_404(make: Make, tmp_path: Path) -> None:
@@ -443,7 +446,7 @@ def test_steps_no_longer_fit(make: Make, tmp_path: Path) -> None:
         conn.close()
     page = client.get("/recipes")
     assert "This recipe no longer fits your profile" in page.text
-    assert "Regenerate" in page.text
+    assert "Make a new recipe" in page.text
     assert "peanut" not in page.text.lower()
     assert "Get everything ready" not in page.text
     one = client.get(f"/recipes/{meal.option_id}")
@@ -487,7 +490,7 @@ def test_scaled_after_servings_change(make: Make, tmp_path: Path) -> None:
     body = client.get(f"/recipes/{meal.option_id}").text
     assert "Serves 4" in text(body)
     expected = [
-        f"{format_amount(line.quantity * 2)} {line.unit.value} {CAT.get(line.ingredient_id).name}"
+        f"{fmt.amount(line.quantity * 2, line.unit.value)} {CAT.get(line.ingredient_id).name}"
         for line in meal.draft.ingredients
     ]
     after = li_texts(body, "ingredients")

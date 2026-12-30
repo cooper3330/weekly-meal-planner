@@ -1,7 +1,7 @@
 """Profile pages: view, edit form, and save (POST-redirect-GET)."""
 
 import sqlite3
-from datetime import UTC, datetime
+from datetime import datetime
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, HTTPException, Request
@@ -16,8 +16,10 @@ from mealplanner.profile.store import (
     list_profile_versions,
     save_profile,
 )
+from mealplanner.web import messages
 from mealplanner.web.auth import current_user_id
 from mealplanner.web.deps import get_db, get_now
+from mealplanner.web.messages import Problem
 from mealplanner.web.routes import templates
 
 router = APIRouter()
@@ -56,7 +58,7 @@ def _submitted_values(form: dict[str, list[str]]) -> dict[str, Any]:
 
 
 def _render_form(
-    request: Request, values: dict[str, Any], errors: dict[str, str], status_code: int = 200
+    request: Request, values: dict[str, Any], errors: dict[str, Problem], status_code: int = 200
 ) -> HTMLResponse:
     return templates.TemplateResponse(
         request,
@@ -64,6 +66,7 @@ def _render_form(
         {
             "values": values,
             "errors": errors,
+            "summary": messages.PROFILE_FORM_SUMMARY,
             "allergens": ALLERGENS,
             "diet_terms": DIET_TERMS,
             "skills": SKILLS,
@@ -73,9 +76,16 @@ def _render_form(
     )
 
 
-def _human_time(stamp: str) -> str:
-    parsed = datetime.strptime(stamp, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=UTC)
-    return parsed.strftime("%Y-%m-%d %H:%M UTC")
+def _problems(fields: dict[str, str]) -> dict[str, Problem]:
+    """One problem per failed field, in the words of ``messages.py``. The parser's own
+    sentences say which fields failed; they are not shown."""
+    found: dict[str, Problem] = {}
+    for name in fields:
+        if name == "preferences":
+            found[name] = messages.preferences_too_long(PREFERENCES_MAX_CHARS)
+        else:
+            found[name] = messages.PROFILE_FIELDS.get(name, messages.PROFILE_FIELDS["form"])
+    return found
 
 
 def _split_exclusions(profile: Profile | None) -> dict[str, Any]:
@@ -98,7 +108,7 @@ async def view_profile(request: Request, user_id: UserId, conn: Conn) -> HTMLRes
 async def profile_history(request: Request, user_id: UserId, conn: Conn) -> HTMLResponse:
     versions = list_profile_versions(conn, user_id)
     entries = [
-        {"version": v.version, "saved": _human_time(v.created_at), "is_current": i == 0}
+        {"version": v.version, "saved": v.created_at, "is_current": i == 0}
         for i, v in enumerate(versions)
     ]
     return templates.TemplateResponse(request, "profile_history.html", {"entries": entries})
@@ -121,7 +131,7 @@ async def profile_version(
         "profile_version.html",
         {
             "version": found,
-            "saved": _human_time(found.created_at),
+            "saved": found.created_at,
             "is_current": found.version == current_version,
             "current_version": current_version,
             **_split_exclusions(found.profile),
@@ -145,6 +155,8 @@ async def save_profile_route(request: Request, user_id: UserId, conn: Conn, now:
             form.setdefault(key, []).append(value)
     result = parse_profile_form(form)
     if isinstance(result, FormErrors):
-        return _render_form(request, _submitted_values(form), result.messages, status_code=400)
+        return _render_form(
+            request, _submitted_values(form), _problems(result.messages), status_code=400
+        )
     save_profile(conn, user_id, result, now=now)
     return RedirectResponse("/profile", status_code=303)

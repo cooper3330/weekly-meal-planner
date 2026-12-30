@@ -189,6 +189,35 @@ def test_big_slate_last_card_buttons_above_bars(big_page: Page) -> None:
     _check_last_card_buttons_clear(big_page)
 
 
+def test_numbers_tabular_and_right_aligned(page: Page) -> None:
+    """AC-40: every nutrient figure is tabular, and the strip's cells line up on the right.
+
+    A cell's right edge is the right edge of its rendered text (a Range over the dd), so a
+    figure that was left-aligned in its column would show a different edge on each card.
+    """
+    found = page.evaluate(
+        """() => {
+          const tabular = [...document.querySelectorAll('[data-nutrient]')]
+            .map((el) => getComputedStyle(el).fontVariantNumeric);
+          const edges = [...document.querySelectorAll('article.option .strip')].map((strip) =>
+            [...strip.querySelectorAll('dd')].map((dd) => {
+              const range = document.createRange();
+              range.selectNodeContents(dd);
+              return range.getBoundingClientRect().right;
+            }));
+          return { tabular, edges };
+        }"""
+    )
+    # Four cards, the pick bar and the summary's two strips: seven strips of four figures.
+    assert len(found["tabular"]) >= 7 * 4
+    assert all("tabular-nums" in v for v in found["tabular"]), set(found["tabular"])
+    edges = found["edges"]
+    assert len(edges) >= 4
+    for column in range(4):
+        right = [card[column] for card in edges]
+        assert max(right) - min(right) <= 1.0, (column, right)
+
+
 def test_one_filled_control_at_360(page: Page) -> None:
     """AC-36: every rendered element is counted, not only those in the viewport."""
     filled = page.evaluate(

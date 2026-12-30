@@ -8,10 +8,18 @@ from pathlib import Path
 from typing import Any
 
 from fastapi.testclient import TestClient
+from markupsafe import escape
 
 from mealplanner.app import DB_FILENAME
 from mealplanner.llm.fake import FakeLLMClient
 from mealplanner.nutrition.catalog import load_catalog
+from mealplanner.web.messages import Problem
+
+
+def shown(problem: Problem) -> str:
+    """How the ``problem`` macro prints a problem (HTML-escaped): the text in bold, then the fix."""
+    return f"<strong>{escape(problem.text)}</strong> {escape(problem.fix)}"
+
 
 ROOT = Path(__file__).resolve().parents[2]
 CAT = load_catalog(ROOT / "tests" / "fixtures" / "catalog" / "planning.csv")

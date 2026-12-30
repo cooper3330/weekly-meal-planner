@@ -52,10 +52,10 @@
         {"role": "heading", "name": "This week's options"},
         {"label": "Lunches"},
         {"label": "Dinners"},
-        {"role": "button", "name": "Generate options"}
+        {"role": "button", "name": "Find meals"}
       ],
       "actions": [
-        {"control": {"role": "button", "name": "Generate options"}, "result": "the week's slate is generated and shown as Lunches and Dinners cards with calories and macros, or the page is shown again with a plain error message and no options"},
+        {"control": {"role": "button", "name": "Find meals"}, "result": "the week's slate is found and shown as Lunches and Dinners cards with Calories and macros, or the page is shown again with the problem and what to do beside the form, and no options"},
         {"control": {"text": "Ingredients"}, "result": "each option card opens its ingredient lines and servings in place"},
         {"control": {"role": "button", "name": "Pick Tomato pasta with spinach"}, "result": "the option is picked: the card shows a tonal Picked button with a check and a green ring (open_week scenario)"},
         {"control": {"role": "button", "name": "Picked Lemon chicken and rice"}, "result": "the pick is removed and the card shows the tonal Pick button again (open_week scenario)"},
@@ -70,7 +70,7 @@
       "implements": [{"issue": 7, "criteria": ["AC-1", "AC-2", "AC-3", "AC-6", "AC-7", "AC-8", "AC-9"]},
         {"issue": 8, "criteria": ["AC-1", "AC-2", "AC-3", "AC-4", "AC-5", "AC-6", "AC-7", "AC-8", "AC-9", "AC-10"]}
       ],
-      "flows": ["wired-slate", "plan-cards", "plan-pick-states", "plan-pick-bar", "plan-last-card", "plan-generate-form", "plan-one-primary", "plan-change-limit", "plan-switch-url"],
+      "flows": ["wired-slate", "plan-cards", "plan-pick-states", "plan-pick-bar", "plan-last-card", "plan-generate-form", "plan-one-primary", "plan-change-limit", "plan-switch-url", "plan-numbers", "plan-error-beside-source", "plan-remove-pick"],
       "sources": [
         "src/mealplanner/web/templates/plan.html",
         "src/mealplanner/web/templates/_option_card.html",

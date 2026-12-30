@@ -6,12 +6,15 @@ from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
+from markupsafe import escape
 
 from mealplanner.app import DB_FILENAME, create_app
 from mealplanner.config import load_settings
 from mealplanner.nutrition.exclusions import ExclusionTerm
 from mealplanner.profile.models import DEFAULT_PROFILE, Profile
 from mealplanner.profile.store import get_current_profile, get_profile_version
+from mealplanner.web import messages
+from tests.web.plan_support import shown
 
 OWNER = {"Tailscale-User-Login": "owner@example.com", "Sec-Fetch-Site": "same-origin"}
 NOW = datetime(2026, 11, 1, 12, 0, 0, tzinfo=UTC)
@@ -97,7 +100,7 @@ def test_create_profile_shown_back_unchanged(client: TestClient, db: sqlite3.Con
     assert "Milk" in page
     assert "Pork" in page
     assert "Version 1" in page
-    assert "2026-11-01T12:00:00Z" in page
+    assert "Saved Sun 1 Nov" in page  # the one date format; the stamp is "2026-11-01T12:00:00Z"
     assert 'href="/profile/edit"' in page
     current = get_current_profile(db, 1)
     assert current is not None
@@ -113,16 +116,10 @@ def test_create_profile_shown_back_unchanged(client: TestClient, db: sqlite3.Con
 
 def test_invalid_post_rejected_nothing_stored(client: TestClient, db: sqlite3.Connection) -> None:
     cases = [
-        ({"servings": "0"}, "Servings must be a whole number from 1 to 12."),
-        (
-            {"max_cook_minutes": "-5"},
-            "Max cook time must be a whole number of minutes from 1 to 240.",
-        ),
-        ({"servings": "abc"}, "Servings must be a whole number from 1 to 12."),
-        (
-            {"repeat_after_weeks": "x"},
-            "Repeat after weeks must be a whole number from 0 to 12.",
-        ),
+        ({"servings": "0"}, shown(messages.PROFILE_FIELDS["servings"])),
+        ({"max_cook_minutes": "-5"}, shown(messages.PROFILE_FIELDS["max_cook_minutes"])),
+        ({"servings": "abc"}, shown(messages.PROFILE_FIELDS["servings"])),
+        ({"repeat_after_weeks": "x"}, shown(messages.PROFILE_FIELDS["repeat_after_weeks"])),
     ]
     for over, message in cases:
         r = client.post("/profile", data=form(**over))
@@ -247,13 +244,17 @@ def test_profile_edit_error_state(client: TestClient, db: sqlite3.Connection) ->
     text = r.text
     summary = re.search(r'<div class="card error-summary" role="alert">(.*?)</div>', text, re.S)
     assert summary, "the error summary is a .card with role=alert"
-    assert "Please fix the errors below. Nothing was saved." in summary[1]
-    assert "Servings must be a whole number from 1 to 12." in summary[1]
+    assert shown(messages.PROFILE_FORM_SUMMARY) in summary[1]
+    # The summary repeats the field's problem as a link to the field.
+    link = re.search(r'<a href="#servings">([^<]*)</a>', summary[1])
+    assert link
+    assert link[1] == str(escape(messages.PROFILE_FIELDS["servings"].text))
     # The field error sits right under its field, inside the same .field block.
     field = re.search(r'<div class="field">\s*<label for="servings">.*?</div>', text, re.S)
     assert field
-    assert '<p class="field-error" id="servings-error">' in field[0]
-    assert field[0].index("<input") < field[0].index("field-error")
+    assert '<p class="problem" id="servings-error">' in field[0]
+    assert shown(messages.PROFILE_FIELDS["servings"]) in field[0]
+    assert field[0].index("<input") < field[0].index('class="problem"')
     assert 'aria-describedby="servings-error"' in field[0]
     assert 'aria-invalid="true"' in field[0]
     # The other typed values and ticked boxes are kept.

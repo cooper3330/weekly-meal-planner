@@ -7,7 +7,7 @@
     {"click": {"role": "link", "name": "This week's options"}},
     {"fill": {"label": "Lunches", "value": "2"}},
     {"fill": {"label": "Dinners", "value": "2"}},
-    {"click": {"role": "button", "name": "Generate options"}},
+    {"click": {"role": "button", "name": "Find meals"}},
     {"expect_text": "Lemon chicken and rice"},
     {"expect_text": "Roasted salmon and broccoli", "shows": "AC-7"}
   ]

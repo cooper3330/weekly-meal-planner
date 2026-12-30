@@ -13,7 +13,8 @@ from mealplanner.planning.view import load_slate_view
 from mealplanner.planning.week import week_start_for
 from mealplanner.profile.models import DEFAULT_PROFILE
 from mealplanner.profile.store import save_profile
-from tests.web.plan_support import CAT, THURSDAY, Make, db, without_tabbar
+from mealplanner.web import messages
+from tests.web.plan_support import CAT, THURSDAY, Make, db, shown, without_tabbar
 from tests.web.test_plan_confirm import confirm, hit_exclusion, reopen
 from tests.web.test_plan_selection import (
     DAY_NAMES,
@@ -26,7 +27,8 @@ from tests.web.test_plan_selection import (
 from tests.web.test_recipes import CSS, JUNK, calls, li_texts, set_llm, steps_payload, text
 
 WEEK = week_start_for(THURSDAY.astimezone().date())
-NO_LONGER = "This option no longer fits your profile"
+NO_LONGER = "This option no longer fits your profile"  # the card on /plan
+PREVIEW_NO_LONGER = messages.PREVIEW_NO_LONGER_FITS.text  # the preview page
 
 
 def meal_of(tmp_path: Path, oid: int) -> MealOption:
@@ -119,7 +121,7 @@ def test_preview_flow(make: Make, tmp_path: Path) -> None:
     ]
     assert numbers(page.text) == numbers(card)
     assert f'href="/plan#option-{oid}"' in page.text
-    assert "Regenerate" not in page.text
+    assert "Make a new recipe" not in page.text
 
 
 def test_preview_get_makes_no_model_call(make: Make, tmp_path: Path) -> None:
@@ -171,9 +173,7 @@ def test_preview_excluded_never_shown(make: Make, tmp_path: Path) -> None:
     set_llm(client, [bad] * 3)
     r = show(client, oid)
     assert r.status_code == 502
-    assert f"Could not write a recipe for {meal.draft.name} that fits your profile. Try again." in (
-        text(r.text).replace("&#39;", "'")
-    )
+    assert shown(messages.recipe_not_written(meal.draft.name, "Show recipe")) in r.text
     assert "peanut" not in r.text.lower()
     assert "peanut" not in client.get(f"/plan/options/{oid}/recipe").text.lower()
     assert "peanut" not in client.get("/plan").text.lower()
@@ -207,7 +207,7 @@ def test_preview_unavailable_409(make: Make, tmp_path: Path) -> None:
     before = calls(client)
     r = show(client, oid)
     assert r.status_code == 409
-    assert NO_LONGER in r.text
+    assert PREVIEW_NO_LONGER in r.text
     assert "alpha" not in r.text
     assert 'class="recipe"' not in r.text
     got = client.get(f"/plan/options/{oid}/recipe")
