@@ -86,6 +86,7 @@ Settings come from `MEALPLANNER_*` environment variables; copy `.env.example` to
 - `MEALPLANNER_ALLOWED_HOSTS`: extra Host header values to accept, such as your tailnet name.
 - `MEALPLANNER_OWNER_LOGIN`: your Tailscale login; required unless `MEALPLANNER_DEV_LOGIN` is set.
 - `MEALPLANNER_DEV_LOGIN`: local development only; never set it while serving with `tailscale serve`.
+- `MEALPLANNER_PHOTOS`: `on` (default) or `off`, case-insensitive; anything else stops startup. On, generating options (and replacing one) looks up one photo per dish on Wikimedia Commons, sending only the dish name (ADR 0033). Photos are saved under `<data dir>/photos/<user id>/`. Wired mode always sets it to `off`.
 
 `make run` supplies the bridge settings (`MEALPLANNER_BRIDGE_*`) itself on each run.
 

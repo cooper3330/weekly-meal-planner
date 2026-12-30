@@ -27,6 +27,8 @@ class Settings:
     bridge_port: int | None = None
     # Never shown in repr or compared, so it cannot leak through logs or tracebacks.
     bridge_token: str | None = field(default=None, repr=False, compare=False)
+    # Built directly (as tests do) it is off, so no test ever gets a real photo source.
+    photos: bool = False
 
 
 def normalize_login(raw: str | None) -> str | None:
@@ -53,6 +55,15 @@ def _parse_port(raw: str, name: str = "MEALPLANNER_PORT") -> int:
     if not 1 <= port <= 65535:
         raise ConfigError(f"{name} must be between 1 and 65535, got {port}")
     return port
+
+
+def _parse_photos(raw: str) -> bool:
+    value = raw.strip().lower()
+    if value == "on":
+        return True
+    if value == "off":
+        return False
+    raise ConfigError(f"MEALPLANNER_PHOTOS must be 'on' or 'off', got {raw!r}")
 
 
 def load_settings(env: Mapping[str, str] | None = None) -> Settings:
@@ -90,4 +101,5 @@ def load_settings(env: Mapping[str, str] | None = None) -> Settings:
         allowed_hosts=allowed,
         owner_login=normalize_login(env.get("MEALPLANNER_OWNER_LOGIN")),
         dev_login=normalize_login(env.get("MEALPLANNER_DEV_LOGIN")),
+        photos=_parse_photos(env.get("MEALPLANNER_PHOTOS", "on")),
     )
