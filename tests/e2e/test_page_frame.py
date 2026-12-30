@@ -187,7 +187,7 @@ def _first_load(blocked: bool) -> dict[str, Any]:
                 "shift": page.evaluate(layout_shift.READ),
                 "scrollWidth": page.evaluate("document.documentElement.scrollWidth"),
                 "innerWidth": page.evaluate("innerWidth"),
-                "family": page.evaluate("getComputedStyle(document.body).fontFamily"),
+                "text": page.inner_text("body"),
             }
         finally:
             lifecycle.stop("e2e-page-frame")
@@ -204,5 +204,8 @@ def test_font_loads_from_app() -> None:
 
 def test_font_blocked_falls_back_without_shift() -> None:
     got = _first_load(blocked=True)
+    assert got["font_requests"]  # the browser asked for the files and got the 404
+    assert got["loaded"] is False  # so the app font is not in use: the fallback renders
+    assert "This week's options" in got["text"]  # the page still rendered its content
     assert got["scrollWidth"] <= got["innerWidth"]
     assert got["shift"] == 0
