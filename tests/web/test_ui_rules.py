@@ -1639,3 +1639,9 @@ def test_error_states_keep_the_old_recipe_and_options(site: dict[str, str]) -> N
     assert find(tree(site["/plan (reroll failed)"]), "article")
     assert 'class="recipe"' in site["/recipes/{id} (make failed)"]
     assert 'class="option' not in site["/plan (generate failed)"]
+
+
+def test_limit_below_picks_uses_the_singular_for_one_pick() -> None:
+    assert "picked 1 lunch," in messages.limit_below_picks("lunches", 1).text
+    assert "picked 1 dinner," in messages.limit_below_picks("dinners", 1).text
+    assert "picked 3 lunches," in messages.limit_below_picks("lunches", 3).text

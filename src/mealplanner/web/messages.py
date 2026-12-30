@@ -90,7 +90,12 @@ def bad_limit(low: int, high: int) -> Problem:
     )
 
 
+_SINGULAR = {"lunches": "lunch", "dinners": "dinner"}
+
+
 def limit_below_picks(noun: str, picked: int) -> Problem:
+    if picked == 1:
+        noun = _SINGULAR[noun]
     return Problem(
         f"You have picked {picked} {noun}, so the limit can't be lower.",
         f"Remove some picks, or set the limit to {picked} or more.",

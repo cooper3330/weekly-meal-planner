@@ -47,7 +47,8 @@ def format_need(line: NeedLine) -> str:
     return f"{text} {unit}" if unit else text
 
 
-def format_buy(item: GroceryItem) -> str | None:
+def buy_parts(item: GroceryItem) -> tuple[int, str] | None:
+    """The pack count and label; the page shows them through the ``amount`` filter."""
     if item.buy_count is None or item.pack_label is None:
         return None
-    return f"Suggested: buy {item.buy_count} x {item.pack_label}"
+    return item.buy_count, item.pack_label

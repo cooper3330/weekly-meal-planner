@@ -13,7 +13,7 @@ from fastapi import APIRouter, Depends, Request
 from fastapi.responses import HTMLResponse, PlainTextResponse, RedirectResponse, Response
 
 from mealplanner.grocery.checks import checked_ids, set_checked
-from mealplanner.grocery.display import format_buy, need_parts
+from mealplanner.grocery.display import buy_parts, need_parts
 from mealplanner.grocery.info import GroceryInfo
 from mealplanner.grocery.service import (
     MealNoLongerFits,
@@ -45,7 +45,7 @@ class ItemView:
     ingredient_id: str
     name: str
     needs: list[tuple[float, str | None]]  # quantity and unit, shown through the amount filter
-    buy: str | None
+    buy: tuple[int, str] | None
     meals: list[str]
     checked: bool
 
@@ -87,7 +87,7 @@ async def view_grocery(
                         ingredient_id=item.ingredient_id,
                         name=item.name,
                         needs=[need_parts(n) for n in item.needs],
-                        buy=format_buy(item),
+                        buy=buy_parts(item),
                         meals=list(item.meals),
                         checked=item.ingredient_id in checked,
                     )

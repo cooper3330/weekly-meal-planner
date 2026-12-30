@@ -77,9 +77,11 @@ def test_history_lists_versions_newest_first(client: TestClient) -> None:
     text = client.get("/profile/history").text
     links = re.findall(r'href="/profile/history/(\d+)"', text)
     assert links == ["3", "2", "1"]
-    # Saved days read "Mon 2 Nov" (web/format.py `day`); the version number tells versions apart.
-    stamps = re.findall(r"saved ([A-Z][a-z]{2} \d{1,2} [A-Z][a-z]{2})", text)
+    # Stamps read "Sun 1 Nov, 13:00" (web/format.py `saved_at`); the clock moves an hour a save.
+    stamps = re.findall(r"saved [A-Z][a-z]{2} \d{1,2} [A-Z][a-z]{2}, (\d{2}:\d{2})", text)
     assert len(stamps) == 3
+    assert stamps == sorted(stamps, reverse=True)
+    assert len(set(stamps)) == 3
     assert text.count("(current)") == 1
     first_item = text.split("<li>")[1]
     assert "Version 3" in first_item

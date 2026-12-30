@@ -1,5 +1,5 @@
 from mealplanner.grocery.aisles import Aisle
-from mealplanner.grocery.display import format_buy, format_need
+from mealplanner.grocery.display import buy_parts, format_need
 from mealplanner.grocery.models import Dimension, GroceryItem, NeedLine
 from mealplanner.nutrition.units import G_PER_LB, ML_PER_CUP, ML_PER_TBSP, ML_PER_TSP
 
@@ -59,6 +59,6 @@ def _item(buy_count: int | None, label: str | None) -> GroceryItem:
     return GroceryItem("x", "X", Aisle.produce, (), buy_count, label, ("Meal",))
 
 
-def test_format_buy() -> None:
-    assert format_buy(_item(2, "16 oz bag")) == "Suggested: buy 2 x 16 oz bag"
-    assert format_buy(_item(None, None)) is None
+def test_buy_parts() -> None:
+    assert buy_parts(_item(2, "16 oz bag")) == (2, "16 oz bag")
+    assert buy_parts(_item(None, None)) is None

@@ -7,7 +7,8 @@ is made from unrounded numbers, so nothing here may feed a sum.
 - ``calories``: a whole number (``412``), half-up, the same rounding as ``display_nutrition``.
 - ``grams``: one decimal (``31.0``).
 - ``minutes``: ``25 min``.
-- ``day``: ``Mon 5 Jan``; ``week``: ``Week of Mon 5 Jan``.
+- ``day``: ``Mon 5 Jan``; ``week``: ``Week of Mon 5 Jan``; ``saved_at``: ``Mon 5 Jan, 08:30``
+  (profile history keeps the time, so two saves on one day stay apart).
 - ``amount``: a quantity and a unit from the closed table below. A quantity shows at most two
   decimals with trailing zeros dropped (``2``, ``1.5``, ``0.33``) and never ``0`` for a
   positive amount, so the shown value is the computed one (no ``1/4 cup`` turned into ``0.3``).
@@ -44,6 +45,13 @@ def day(value: date | datetime | str) -> str:
     return f"{value:%a} {value.day} {value:%b}"
 
 
+def saved_at(value: datetime | str) -> str:
+    """``Mon 5 Jan, 08:30``: a day with the time it was saved (profile history)."""
+    if isinstance(value, str):
+        value = datetime.strptime(value, _STAMP)
+    return f"{day(value)}, {value:%H:%M}"
+
+
 def week(value: date | datetime) -> str:
     return f"Week of {day(value)}"
 
@@ -60,6 +68,7 @@ FILTERS = {
     "grams": grams,
     "minutes": minutes,
     "day": day,
+    "saved_at": saved_at,
     "week": week,
     "amount": amount,
 }

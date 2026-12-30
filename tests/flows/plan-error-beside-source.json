@@ -7,7 +7,8 @@
     {"goto": "/plan"},
     {"fill": {"label": "Lunches limit", "value": "0"}},
     {"click": {"role": "button", "name": "Change limit for lunches"}, "expect_status": 409},
-    {"expect_text": "You have picked 1 lunches, so the limit can't be lower. Remove some picks, or set the limit to 1 or more.", "shows": "AC-42"},
+    {"click": {"role": "link", "name": "Lunches, 1 of 5"}},
+    {"expect_text": "You have picked 1 lunch, so the limit can't be lower. Remove some picks, or set the limit to 1 or more.", "shows": "AC-42"},
     {"expect_text": "Calories", "shows": "AC-41"}
   ]
 }

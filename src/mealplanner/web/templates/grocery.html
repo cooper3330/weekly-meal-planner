@@ -54,7 +54,7 @@
         <ul class="needs">
           {% for quantity, unit in item.needs %}<li class="need">{{ quantity|amount(unit) }}</li>{% endfor %}
         </ul>
-        {% if item.buy %}<p class="buy">{{ item.buy }}</p>{% endif %}
+        {% if item.buy %}<p class="buy">Suggested: buy {{ item.buy[0]|amount }} x {{ item.buy[1] }}</p>{% endif %}
       </div>
     </li>
     {% endfor %}

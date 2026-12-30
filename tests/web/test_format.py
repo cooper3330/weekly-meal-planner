@@ -77,6 +77,11 @@ def test_day_takes_a_datetime_and_a_stored_stamp() -> None:
     assert fmt.day("2027-01-04T08:30:00Z") == "Mon 4 Jan"
 
 
+def test_saved_at_keeps_the_time_of_day() -> None:
+    assert fmt.saved_at("2027-01-04T08:30:00Z") == "Mon 4 Jan, 08:30"
+    assert fmt.saved_at(datetime(2027, 1, 4, 23, 5, tzinfo=UTC)) == "Mon 4 Jan, 23:05"
+
+
 def test_week() -> None:
     assert fmt.week(date(2027, 1, 4)) == "Week of Mon 4 Jan"
 
@@ -136,5 +141,5 @@ def test_filters_are_registered_where_the_templates_are_built() -> None:
     from mealplanner.web.routes import templates
 
     filters = templates.env.filters
-    for name in ("calories", "grams", "minutes", "day", "week", "amount"):
+    for name in ("calories", "grams", "minutes", "day", "saved_at", "week", "amount"):
         assert name in filters, name

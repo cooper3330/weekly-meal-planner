@@ -6,6 +6,7 @@
   "steps": [
     {"goto": "/plan"},
     {"expect_text": "Week of Mon 5 Jan", "shows": "AC-40"},
+    {"click": {"role": "button", "name": "Picked Lemon chicken and rice"}},
     {"expect_text": "13.4 g", "shows": "AC-40"}
   ]
 }
