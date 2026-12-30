@@ -6,6 +6,16 @@
   "steps": [
     {"goto": "/plan"},
     {"expect": {"role": "heading", "name": "This week's options"}, "shows": "AC-38"},
+    {"press": "Tab"},
+    {"press": "Tab"},
+    {"press": "Tab"},
+    {"press": "Tab"},
+    {"press": "Tab"},
+    {"press": "Tab"},
+    {"press": "Tab"},
+    {"press": "Tab"},
+    {"press": "Tab"},
+    {"press": "Tab"},
     {"expect": {"role": "heading", "name": "Tomato pasta with spinach"}, "shows": "AC-28"},
     {"click": {"role": "link", "name": "Profile"}},
     {"expect": {"role": "heading", "name": "Your profile"}, "shows": "AC-38"}

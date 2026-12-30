@@ -1,11 +1,25 @@
 {
-  "proves": [{"issue": 234, "criteria": ["AC-36"]}],
+  "proves": [{"issue": 234, "criteria": ["AC-34", "AC-36", "AC-37", "AC-39", "AC-44"]}],
   "mode": "demo",
   "scenario": "open_week",
   "viewport": "360x640",
   "steps": [
     {"goto": "/plan"},
     {"expect": {"role": "link", "name": "Review picks"}, "shows": "AC-36"},
+    {"press": "Tab"},
+    {"press": "Tab"},
+    {"press": "Tab"},
+    {"press": "Tab"},
+    {"press": "Tab"},
+    {"press": "Tab"},
+    {"press": "Tab"},
+    {"press": "Tab"},
+    {"press": "Tab"},
+    {"expect": {"role": "heading", "name": "Lemon chicken and rice"}, "shows": "AC-37"},
+    {"expect": {"role": "heading", "name": "Lemon chicken and rice"}, "shows": "AC-39"},
+    {"expect": {"role": "heading", "name": "Lemon chicken and rice"}, "shows": "AC-34"},
+    {"expect": {"role": "heading", "name": "Lemon chicken and rice"}, "shows": "AC-44"},
+    {"press": "Tab"},
     {"expect": {"role": "button", "name": "Pick Tomato pasta with spinach"}, "shows": "AC-36"}
   ]
 }
