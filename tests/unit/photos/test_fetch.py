@@ -1,5 +1,7 @@
 import logging
 import sqlite3
+import time
+from collections.abc import Callable
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -55,9 +57,12 @@ def run(
     tmp_path: Path,
     source: FakePhotoSource,
     options: list[tuple[int, str]] = OPTIONS,
-    **kwargs: object,
+    monotonic: Callable[[], float] = time.monotonic,
+    budget_s: float = 60.0,
 ) -> PhotoRun:
-    return attach_photos(conn, source, tmp_path, 1, options, now=NOW, **kwargs)  # type: ignore[arg-type]
+    return attach_photos(
+        conn, source, tmp_path, 1, options, now=NOW, monotonic=monotonic, budget_s=budget_s
+    )
 
 
 def test_all_found(conn: sqlite3.Connection, tmp_path: Path) -> None:

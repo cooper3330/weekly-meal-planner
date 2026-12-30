@@ -2,9 +2,10 @@
 
 from collections.abc import Callable, Iterator
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 import pytest
+from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 from mealplanner.app import create_app
@@ -200,7 +201,7 @@ def test_reroll_photo_failure_still_replaces(make: Make, tmp_path: Path) -> None
 
 def test_no_source_no_lookups(make: Make, tmp_path: Path) -> None:
     client, _ = make(None, photos_setting=False)
-    assert client.app.state.photo_source is None  # type: ignore[attr-defined]
+    assert cast(FastAPI, client.app).state.photo_source is None
     r = client.post("/plan/generate", data=FORM, follow_redirects=False)
     assert r.status_code == 303
     assert photo_rows(tmp_path) == set()
