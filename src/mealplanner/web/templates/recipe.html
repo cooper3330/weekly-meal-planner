@@ -2,8 +2,8 @@
 {% set tab = "recipes" %}
 {% block title %}Recipe{% endblock %}
 {% block content %}
-<h1>Recipe</h1>
-<p class="week">{{ week_label }}</p>
+{% from "_title.html" import title_block %}
+{{ title_block("Recipe", week_label) }}
 {% if errors %}
 <div class="card error-summary no-print" role="alert">
   {% for message in errors %}<p>{{ message }}</p>{% endfor %}
@@ -13,7 +13,7 @@
 <div class="card error-summary" role="alert">
   <p>A planned meal no longer fits your profile. Reopen the week to change it.</p>
 </div>
-<p><a class="button" href="/plan">Go to this week's plan</a></p>
+<p><a class="button primary" href="/plan">Go to this week's plan</a></p>
 {% else %}
 <p class="hint no-print">Use your browser's Print or Share to print or save this recipe.</p>
 <section class="recipe-item">
@@ -29,10 +29,10 @@
   {% endif %}
   {% if item.kind != "missing" %}
   <form method="post" action="/recipes/{{ item.id }}/regenerate" class="no-print">
-    <button type="submit" class="regenerate">Regenerate<span class="visually-hidden"> {{ item.name }}</span></button>
+    <button type="submit" class="button tonal regenerate">Regenerate<span class="visually-hidden"> {{ item.name }}</span></button>
   </form>
   {% endif %}
 </section>
-<p class="no-print"><a href="/recipes">All recipes</a></p>
+<p class="no-print"><a class="button primary" href="/recipes">All recipes</a></p>
 {% endif %}
 {% endblock %}

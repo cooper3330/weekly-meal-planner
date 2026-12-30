@@ -178,7 +178,7 @@ def test_grocery_page_open_week(make: Make, tmp_path: Path) -> None:
     assert 'href="/plan"' in page.text
     assert 'class="item"' not in page.text
     assert '<div class="card">' in page.text
-    assert 'class="button" href="/plan"' in page.text
+    assert 'class="button primary" href="/plan"' in page.text
 
 
 def test_grocery_page_unavailable(make: Make, tmp_path: Path) -> None:
@@ -220,7 +220,7 @@ def test_grocery_page_unavailable(make: Make, tmp_path: Path) -> None:
     assert 'href="/plan"' in body
     assert 'class="item"' not in body
     assert '<div class="card">' in body
-    assert 'class="button" href="/plan"' in body
+    assert 'class="button primary" href="/plan"' in body
     for name in ("Chicken breast", "Soy sauce", "dense", "Test dense fuel"):
         assert name not in body
 
@@ -239,7 +239,7 @@ def test_grocery_page_no_meals(make: Make) -> None:
     assert "No meals planned this week." in body
     assert 'class="item"' not in body
     assert '<div class="card">' in body
-    assert 'class="button" href="/plan"' in body
+    assert 'class="button primary" href="/plan"' in body
 
 
 def test_grocery_page_no_profile(make: Make) -> None:
@@ -249,7 +249,7 @@ def test_grocery_page_no_profile(make: Make) -> None:
     assert 'href="/profile"' in page.text
     assert 'class="item"' not in page.text
     assert '<div class="card">' in page.text
-    assert 'class="button" href="/profile"' in page.text
+    assert 'class="button primary" href="/profile"' in page.text
 
 
 def test_print_css_present(make: Make, tmp_path: Path) -> None:
@@ -307,8 +307,8 @@ def test_requires_login(make: Make) -> None:
 def test_week_heading(make: Make, tmp_path: Path) -> None:
     client = make()
     pick_confirm(client, tmp_path, MEAL_1)
-    plan_week = re.search(r'<p class="week">(.*?)</p>', client.get("/plan").text, re.S)
-    grocery_week = re.search(r'<p class="week">(.*?)</p>', client.get("/grocery").text, re.S)
+    plan_week = re.search(r'<p class="sub">(.*?)</p>', client.get("/plan").text, re.S)
+    grocery_week = re.search(r'<p class="sub">(.*?)</p>', client.get("/grocery").text, re.S)
     assert plan_week
     assert grocery_week
     assert plan_week.group(1) == grocery_week.group(1)

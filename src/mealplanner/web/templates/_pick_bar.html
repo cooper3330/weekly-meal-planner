@@ -1,12 +1,14 @@
 <div class="pickbar">
-  <div class="pickbar-text">
-    <p class="pickbar-count"><span data-pickbar="count">{{ summary.count }}</span> {{ "meal" if summary.count == 1 else "meals" }} picked</p>
-    <p class="pickbar-total" data-pickbar="total">
-      <span data-nutrient="kcal">{{ summary.total.kcal }}</span> kcal,
-      protein <span data-nutrient="protein">{{ summary.total.protein }}</span> g,
-      carbs <span data-nutrient="carbs">{{ summary.total.carbs }}</span> g,
-      fat <span data-nutrient="fat">{{ summary.total.fat }}</span> g
-    </p>
+  <div class="pickbar-inner">
+    <div class="pickbar-text">
+      <p class="pickbar-count"><span data-pickbar="count">{{ summary.count }}</span> {{ "meal" if summary.count == 1 else "meals" }} picked</p>
+      <p class="pickbar-total" data-pickbar="total">
+        <span data-nutrient="kcal">{{ summary.total.kcal }}</span> kcal,
+        protein <span data-nutrient="protein">{{ summary.total.protein }}</span> g,
+        carbs <span data-nutrient="carbs">{{ summary.total.carbs }}</span> g,
+        fat <span data-nutrient="fat">{{ summary.total.fat }}</span> g
+      </p>
+    </div>
+    <a class="button primary" href="#summary">Review picks</a>
   </div>
-  <a class="button" href="#summary">Review picks</a>
 </div>

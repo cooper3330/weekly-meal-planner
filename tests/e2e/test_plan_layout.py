@@ -189,6 +189,30 @@ def test_big_slate_last_card_buttons_above_bars(big_page: Page) -> None:
     _check_last_card_buttons_clear(big_page)
 
 
+def test_one_filled_control_at_360(page: Page) -> None:
+    """AC-36: every rendered element is counted, not only those in the viewport."""
+    filled = page.evaluate(
+        """() => {
+          const green = getComputedStyle(document.documentElement)
+            .getPropertyValue('--green').trim();
+          const probe = document.createElement('span');
+          probe.style.color = green;
+          document.body.appendChild(probe);
+          const rgb = getComputedStyle(probe).color;
+          probe.remove();
+          return [...document.querySelectorAll('body *')]
+            .filter((e) => {
+              const r = e.getBoundingClientRect();
+              const s = getComputedStyle(e);
+              return s.backgroundColor === rgb && r.width > 0 && r.height > 0
+                && s.visibility !== 'hidden';
+            })
+            .map((e) => e.innerText.trim());
+        }"""
+    )
+    assert filled == ["Review picks"], filled
+
+
 def test_section_switch_jumps_to_the_heading(page: Page) -> None:
     page.get_by_role("link", name="Dinners, 1 of 5").click()
     top = page.evaluate("document.getElementById('dinners').getBoundingClientRect().top")

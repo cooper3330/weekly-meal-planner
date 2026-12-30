@@ -82,7 +82,10 @@ def without_tabbar(html: str) -> str:
     bars = list(TABBAR.finditer(html))
     assert len(bars) == 1, "expected exactly one tab bar"
     bar = bars[0]
-    inner = bar[1]
+    # The bar's content sits in one inner box of the page width (ADR 0035 Decision 4).
+    box = re.fullmatch(r'\s*<div class="tabbar-inner">(.*)</div>\s*', bar[1], re.S)
+    assert box, "the tab bar holds one tabbar-inner box"
+    inner = box[1]
     links = re.findall(r'<a href="([^"]*)"[^>]*>(.*?)</a>', inner, re.S)
     got = [
         (href, re.sub(r"\s+", " ", re.sub(r"<[^>]+>", "", body)).strip()) for href, body in links

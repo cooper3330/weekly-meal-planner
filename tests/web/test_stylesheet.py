@@ -4,6 +4,7 @@ The test parses ``app.css`` offline. A new colour, size or weight needs a token,
 text-on-background pair needs a row in ``CONTRAST_TABLE`` in the same change.
 """
 
+import colorsys
 import re
 
 import pytest
@@ -387,6 +388,9 @@ CONTRAST_TABLE = [
     ("--card", "--green", 4.5, "primary button"),
     ("--green", "--card", 4.5, "outline button text, link text"),
     ("--green", "--ground", 4.5, "link text on the page"),
+    ("--green", "--tint", 4.5, "tonal button text"),
+    ("--ink", "--tint", 4.5, "text of a hovered or focused row"),
+    ("--muted", "--tint", 4.5, "greyed text of a hovered or focused row"),
     *[("--green", f"--tile-{n}", 3.0, "plate outline on its tile") for n in range(6)],
     # Control outlines and indicators (WCAG 1.4.11).
     ("--line", "--card", 3.0, "input, select and textarea outlines on a card"),
@@ -427,7 +431,8 @@ def rule_for(selector: str, prop: str) -> str | None:
 
 
 def test_error_summary_full_outline() -> None:
-    assert rule_for(".error-summary", "border") == "2px solid var(--danger)"
+    # AC-37: the summary is marked by its text and heading, not by a line (ADR 0035 Decision 3).
+    assert rule_for(".error-summary", "border") is None
     found = tokens(read_css())
     assert contrast(found["--danger"], found["--card"]) >= 4.5  # the summary is a white card
     assert contrast(found["--danger"], found["--ground"]) >= 4.5
@@ -450,3 +455,400 @@ def test_field_controls_share_one_outline() -> None:
 def test_fieldset_has_no_rule_of_its_own() -> None:
     """A fieldset is a ``.card`` in the markup, so the stylesheet draws it once."""
     assert rule_for("fieldset", "border") is None
+
+
+# --- the page frame and the component system (#264, ADR 0035) ----------------------------
+
+
+def hex_hsl(colour: str) -> tuple[float, float, float]:
+    """(hue in degrees, saturation, lightness) of ``#rrggbb``."""
+    h = colour.lstrip("#")
+    r, g, b = (int(h[i : i + 2], 16) / 255 for i in (0, 2, 4))
+    hue, light, sat = colorsys.rgb_to_hls(r, g, b)
+    return hue * 360, sat, light
+
+
+def is_beige(colour: str) -> bool:
+    hue, _sat, light = hex_hsl(colour)
+    return light > 0.85 and 25 <= hue <= 60
+
+
+@pytest.mark.parametrize(
+    ("colour", "beige"), [("#f6f5ef", True), ("#eef3f0", False), ("#80744a", False)]
+)
+def test_beige_checker(colour: str, beige: bool) -> None:
+    assert is_beige(colour) is beige
+
+
+def test_ground_is_not_beige() -> None:
+    ground = tokens(read_css())["--ground"]
+    assert ground.lower() == "#eef3f0"
+    assert not is_beige(ground)
+
+
+def merged(selector: str) -> dict[str, str]:
+    out: dict[str, str] = {}
+    for selectors, decls in rules(read_css()):
+        if selector in selectors:
+            out.update(decls)
+    return out
+
+
+def px(value: str) -> int:
+    """A token or a px literal as pixels, through the :root tokens."""
+    found = tokens(read_css())
+    m = re.fullmatch(r"var\((--[\w-]+)\)", value.strip())
+    if m:
+        return px(found[m[1]])
+    assert value.endswith("px"), value
+    return int(value[:-2])
+
+
+# Borders (AC-37, ADR 0035 Decision 3)
+
+DIVIDERS = (".row + .row", ".item + .item", ".recipe-item + .recipe-item")
+BORDER_ALLOW: dict[str, set[str]] = {
+    **{s: {"border-top", "border-top-color", "border-top-width"} for s in DIVIDERS},
+    "input": {"border"},
+    "select": {"border"},
+    "textarea": {"border"},
+    ".check": {"border"},
+    ".option.picked": {"outline", "outline-style"},
+    ".option.unavailable": {"outline", "outline-style"},
+}
+
+
+def border_problems(css: str) -> list[str]:
+    problems = []
+    for selectors, decls in rules(css):
+        for prop, value in decls.items():
+            if not re.match(r"(border|outline)(-|$)", prop) or "radius" in prop:
+                continue  # radii have test_radii_are_tokens; outline-offset only moves a ring
+            if prop == "outline-offset" or value in ("none", "0"):
+                continue
+            for selector in selectors:
+                focus = selector.endswith(":focus-visible") and prop == "outline"
+                if not focus and prop not in BORDER_ALLOW.get(selector, set()):
+                    problems.append(f"{selector} {{ {prop}: {value} }}")
+    return problems
+
+
+def test_borders_only_on_allowed_selectors() -> None:
+    assert border_problems(read_css()) == []
+
+
+@pytest.mark.parametrize(
+    "bad",
+    [
+        ".card { border: 1px solid red; }",
+        ".button { border: 1px solid; }",
+        "button { outline: 1px solid; }",
+        ".option.picked { border: 2px solid red; }",
+        ".item { border-bottom: 1px solid red; }",
+    ],
+)
+def test_border_checker_refuses(bad: str) -> None:
+    assert border_problems(bad)
+
+
+@pytest.mark.parametrize(
+    "good",
+    [
+        ".item + .item { border-top: 1px solid var(--line); }",
+        ".card { border-radius: var(--radius-outer); }",
+        ".card { border: 0; }",
+        "a:focus-visible { outline: 3px solid var(--green); outline-offset: 2px; }",
+        "@media print { .item + .item { border-top-color: #000; } }",
+        ".option.unavailable { outline-style: dashed; }",
+    ],
+)
+def test_border_checker_allows(good: str) -> None:
+    assert border_problems(good) == []
+
+
+def test_picked_ring_is_an_outline() -> None:
+    assert merged(".option.picked")["outline"] == "2px solid var(--green)"
+    assert "border" not in merged(".option.picked")
+    assert merged(".option.unavailable")["outline-style"] == "dashed"
+    assert "border" not in merged(".option.unavailable")
+
+
+def test_cards_bars_and_buttons_have_no_border() -> None:
+    for selector in (".card", ".tabbar", ".pickbar", ".button"):
+        assert merged(selector).get("border", "0") == "0", selector
+    assert merged(".item + .item")["border-top"] == "1px solid var(--line)"
+    assert merged(".check")["border"] == "2px solid var(--green)"
+
+
+# Radii (AC-39, ADR 0035 Decision 5)
+
+RADIUS_OK = {"0", "var(--radius-outer)", "var(--radius-inner)"}
+
+
+def radius_problems(css: str) -> list[str]:
+    return [
+        f"{prop}: {value}"
+        for prop, value in declarations(without_root(css))
+        if re.fullmatch(r"border(-[a-z]+)*-radius", prop) and not set(value.split()) <= RADIUS_OK
+    ]
+
+
+def test_radii_are_tokens() -> None:
+    css = read_css()
+    assert radius_problems(css) == []
+    found = tokens(css)
+    assert "--radius" not in found
+    assert found["--radius-outer"] == "16px"
+    assert found["--radius-inner"] == "4px"
+
+
+@pytest.mark.parametrize("value", ["999px", "50%", "12px", "var(--space-2)", "var(--radius)"])
+def test_radius_checker_refuses(value: str) -> None:
+    assert radius_problems(f".x {{ border-radius: {value}; }}")
+
+
+def test_inner_radius_is_outer_minus_gap() -> None:
+    padding = merged(".card")["padding"]
+    assert px("var(--radius-outer)") - px(padding) == px("var(--radius-inner)")
+
+
+# Spacing (AC-34, ADR 0035 Decision 6)
+
+SPACING_PROP = re.compile(
+    r"(margin|padding|scroll-margin|scroll-padding)(-[a-z]+)?|gap|row-gap|column-gap"
+)
+SIZE_TOKEN = r"var\(--(?:space-\d+|inset|tabbar-h|pickbar-h|tap)\)"
+SPACING_VALUE = re.compile(
+    rf"0|auto|var\(--(?:space-\d+|inset)\)|calc\({SIZE_TOKEN}(?: \+ {SIZE_TOKEN})*\)"
+)
+
+
+def split_top_level(value: str) -> list[str]:
+    parts, depth, current = [], 0, ""
+    for ch in value.strip():
+        depth += {"(": 1, ")": -1}.get(ch, 0)
+        if ch == " " and depth == 0:
+            if current:
+                parts.append(current)
+            current = ""
+        else:
+            current += ch
+    return [*parts, current] if current else parts
+
+
+def spacing_problems(css: str) -> list[str]:
+    problems = []
+    for selectors, decls in rules(css):
+        for prop, value in decls.items():
+            if not SPACING_PROP.fullmatch(prop):
+                continue
+            for position in split_top_level(value):
+                if SPACING_VALUE.fullmatch(position):
+                    continue
+                if selectors == [".visually-hidden"] and prop == "margin" and value == "-1px":
+                    continue
+                problems.append(f"{', '.join(selectors)} {{ {prop}: {value} }}")
+    return problems
+
+
+def test_spacing_is_tokens() -> None:
+    css = read_css()
+    assert spacing_problems(css) == []
+    found = tokens(css)
+    assert found["--space-8"] == "32px"
+    assert found["--tap"] == "44px"
+    assert "--space-5" not in found
+
+
+@pytest.mark.parametrize(
+    "bad",
+    [
+        ".x { margin: 3px; }",
+        ".x { padding: 1rem; }",
+        ".x { margin: 0.15rem 0; }",
+        ".x { padding: calc(var(--space-2) + 1px); }",
+        ".x { margin: 0 var(--space-3) 4px 0; }",
+        ".x { margin: -1px; }",
+        ".x { gap: 1em; }",
+        ".x { scroll-margin-top: 10px; }",
+    ],
+)
+def test_spacing_checker_refuses(bad: str) -> None:
+    assert spacing_problems(bad)
+
+
+@pytest.mark.parametrize(
+    "good",
+    [
+        ".x { padding-bottom: calc(var(--tabbar-h) + var(--pickbar-h) + var(--space-6)); }",
+        ".x { padding-bottom: calc(var(--tabbar-h) + var(--space-6)); }",
+        ".x { margin: 0 var(--space-3) 0 0; }",
+        ".x { margin-inline: auto; padding-inline: var(--inset); }",
+        ".x { margin-left: calc(var(--tap) + var(--space-3)); }",
+        ".visually-hidden { margin: -1px; }",
+    ],
+)
+def test_spacing_checker_allows(good: str) -> None:
+    assert spacing_problems(good) == []
+
+
+def first_space(selector: str, props: tuple[str, ...]) -> int:
+    """The first spacing token of the first of ``props`` that the rule for ``selector`` sets."""
+    decls = merged(selector)
+    for prop in props:
+        if prop in decls:
+            m = re.search(r"var\((--space-\d+)\)", decls[prop])
+            assert m, (selector, prop, decls[prop])
+            return px(f"var({m[1]})")
+    raise AssertionError(f"{selector} sets none of {props}")
+
+
+def test_group_gap_smaller_than_between() -> None:
+    inside = (".card > * + *", ".field", ".strip")
+    between = (".card + .card", "section + section", ".field + .field")
+    props = ("gap", "row-gap", "margin-top", "margin")
+    smallest_between = min(first_space(s, props) for s in between)
+    for selector in inside:
+        gap = first_space(selector, props)
+        assert gap in (4, 8), (selector, gap)  # --space-1 or --space-2
+        assert gap < smallest_between, selector
+    assert smallest_between >= 16
+
+
+# One width and one edge (AC-38, ADR 0035 Decision 4)
+
+PAGE_BOXES = ("main", ".pickbar-inner", ".tabbar-inner")
+
+
+def test_one_page_width() -> None:
+    css = read_css()
+    found = tokens(css)
+    assert found["--page-width"] == "40rem"
+    assert found["--inset"] == "var(--space-4)"
+    for selector in PAGE_BOXES:
+        decls = merged(selector)
+        assert decls["max-width"] == "var(--page-width)", selector
+        assert decls["margin-inline"] == "auto", selector
+        assert decls["padding-inline"] == "var(--inset)", selector
+    for selectors, decls in rules(css):
+        if "max-width" in decls and not set(selectors) & set(PAGE_BOXES):
+            assert decls["max-width"] == "100%", selectors  # no other page-level width
+    assert "min-width: 600px" not in css  # one inset at every width
+
+
+# Hover and focus (AC-43, ADR 0035 Decision 14)
+
+
+def media_blocks(css: str, query: str) -> list[str]:
+    """The text inside each ``@media <query> { ... }`` block (braces matched)."""
+    blocks = []
+    for m in re.finditer(re.escape(f"@media {query}"), css):
+        start = css.index("{", m.start())
+        depth = 0
+        for i in range(start, len(css)):
+            depth += {"{": 1, "}": -1}.get(css[i], 0)
+            if depth == 0:
+                blocks.append(css[start + 1 : i])
+                break
+    return blocks
+
+
+def hover_problems(css: str) -> list[str]:
+    inside = media_blocks(css, "(hover: hover)")
+    outside = css
+    for block in inside:
+        outside = outside.replace(block, "")
+    problems = [
+        f"{s} is outside @media (hover: hover)"
+        for sels, _ in rules(outside)
+        for s in sels
+        if ":hover" in s
+    ]
+    seen = {s for sels, _ in rules("".join(inside)) for s in sels}
+    problems += [
+        f"no {want} inside the hover media"
+        for want in ("a.row:hover", ".item:hover")
+        if want not in seen
+    ]
+    for base, state in (("a.row", ":focus-visible"), (".item", ":focus-within")):
+        focus = [
+            s for sels, d in rules(outside) for s in sels if s == base + state and "background" in d
+        ]
+        if not focus:
+            problems.append(f"{base}{state} sets no background outside the hover media")
+    return problems
+
+
+def test_hover_only_inside_hover_media() -> None:
+    assert hover_problems(read_css()) == []
+    for selector in ("a.row:hover", ".item:hover"):
+        assert merged(selector)["background"] == "var(--tint)"
+
+
+def test_hover_checker_refuses_bare_hover() -> None:
+    bad = (
+        "a.row:hover { background: var(--tint); } a.row:focus-visible { background: var(--tint); }"
+        " .item:focus-within { background: var(--tint); }"
+        " @media (hover: hover) { a.row:hover { background: var(--tint); }"
+        " .item:hover { background: var(--tint); } }"
+    )
+    assert hover_problems(bad)
+    good = bad.replace("a.row:hover { background: var(--tint); } a.row:focus", "a.row:focus", 1)
+    assert hover_problems(good) == []
+
+
+# Colour means something (AC-44, ADR 0035 Decision 14)
+
+PALETTE = {
+    "--green",
+    "--lime",
+    "--danger",
+    "--ground",
+    "--card",
+    "--ink",
+    "--muted",
+    "--line",
+    "--tint",
+    *[f"--tile-{n}" for n in range(6)],
+}
+
+
+def colour_tokens(css: str) -> set[str]:
+    return {k for k, v in tokens(css).items() if re.match(r"#[0-9a-fA-F]{3,8}$|rgba?\(|hsla?\(", v)}
+
+
+def test_colour_tokens_are_the_palette() -> None:
+    assert colour_tokens(read_css()) == PALETTE
+
+
+def test_colour_checker_sees_a_new_token() -> None:
+    assert colour_tokens(":root { --orange: #ff8800; --green: #12402b; }") == {
+        "--orange",
+        "--green",
+    }
+    assert colour_tokens(":root { --orange: #ff8800; }") - PALETTE == {"--orange"}
+
+
+def test_lime_is_for_picked_and_current_only() -> None:
+    for selectors, decls in rules(read_css()):
+        if any("var(--lime)" in v for v in decls.values()):
+            assert all(".current" in s or "picked" in s for s in selectors), selectors
+
+
+def test_button_variants_in_the_stylesheet() -> None:
+    assert merged(".button.primary")["background"] == "var(--green)"
+    assert merged(".button.primary")["color"] == "var(--card)"
+    assert merged(".button.tonal")["background"] == "var(--tint)"
+    assert merged(".button.tonal")["color"] == "var(--green)"
+    assert merged(".button.text")["color"] == "var(--green)"
+    assert merged(".button.text")["text-decoration"].startswith("underline")
+    assert ".secondary" not in read_css()
+    for selectors, decls in rules(read_css()):
+        if any(s in ("button", ".button") for s in selectors):
+            assert decls.get("background") != "var(--green)"  # only .primary fills
+
+
+def test_legend_floats_inside_the_fieldset_card() -> None:
+    """With no border a bare legend straddles the card top edge; floating it keeps it inside."""
+    assert rule_for("legend", "float") == "left"
+    assert rule_for("legend", "width") == "100%"

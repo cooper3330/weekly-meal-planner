@@ -2,9 +2,11 @@
 {% set tab = "week" %}
 {% block title %}Recipe preview{% endblock %}
 {% block content %}
-<p class="no-print"><a href="/plan#option-{{ option_id }}">Back to this week's options</a></p>
-<h1>Recipe preview</h1>
-<p class="week">{{ week_label }}</p>
+{% from "_title.html" import title_block %}
+{{ title_block("Recipe preview", week_label) }}
+{# One primary: Show recipe while no preview is stored, otherwise the way back. #}
+{% set shown = unavailable or item.kind == "recipe" %}
+<p class="no-print"><a class="button text" href="/plan#option-{{ option_id }}">Back to this week's options</a></p>
 {% if errors %}
 <div class="card error-summary no-print" role="alert">
   {% for message in errors %}<p>{{ message }}</p>{% endfor %}
@@ -26,11 +28,15 @@
   <p>This recipe no longer fits your profile</p>
   {% endif %}
   <form method="post" action="/plan/options/{{ option_id }}/recipe" class="no-print">
-    <button type="submit" class="show-recipe">Show recipe</button>
+    <button type="submit" class="button primary show-recipe">Show recipe</button>
     <span class="hint">May take a moment</span>
   </form>
   {% endif %}
 </section>
 {% endif %}
-<p class="no-print"><a href="/plan#option-{{ option_id }}">Back to this week's options</a></p>
+{% if shown %}
+<p class="no-print"><a class="button primary" href="/plan#option-{{ option_id }}">Back to this week's options</a></p>
+{% else %}
+<p class="no-print"><a class="button text" href="/plan#option-{{ option_id }}">Back to this week's options</a></p>
+{% endif %}
 {% endblock %}

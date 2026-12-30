@@ -2,8 +2,8 @@
 {% set tab = "recipes" %}
 {% block title %}Recipes{% endblock %}
 {% block content %}
-<h1>Recipes</h1>
-<p class="week">{{ week_label }}</p>
+{% from "_title.html" import title_block %}
+{{ title_block("Recipes", week_label) }}
 {% if errors %}
 <div class="card error-summary no-print" role="alert">
   {% for message in errors %}<p>{{ message }}</p>{% endfor %}
@@ -11,20 +11,20 @@
 {% endif %}
 {% if state == "open" %}
 <p>Confirm your week's plan to get recipes</p>
-<p><a class="button" href="/plan">Go to this week's plan</a></p>
+<p><a class="button primary" href="/plan">Go to this week's plan</a></p>
 {% elif state == "unavailable" %}
 <div class="card error-summary" role="alert">
   <p>A planned meal no longer fits your profile. Reopen the week to change it.</p>
 </div>
-<p><a class="button" href="/plan">Go to this week's plan</a></p>
+<p><a class="button primary" href="/plan">Go to this week's plan</a></p>
 {% elif state == "no_meals" %}
 <p>No meals planned this week</p>
-<p class="no-print"><a href="/plan">Back to this week's plan</a></p>
+<p class="no-print"><a class="button primary" href="/plan">Back to this week's plan</a></p>
 {% else %}
 {% if missing %}
 <form method="post" action="/recipes/generate" class="no-print">
   <p>Get recipes for {{ missing }} meal{% if missing != 1 %}s{% endif %}. This can take a few minutes.</p>
-  <button type="submit" class="generate">Get recipes</button>
+  <button type="submit" class="button primary generate">Get recipes</button>
 </form>
 {% endif %}
 <p class="hint no-print">Use your browser's Print or Share to print or save these recipes.</p>
@@ -33,7 +33,7 @@
   {% if item.kind == "recipe" %}
   {% with recipe=item.recipe, heading_href="/recipes/" ~ item.id %}{% include "_recipe.html" %}{% endwith %}
   <form method="post" action="/recipes/{{ item.id }}/regenerate" class="no-print">
-    <button type="submit" class="regenerate">Regenerate<span class="visually-hidden"> {{ item.name }}</span></button>
+    <button type="submit" class="button tonal regenerate">Regenerate<span class="visually-hidden"> {{ item.name }}</span></button>
   </form>
   {% else %}
   <h2 class="recipe-title"><a href="/recipes/{{ item.id }}">{{ item.name }}</a></h2>
@@ -42,12 +42,16 @@
   {% else %}
   <p>This recipe no longer fits your profile</p>
   <form method="post" action="/recipes/{{ item.id }}/regenerate" class="no-print">
-    <button type="submit" class="regenerate">Regenerate<span class="visually-hidden"> {{ item.name }}</span></button>
+    <button type="submit" class="button tonal regenerate">Regenerate<span class="visually-hidden"> {{ item.name }}</span></button>
   </form>
   {% endif %}
   {% endif %}
 </section>
 {% endfor %}
-<p class="no-print"><a href="/plan">Back to this week's plan</a></p>
+{% if missing %}
+<p class="no-print"><a class="button text" href="/plan">Back to this week's plan</a></p>
+{% else %}
+<p class="no-print"><a class="button primary" href="/plan">Back to this week's plan</a></p>
+{% endif %}
 {% endif %}
 {% endblock %}

@@ -62,8 +62,8 @@ def test_confirm_flow(make: Make, tmp_path: Path) -> None:
     for i in chosen:
         assert any(f'id="option-{i}"' in c for c in shown)
     assert 'data-summary="count">3<' in page
-    assert "button pick" not in page
-    assert "button unpick" not in page
+    assert "tonal pick" not in page
+    assert "tonal unpick" not in page
     assert "/pick" not in page
     assert "/unpick" not in page
     assert 'action="/plan/limits"' not in page
@@ -78,7 +78,7 @@ def test_reopen_flow(make: Make, tmp_path: Path) -> None:
     r = reopen(client)
     assert r.status_code == 303
     page = client.get("/plan").text
-    assert "button pick" in page or "button unpick" in page
+    assert "tonal pick" in page or "tonal unpick" in page
     assert len(cards(page)) == 16
     for i in chosen:
         card = next(c for c in cards(page) if f'id="option-{i}"' in c)
@@ -93,7 +93,7 @@ def test_reopen_flow(make: Make, tmp_path: Path) -> None:
 def test_confirm_button_size(make: Make) -> None:
     css = (Path(__file__).resolve().parents[2] / "src/mealplanner/web/static/app.css").read_text()
     assert re.search(r"button\.confirm[^{]*\{[^}]*min-height:\s*44px", css, re.S)
-    assert 'class="confirm"' in make().get("/plan").text
+    assert 'class="button tonal confirm"' in make().get("/plan").text
 
 
 def test_no_downstream_links_while_open(make: Make, tmp_path: Path) -> None:
@@ -142,7 +142,7 @@ def test_confirm_with_unavailable_pick_409(make: Make, tmp_path: Path) -> None:
     pick(client, lunch[0])
     hit_exclusion(tmp_path)
     page = client.get("/plan").text
-    assert re.search(r'class="confirm"[^>]*disabled', page)
+    assert re.search(r'class="button tonal confirm"[^>]*disabled', page)
     r = client.post("/plan/confirm")
     assert r.status_code == 409
     assert "no longer fits" in r.text

@@ -13,10 +13,12 @@
   </main>
   {% block bars %}{% endblock %}
   <nav class="tabbar" aria-label="Main">
-    <a href="/"{% if tab == "week" %} class="current" aria-current="page"{% endif %}>{{ icons.home() }}<span>This week</span></a>
-    <a href="/grocery"{% if tab == "groceries" %} class="current" aria-current="page"{% endif %}>{{ icons.basket() }}<span>Groceries</span></a>
-    <a href="/recipes"{% if tab == "recipes" %} class="current" aria-current="page"{% endif %}>{{ icons.book() }}<span>Recipes</span></a>
-    <a href="/profile"{% if tab == "profile" %} class="current" aria-current="page"{% endif %}>{{ icons.person() }}<span>Profile</span></a>
+    <div class="tabbar-inner">
+      <a href="/"{% if tab == "week" %} class="current" aria-current="page"{% endif %}>{{ icons.home() }}<span>This week</span></a>
+      <a href="/grocery"{% if tab == "groceries" %} class="current" aria-current="page"{% endif %}>{{ icons.basket() }}<span>Groceries</span></a>
+      <a href="/recipes"{% if tab == "recipes" %} class="current" aria-current="page"{% endif %}>{{ icons.book() }}<span>Recipes</span></a>
+      <a href="/profile"{% if tab == "profile" %} class="current" aria-current="page"{% endif %}>{{ icons.person() }}<span>Profile</span></a>
+    </div>
   </nav>
   {% block scripts %}{% endblock %}
 </body>
