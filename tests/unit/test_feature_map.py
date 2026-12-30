@@ -276,7 +276,6 @@ def test_existing_flow_file_is_accepted(
         "plan-one-primary",
         "rows-hover",
         "font-and-icons",
-        "plan-card-columns",
         "plan-change-limit",
         "plan-switch-url",
         "grocery-columns",

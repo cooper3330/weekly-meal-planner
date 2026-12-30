@@ -5,6 +5,7 @@
   "viewport": "360x640",
   "steps": [
     {"goto": "/plan"},
+    {"press": "End"},
     {"expect_text": "2 meals picked", "shows": "AC-4"},
     {"expect": {"role": "link", "name": "Review picks"}, "shows": "AC-30"}
   ]

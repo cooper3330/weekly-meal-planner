@@ -1,5 +1,5 @@
 {
-  "proves": [{"issue": 234, "criteria": ["AC-2"]}],
+  "proves": [{"issue": 234, "criteria": ["AC-2", "AC-29"]}],
   "mode": "demo",
   "scenario": "open_week",
   "viewport": "360x640",
@@ -7,6 +7,7 @@
     {"goto": "/plan"},
     {"expect_text": "Lemon chicken and rice"},
     {"expect_text": "171"},
+    {"expect_text": "30 min", "shows": "AC-29"},
     {"expect": {"text": "Ingredients"}, "shows": "AC-2"}
   ]
 }

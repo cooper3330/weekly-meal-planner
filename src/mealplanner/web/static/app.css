@@ -39,7 +39,7 @@
   --inset: var(--space-4);
   --tap: 44px;
   --tabbar-h: 64px;
-  --pickbar-h: 108px; /* measured at 360 px: 44 title row + 44 strip + gaps (test_plan_layout) */
+  --pickbar-h: 108px; /* measured at 360 px: 44 title row + 43.5 strip + gaps (test_plan_layout) */
 
   /* Plate tile tints, one per tile-N class. */
   --tile-0: #dfeccf;
