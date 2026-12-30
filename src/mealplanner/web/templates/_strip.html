@@ -1,0 +1,9 @@
+{# The four-column nutrition strip: the value above its label. One component for the card, the pick bar and the summary. #}
+{% macro strip(n, kind="", hook="", name="") -%}
+<dl class="strip{% if kind %} {{ kind }}{% endif %}"{% if hook %} data-{{ hook }}="{{ name }}"{% endif %}>
+  <div><dt>kcal</dt><dd><span data-nutrient="kcal">{{ n.kcal }}</span></dd></div>
+  <div><dt>protein</dt><dd><span data-nutrient="protein">{{ n.protein }}</span> g</dd></div>
+  <div><dt>carbs</dt><dd><span data-nutrient="carbs">{{ n.carbs }}</span> g</dd></div>
+  <div><dt>fat</dt><dd><span data-nutrient="fat">{{ n.fat }}</span> g</dd></div>
+</dl>
+{%- endmacro %}

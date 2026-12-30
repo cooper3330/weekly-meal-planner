@@ -26,6 +26,7 @@ from tests.web.plan_support import (
     MakeWithFake,
     batch,
     db,
+    good_slate,
     without_tabbar,
 )
 from tests.web.test_grocery import INFO
@@ -412,18 +413,48 @@ def test_no_eyebrow_labels(site: dict[str, str]) -> None:
     assert not re.search(r"eyebrow|kicker|overline|uppercase", css)
 
 
+def repeated_captions(body: str) -> set[str]:
+    texts = [
+        re.sub(r"\s+", " ", t).strip()
+        for t in re.findall(
+            r'<(?:p|span) class="(?:hint|meta)[^"]*">(.*?)</(?:p|span)>', body, re.S
+        )
+    ]
+    return {t for t in texts if texts.count(t) > 1}
+
+
 def test_no_repeated_caption(site: dict[str, str]) -> None:
-    """A hint or meta line is said once per page: no caption repeated on every card or row."""
-    for label in PROFILE_PAGES:
-        body = site[label]
-        texts = [
-            re.sub(r"\s+", " ", t).strip()
-            for t in re.findall(
-                r'<(?:p|span) class="(?:hint|meta)[^"]*">(.*?)</(?:p|span)>', body, re.S
-            )
-        ]
-        repeated = {t for t in texts if texts.count(t) > 1}
-        assert not repeated, (label, repeated)
+    """A hint or meta line is said once per page: no caption repeated on every card or row.
+
+    Every page in the site is checked, except the recipe pages that #240 rebuilds (they repeat
+    "Serves N" per recipe today; see UNTOUCHED_UNTIL_240).
+    """
+    for label, body in site.items():
+        if label in UNTOUCHED_UNTIL_240:
+            continue
+        assert not repeated_captions(body), (label, repeated_captions(body))
+
+
+def test_caption_checker_does_not_over_match(tmp_path: Path) -> None:
+    """A slate with one card per section has nothing to repeat, and the checker says so."""
+    settings = load_settings(
+        {"MEALPLANNER_DATA_DIR": str(tmp_path), "MEALPLANNER_OWNER_LOGIN": "owner@example.com"}
+    )
+    fake = FakeLLMClient(good_slate(1, 1))
+    app = create_app(settings, llm_client=fake, catalog=CAT, clock=lambda: THURSDAY)
+    with TestClient(app, base_url="http://localhost", headers=OWNER) as client:
+        conn = db(tmp_path)
+        try:
+            save_profile(conn, 1, DEFAULT_PROFILE, now=THURSDAY)
+        finally:
+            conn.close()
+        form = {"lunch_count": "1", "dinner_count": "1"}
+        assert client.post("/plan/generate", data=form, follow_redirects=False).status_code == 303
+        body = client.get("/plan").text
+    assert body.count("<article") == 2
+    assert repeated_captions(body) == set()
+    two = '<p class="hint">Same</p><p class="hint">Same</p><p class="meta">Other</p>'
+    assert repeated_captions(two) == {"Same"}
 
 
 # --- print -------------------------------------------------------------------------------
@@ -839,3 +870,238 @@ def test_no_icon_is_an_arrow_in_a_button(site: dict[str, str]) -> None:
     for label, body in site.items():
         for button in re.findall(r"<button\b.*?</button>", body, re.S):
             assert 'data-icon="chevron"' not in button, label
+
+
+# --- columns, not separators (#266, ADR 0035 Decision 7, AC-29) ----------------------------
+
+KEPT_ATTRS = re.compile(r'\b(?:aria-label|alt|title|placeholder)="([^"]*)"')
+SEPARATOR = re.compile(r"[·•|]| / |[A-Za-z]/[A-Za-z]")
+COMMA_CONTAINERS = {"meta", "strip", "totals", "pickbar", "amount"}
+# The model's own words are prose, not a list of values, so they are not scanned.
+PROSE = {"description", "steps"}
+# Pages that #240 rebuilds in columns. Their `.meta` lines still hold "Prep 10 min, Cook ..."
+# and each recipe repeats "Serves N"; #266 does not touch them. #240 must empty this set.
+UNTOUCHED_UNTIL_240 = {
+    "/plan/options/{id}/recipe",
+    "/recipes (none yet)",
+    "/recipes",
+    "/recipes/{id}",
+}
+
+
+def template_text(source: str) -> str:
+    """A template's own words: no Jinja, no comments, and a tag keeps only what a user sees."""
+    text = re.sub(r"\{#.*?#\}", " ", source, flags=re.S)
+    text = re.sub(r"\{\{.*?\}\}", " ", text, flags=re.S)
+    text = re.sub(r"\{%.*?%\}", " ", text, flags=re.S)
+    text = re.sub(r"<!--.*?-->", " ", text, flags=re.S)
+    return re.sub(
+        r"</?[a-zA-Z][^>]*>", lambda m: " " + " ".join(KEPT_ATTRS.findall(m[0])) + " ", text
+    )
+
+
+def separator_problems(text: str) -> list[str]:
+    return [m[0] for m in SEPARATOR.finditer(text)]
+
+
+def prose(node: Node) -> bool:
+    cur: Node | None = node
+    while cur is not None:
+        if cur.classes & PROSE:
+            return True
+        cur = cur.parent
+    return False
+
+
+def text_nodes(root: Node) -> list[str]:
+    return [
+        d
+        for n in [root, *root.walk()]
+        if not prose(n) and n.tag not in ("script", "style")
+        for d in n.data
+        if d.strip()
+    ]
+
+
+def comma_problems(source: str) -> list[str]:
+    return [
+        f"{n.tag}.{'.'.join(sorted(n.classes))}: {n.text}"
+        for n in tree(source).walk()
+        if n.classes & COMMA_CONTAINERS and ", " in n.text and not prose(n)
+    ]
+
+
+def page_separator_problems(label: str, body: str) -> list[str]:
+    problems = [f"{label}: {p!r}" for t in text_nodes(tree(body)) for p in separator_problems(t)]
+    if label not in UNTOUCHED_UNTIL_240:
+        problems += [f"{label}: {p}" for p in comma_problems(body)]
+    return problems
+
+
+def test_no_separator_characters_in_templates() -> None:
+    seen = 0
+    for path in sorted(TEMPLATES.glob("*.html")):
+        seen += 1
+        assert separator_problems(template_text(path.read_text())) == [], path.name
+    assert seen >= 15
+
+
+def test_no_separator_characters(site: dict[str, str]) -> None:
+    for label, body in site.items():
+        assert page_separator_problems(label, body) == [], label
+
+
+@pytest.mark.parametrize("bad", ["30 min · quick", "quick | vegan", "lunch/dinner", "a • b"])
+def test_separator_checker_refuses(bad: str) -> None:
+    assert separator_problems(bad)
+    assert separator_problems(template_text(f"<p>{bad}</p>"))
+
+
+@pytest.mark.parametrize("good", ["1/2 cup", "1/2", "30 min", "Lunches, 1 of 5"])
+def test_separator_checker_allows(good: str) -> None:
+    assert separator_problems(good) == []
+
+
+def test_separator_checker_strips_what_it_should() -> None:
+    # An href and a class are not words; an aria-label is; Jinja and comments are not text.
+    assert separator_problems(template_text('<a href="/plan/limits" class="a/b">Go</a>')) == []
+    assert separator_problems(template_text('<a aria-label="lunch/dinner">Go</a>'))
+    stripped = template_text("{# a/b #}{{ x/y }}{% if a/b %}<p>ok</p>{% endif %}")
+    assert separator_problems(stripped) == []
+    assert separator_problems(template_text("<!-- a | b --><p>ok</p>")) == []
+
+
+def test_comma_checker_refuses_a_value_list() -> None:
+    assert comma_problems('<dl class="strip"><div><dd>412 kcal, 31 g</dd></div></dl>')
+    assert comma_problems('<p class="meta">30 min, quick</p>')
+    assert comma_problems('<div class="pickbar"><p>1 meal, picked</p></div>')
+    assert comma_problems('<li class="item"><div class="amount">1 lb, 2 oz</div></li>')
+
+
+def test_comma_checker_allows_prose() -> None:
+    assert comma_problems('<p class="description">Rice, chicken and peas</p>') == []
+    assert comma_problems("<p>Lunches, 1 of 5</p>") == []
+    assert comma_problems('<ol class="steps"><li>Chop, then fry</li></ol>') == []
+    description = tree('<p class="description">a | b</p>')
+    assert text_nodes(description) == []
+
+
+# --- view state lives in the URL (#266, ADR 0035 Decision 11, AC-33) ----------------------
+# The Lunches/Dinners switch is a jump to a fragment, not a view (ADR 0035's reading of AC-33):
+# both sections are always on the page. A real view or filter must use the query.
+
+
+def in_summary(node: Node) -> bool:
+    cur: Node | None = node
+    while cur is not None:
+        if cur.tag == "summary":
+            return True
+        cur = cur.parent
+    return False
+
+
+def node_view_problems(n: Node) -> list[str]:
+    problems = []
+    if n.attrs.get("role") == "tab":
+        problems.append("role=tab")
+    if "aria-expanded" in n.attrs and not in_summary(n):
+        problems.append(f"aria-expanded on {n.tag}")
+    if n.tag == "section" and "hidden" in n.attrs:
+        problems.append("hidden section")
+    href = n.attrs.get("href") or ""
+    carries_view = re.search(r"(?:^|[?&#])(?:meal|view)=", href)
+    if n.tag == "a" and carries_view and "?" not in href.split("#")[0]:
+        problems.append(f"view only in the fragment: {href}")
+    return problems
+
+
+def view_state_problems(source: str) -> list[str]:
+    root = tree(source)
+    problems = [p for n in root.walk() for p in node_view_problems(n)]
+    for nav in (n for n in root.walk() if n.attrs.get("aria-label") == "Meal type"):
+        problems.extend(
+            f"switch link {a.attrs.get('href')}"
+            for a in find(nav, "a")
+            if not (a.attrs.get("href") or "").startswith(("#", "?"))
+        )
+    return problems
+
+
+def test_view_state_lives_in_the_url(site: dict[str, str]) -> None:
+    for label, body in site.items():
+        assert view_state_problems(body) == [], label
+    navs = list(find(tree(site["/plan (open)"]), "nav"))
+    assert "Meal type" in [n.attrs.get("aria-label") for n in navs]
+
+
+@pytest.mark.parametrize(
+    "bad",
+    [
+        '<button aria-expanded="false">Dinners</button>',
+        '<div role="tab">Dinners</div>',
+        '<section id="dinners" hidden>x</section>',
+        '<nav aria-label="Meal type"><a href="/plan/dinners">Dinners</a></nav>',
+        '<a href="/plan#meal=dinner">Dinners</a>',
+    ],
+)
+def test_view_state_checker_refuses(bad: str) -> None:
+    assert view_state_problems(bad)
+
+
+@pytest.mark.parametrize(
+    "good",
+    [
+        '<details><summary aria-expanded="false">Ingredients</summary></details>',
+        '<nav aria-label="Meal type"><a href="#d">D</a><a href="?meal=lunch">L</a></nav>',
+        '<a href="/plan?meal=dinner#dinners">Dinners</a>',
+        '<section id="dinners">x</section>',
+    ],
+)
+def test_view_state_checker_allows(good: str) -> None:
+    assert view_state_problems(good) == []
+
+
+# --- the one change-limit control per section (#266, ADR 0035 Decision 11, AC-31) ----------
+
+
+def section_header(section: Node) -> Node:
+    (h2,) = find(section, "h2")
+    header = h2.parent
+    assert header is not None
+    assert header is not section, "the h2 sits in a header element"
+    return header
+
+
+def test_change_limit_in_each_section_header(site: dict[str, str]) -> None:
+    states = 0
+    for label, body in site.items():
+        root = tree(body)
+        forms = [f for f in find(root, "form") if f.attrs.get("action") == "/plan/limits"]
+        if label not in ("/plan (open)", "/plan (picked)", "/plan (unavailable cards)"):
+            assert forms == [], label  # no slate, or the confirmed page: no limit control
+            continue
+        states += 1
+        assert len(forms) == 2, label
+        inside_headers: list[Node] = []
+        for noun, mine, theirs in (
+            ("lunches", "lunch_limit", "dinner_limit"),
+            ("dinners", "dinner_limit", "lunch_limit"),
+        ):
+            (section,) = [s for s in find(root, "section") if s.attrs.get("id") == noun]
+            header = section_header(section)
+            (form,) = [f for f in find(header, "form") if f.attrs.get("action") == "/plan/limits"]
+            inside_headers.append(form)
+            assert form.attrs.get("method") == "post"
+            numbers = [i for i in find(form, "input") if i.attrs.get("type") == "number"]
+            hidden = [i for i in find(form, "input") if i.attrs.get("type") == "hidden"]
+            assert [i.attrs["name"] for i in numbers] == [mine], label
+            assert [i.attrs["name"] for i in hidden] == [theirs], label
+            (field,) = find(form, "label")
+            assert field.text == f"{noun.capitalize()} limit"
+            assert field.attrs["for"] == numbers[0].attrs["id"]
+            (button,) = find(form, "button")
+            assert {"button", "tonal", "set-limits"} <= button.classes
+        names = [c.name for c in Page(body).controls if "set-limits" in c.classes]
+        assert names == ["Change limit for lunches", "Change limit for dinners"], label
+        assert all(any(f is g for g in inside_headers) for f in forms), label
+    assert states == 3

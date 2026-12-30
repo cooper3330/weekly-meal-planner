@@ -60,6 +60,8 @@
         {"control": {"role": "button", "name": "Pick Tomato pasta with spinach"}, "result": "the option is picked: the card shows a tonal Picked button with a check and a green ring (open_week scenario)"},
         {"control": {"role": "button", "name": "Picked Lemon chicken and rice"}, "result": "the pick is removed and the card shows the tonal Pick button again (open_week scenario)"},
         {"control": {"role": "link", "name": "Review picks"}, "result": "the page jumps to the Your picks summary (open_week scenario; the pick bar sits above the tab bar)"},
+        {"control": {"role": "button", "name": "Change limit for lunches"}, "result": "the lunch limit is saved and the page returns to the Lunches header"},
+        {"control": {"role": "link", "name": "Dinners, 1 of 5"}, "result": "the page jumps to the Dinners heading and the address ends with #dinners (open_week scenario)"},
         {"control": {"role": "link", "name": "This week"}, "result": "the home page (tab bar)"},
         {"control": {"role": "link", "name": "Groceries"}, "result": "the grocery page (tab bar)"},
         {"control": {"role": "link", "name": "Recipes"}, "result": "the recipes page (tab bar)"},
@@ -68,12 +70,13 @@
       "implements": [{"issue": 7, "criteria": ["AC-1", "AC-2", "AC-3", "AC-6", "AC-7", "AC-8", "AC-9"]},
         {"issue": 8, "criteria": ["AC-1", "AC-2", "AC-3", "AC-4", "AC-5", "AC-6", "AC-7", "AC-8", "AC-9", "AC-10"]}
       ],
-      "flows": ["wired-slate", "plan-cards", "plan-pick-states", "plan-pick-bar", "plan-last-card", "plan-generate-form", "plan-one-primary"],
+      "flows": ["wired-slate", "plan-cards", "plan-pick-states", "plan-pick-bar", "plan-last-card", "plan-generate-form", "plan-one-primary", "plan-card-columns", "plan-change-limit", "plan-switch-url"],
       "sources": [
         "src/mealplanner/web/templates/plan.html",
         "src/mealplanner/web/templates/_option_card.html",
         "src/mealplanner/web/templates/_selection_summary.html",
         "src/mealplanner/web/templates/_pick_bar.html",
+        "src/mealplanner/web/templates/_strip.html",
         "src/mealplanner/web/plan.py"
       ],
       "phone_notes": ""
@@ -98,7 +101,7 @@
         {"control": {"role": "link", "name": "Profile"}, "result": "the profile page (tab bar)"}
       ],
       "implements": [{"issue": 9, "criteria": ["AC-1", "AC-4", "AC-5", "AC-6", "AC-7", "AC-8"]}],
-      "flows": ["grocery-aisles", "grocery-checkoff", "grocery-saved", "rows-hover"],
+      "flows": ["grocery-aisles", "grocery-checkoff", "grocery-saved", "rows-hover", "grocery-columns"],
       "sources": [
         "src/mealplanner/web/templates/grocery.html",
         "src/mealplanner/web/grocery.py",

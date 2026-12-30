@@ -73,8 +73,9 @@ def test_show_recipe_button_on_available_cards(make: Make, tmp_path: Path) -> No
     page = client.get("/plan").text
     for oid in ids:
         assert f'action="/plan/options/{oid}/recipe"' in page
-    assert page.count("Show recipe") == len(ids)
-    assert page.count("May take a moment") == len(ids)
+    assert len(re.findall(r"Show recipe<span", page)) == len(ids)  # one button per card
+    assert page.count("May take a moment") == 0  # said once above the cards (#266)
+    assert page.count("Show recipe can take a moment") == 1
     assert "button.show-recipe" in CSS.read_text()
     hit_exclusion(tmp_path)
     page = client.get("/plan").text

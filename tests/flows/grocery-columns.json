@@ -1,0 +1,10 @@
+{
+  "proves": [{"issue": 234, "criteria": ["AC-29"]}],
+  "mode": "demo",
+  "scenario": "confirmed_week",
+  "viewport": "360x640",
+  "steps": [
+    {"goto": "/grocery"},
+    {"expect_text": "Suggested: buy", "shows": "AC-29"}
+  ]
+}

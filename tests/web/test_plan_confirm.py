@@ -129,7 +129,7 @@ def test_confirm_empty_flow(make: Make) -> None:
     assert 'data-summary="count">0<' in page
     assert cards(page) == []
     assert 'action="/plan/reopen"' in page
-    total = re.search(r'data-summary="total">(.*?)</p>', page, re.S)
+    total = re.search(r'data-summary="total">(.*?)</dl>', page, re.S)
     assert total
     values = re.findall(r"data-nutrient=\"\w+\">([^<]*)<", total.group(1))
     assert len(values) == 4

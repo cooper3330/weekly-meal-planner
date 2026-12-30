@@ -1,0 +1,12 @@
+{
+  "proves": [{"issue": 234, "criteria": ["AC-31"]}],
+  "mode": "demo",
+  "scenario": "open_week",
+  "viewport": "360x640",
+  "steps": [
+    {"goto": "/plan"},
+    {"fill": {"label": "Lunches limit", "value": "4"}},
+    {"click": {"role": "button", "name": "Change limit for lunches"}},
+    {"expect_text": "Lunches, 1 of 4", "shows": "AC-31"}
+  ]
+}

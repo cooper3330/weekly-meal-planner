@@ -45,7 +45,7 @@ class ItemView:
     name: str
     needs: list[str]
     buy: str | None
-    meals: str
+    meals: list[str]
     checked: bool
 
 
@@ -86,7 +86,7 @@ async def view_grocery(
                         name=item.name,
                         needs=[format_need(n) for n in item.needs],
                         buy=format_buy(item),
-                        meals=", ".join(item.meals),
+                        meals=list(item.meals),
                         checked=item.ingredient_id in checked,
                     )
                     for item in section.items

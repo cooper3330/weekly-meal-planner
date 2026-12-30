@@ -11,7 +11,7 @@
 <p class="actions"><a class="button primary" href="/profile/edit">Create your profile</a></p>
 {% else %}
 {% set p = current.profile %}
-<p class="meta">Version {{ current.version }}, saved {{ current.created_at }}</p>
+<p class="meta">Version {{ current.version }}. Saved {{ current.created_at }}</p>
 <div class="card">
 {% include "_profile_fields.html" %}
 </div>

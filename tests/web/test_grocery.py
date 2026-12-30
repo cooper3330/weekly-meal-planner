@@ -138,8 +138,41 @@ def test_grocery_page_lists_items(make: Make, tmp_path: Path) -> None:
     flat = text(body)
     for name in ("Chicken breast", "White rice", "Egg"):
         assert name in flat
-    assert f"Used in: {MEAL_1}, {MEAL_3}" in text(item_html(body, "chicken"))
-    assert f"Used in: {MEAL_4}" in text(item_html(body, "egg"))
+    assert "Used in:" in text(item_html(body, "chicken"))
+    assert used_in(item_html(body, "chicken")) == [MEAL_1, MEAL_3]
+    assert used_in(item_html(body, "egg")) == [MEAL_4]
+
+
+def used_in(item: str) -> list[str]:
+    """The meal names of a row's "Used in" list, one per list item."""
+    found = re.search(r'<ul class="meals">(.*?)</ul>', item, re.S)
+    assert found, "Used in is a list"
+    return [m.strip() for m in re.findall(r"<li>(.*?)</li>", found[1], re.S)]
+
+
+def test_grocery_row_amount_cell(make: Make, tmp_path: Path) -> None:
+    """AC-29: the name and its meals on the left, the amount and the buy line in a cell."""
+    client = make()
+    pick_confirm(client, tmp_path, MEAL_1, MEAL_3, MEAL_6)
+    body = client.get("/grocery").text
+    row = item_html(body, "chicken")
+    assert row.index('class="item-name"') < row.index('class="meals"') < row.index('class="amount"')
+    cell = re.search(r'<div class="amount">(.*?)</div>', row, re.S)
+    assert cell
+    needs = re.findall(r'<li class="need">(.*?)</li>', cell[1], re.S)
+    assert needs == [format_need(NeedLine(Dimension.mass, 200))]
+    assert '<p class="buy">Suggested: buy 1 x 1 lb pack</p>' in cell[1]
+    assert 'class="need"' not in row[: row.index('class="amount"')]
+    assert "Used in" not in cell[1]
+    # Two meals, two items; no comma-joined string.
+    assert len(used_in(row)) == 2
+    assert f"{MEAL_1}, {MEAL_3}" not in body
+    css = CSS.read_text()
+    assert re.search(r"\.amount\s*\{[^}]*text-align:\s*right", css)
+    # A row with two need lines keeps each in its own list item inside the cell.
+    egg = re.search(r'<div class="amount">(.*?)</div>', item_html(body, "egg"), re.S)
+    assert egg
+    assert len(re.findall(r'<li class="need">', egg[1])) == 2
 
 
 def test_grocery_page_quantities(make: Make, tmp_path: Path) -> None:

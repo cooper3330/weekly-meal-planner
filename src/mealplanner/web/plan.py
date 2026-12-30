@@ -138,6 +138,21 @@ def _cards(view: SelectionView, catalog: Catalog, meal_type: MealType) -> list[d
     return cards
 
 
+def _servings(conn: sqlite3.Connection, user_id: int) -> int:
+    profile = get_current_profile(conn, user_id)
+    assert profile is not None  # only called once a profile is known to exist
+    return profile.profile.servings
+
+
+def _refused_section(view: SelectionView, values: tuple[str, str]) -> MealType | None:
+    """The section whose posted limit is below its picks, so its header shows the message."""
+    for meal_type, raw in zip((MealType.lunch, MealType.dinner), values, strict=True):
+        limit = _parse_limit(raw)
+        if limit is not None and limit < view.pick_counts[meal_type]:
+            return meal_type
+    return None
+
+
 def _render(
     request: Request,
     conn: sqlite3.Connection,
@@ -151,6 +166,7 @@ def _render(
     profile_link: bool = False,
     counts: tuple[str, str] = (DEFAULT_COUNT, DEFAULT_COUNT),
     limits: tuple[str, str] | None = None,
+    limit_error: str | None = None,
 ) -> HTMLResponse:
     week_start = week_start_for(_today(now))
     context: dict[str, Any] = {
@@ -179,11 +195,19 @@ def _render(
             for item in group
         )
         context["confirmed_unavailable"] = bool(view.confirmed_unavailable)
-        sections = []
-        for meal_type, heading, noun in (
-            (MealType.lunch, "Lunches", "lunches"),
-            (MealType.dinner, "Dinners", "dinners"),
+        values = limits or (str(view.lunch_limit), str(view.dinner_limit))
+        refused = _refused_section(view, values) if limit_error else None
+        if limit_error and refused is None:
+            context["error"] = limit_error  # no section to put it beside: show it at the top
+        context["servings"] = _servings(conn, user_id)
+        sections: list[dict[str, Any]] = []
+        for index, (meal_type, heading, noun) in enumerate(
+            (
+                (MealType.lunch, "Lunches", "lunches"),
+                (MealType.dinner, "Dinners", "dinners"),
+            )
         ):
+            other_type = MealType.dinner if meal_type is MealType.lunch else MealType.lunch
             section_cards = _cards(view, catalog, meal_type)
             if view.confirmed:
                 # A confirmed week lists only the chosen meals.
@@ -195,10 +219,19 @@ def _render(
                     "cards": section_cards,
                     "picked": view.pick_counts[meal_type],
                     "limit": view.limit(meal_type),
+                    # The section's own limit, and the other section's carried in a hidden field.
+                    "limit_field": f"{meal_type.value}_limit",
+                    "limit_value": values[index],
+                    "other_field": f"{other_type.value}_limit",
+                    "other_value": values[1 - index],
+                    "limit_error": limit_error if refused == meal_type else None,
                 }
             )
         context["sections"] = sections
-        context["limit_values"] = limits or (str(view.lunch_limit), str(view.dinner_limit))
+        # Show recipe is on an open week's available cards only.
+        context["has_recipe_buttons"] = not view.confirmed and any(
+            c["available"] for s in sections for c in s["cards"]
+        )
         context["summary"] = {
             "count": view.summary.count,
             "total": _nutrition(view.summary.total),
@@ -434,15 +467,36 @@ async def set_plan_limits(
             error=LIMIT_MESSAGE,
             limits=shown,
         )
+    week = week_start_for(_today(now))
+    before = load_selection_view(conn, catalog, user_id, week)
     try:
-        set_pick_limits(conn, user_id, week_start_for(_today(now)), lunch, dinner, now=now)
+        set_pick_limits(conn, user_id, week, lunch, dinner, now=now)
     except SlateNotFoundError:
         return PlainTextResponse("No options for this week.", status_code=404)
-    except (SelectionLimitError, SelectionLockedError) as e:
+    except SelectionLockedError as e:
         return _render(
             request, conn, catalog, user_id, now, status_code=409, error=str(e), limits=shown
         )
-    return RedirectResponse("/plan", status_code=303)
+    except SelectionLimitError as e:
+        # Beside the header whose limit was refused (ADR 0035 Decision 11).
+        return _render(
+            request, conn, catalog, user_id, now, status_code=409, limit_error=str(e), limits=shown
+        )
+    return RedirectResponse(_limits_landing(before, lunch, dinner), status_code=303)
+
+
+def _limits_landing(before: SelectionView | None, lunch: int, dinner: int) -> str:
+    """Back to the header of the one limit that changed. Both forms post both limits, so the
+    route tells them apart by what changed; if both or neither did, it lands on the page."""
+    if before is None:
+        return "/plan"
+    lunch_changed = lunch != before.lunch_limit
+    dinner_changed = dinner != before.dinner_limit
+    if lunch_changed and not dinner_changed:
+        return "/plan#lunches"
+    if dinner_changed and not lunch_changed:
+        return "/plan#dinners"
+    return "/plan"
 
 
 @router.post("/plan/confirm", response_model=None)

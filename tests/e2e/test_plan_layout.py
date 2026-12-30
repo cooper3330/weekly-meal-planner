@@ -213,6 +213,77 @@ def test_one_filled_control_at_360(page: Page) -> None:
     assert filled == ["Review picks"], filled
 
 
+PICKBAR_BOXES = """() => {
+  const box = (e) => { const r = e.getBoundingClientRect(); return {l: r.left, r: r.right,
+    t: r.top, b: r.bottom, w: r.width, h: r.height, mid: (r.top + r.bottom) / 2}; };
+  const bar = document.querySelector('.pickbar');
+  const title = bar.querySelector('.pickbar-count');
+  const link = bar.querySelector('a');
+  const cells = [...bar.querySelectorAll('.strip > div')];
+  return {
+    bar: box(bar), title: box(title), link: box(link), cells: cells.map(box),
+    overflow: [...bar.querySelectorAll('*')]
+      .filter((e) => e.scrollWidth > e.clientWidth)
+      .map((e) => e.className || e.tagName),
+    inner: box(bar.querySelector('.pickbar-inner')),
+    pickbarH: parseFloat(getComputedStyle(document.documentElement)
+      .getPropertyValue('--pickbar-h')),
+  };
+}"""
+
+
+def _check_pick_bar_two_rows(page: Page, where: str) -> None:
+    m = page.evaluate(PICKBAR_BOXES)
+    # Row 1: the count and the link share one line.
+    assert abs(m["title"]["mid"] - m["link"]["mid"]) <= 2, (where, m["title"], m["link"])
+    assert m["title"]["r"] <= m["link"]["l"], (where, "the link sits right of the count")
+    # Row 2: four equal cells on one row, below row 1.
+    assert len(m["cells"]) == 4, where
+    widths = [c["w"] for c in m["cells"]]
+    assert max(widths) - min(widths) <= 1, (where, widths)
+    assert max(c["t"] for c in m["cells"]) - min(c["t"] for c in m["cells"]) <= 1, where
+    assert min(c["t"] for c in m["cells"]) >= m["link"]["b"] - 1, where
+    assert m["overflow"] == [], (where, m["overflow"])
+    # Both rows sit inside the bar (--pickbar-h is the measured two-row height).
+    assert m["title"]["t"] >= m["bar"]["t"], where
+    assert max(c["b"] for c in m["cells"]) <= m["bar"]["b"], (where, m["bar"])
+    assert abs(m["bar"]["h"] - m["pickbarH"]) <= 1, (where, m["bar"]["h"], m["pickbarH"])
+    # No total is cut off: each value is inside its cell and inside the viewport.
+    assert all(c["l"] >= 0 and c["r"] <= VIEWPORT["width"] for c in m["cells"]), where
+
+
+def test_pick_bar_layout_at_360(page: Page) -> None:
+    """AC-30: two rows at 360 px, with the app font loaded."""
+    page.evaluate("async () => { await document.fonts.ready; }")
+    assert page.evaluate("document.fonts.check('700 16px \"Bricolage Grotesque\"')")
+    _check_pick_bar_two_rows(page, "2 picks")
+
+
+def test_pick_bar_layout_at_360_with_ten_picks(big_page: Page) -> None:
+    """The same, with a two-digit count. The open_week scenario holds only four meals, so
+    this uses the 28-meal week of ``big_url`` (built from the same scenario file)."""
+    big_page.evaluate("async () => { await document.fonts.ready; }")
+    for noun in ("lunches", "dinners"):
+        for _ in range(4):  # one pick each is seeded; the limit is 5 per section
+            big_page.locator(f"section#{noun} button.pick:not([disabled])").first.click()
+            big_page.wait_for_load_state()
+    assert "10 meals picked" in big_page.inner_text(".pickbar")
+    _check_pick_bar_two_rows(big_page, "10 picks")
+
+
+def test_switch_keeps_place_on_reload(page: Page) -> None:
+    """AC-33: the switch is a fragment link, so reload keeps the place and Back undoes it."""
+    page.get_by_role("link", name="Dinners, 1 of 5").click()
+    assert page.url.endswith("#dinners")
+    page.reload()
+    top = page.evaluate("document.getElementById('dinners').getBoundingClientRect().top")
+    assert -1 <= top < 100, top
+    heading = page.get_by_role("heading", name="Dinners: 1 of 5 picked")
+    assert heading.is_visible()
+    page.go_back()
+    assert "#" not in page.url
+
+
 def test_section_switch_jumps_to_the_heading(page: Page) -> None:
     page.get_by_role("link", name="Dinners, 1 of 5").click()
     top = page.evaluate("document.getElementById('dinners').getBoundingClientRect().top")
