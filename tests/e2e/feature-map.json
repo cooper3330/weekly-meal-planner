@@ -70,7 +70,7 @@
       "implements": [{"issue": 7, "criteria": ["AC-1", "AC-2", "AC-3", "AC-6", "AC-7", "AC-8", "AC-9"]},
         {"issue": 8, "criteria": ["AC-1", "AC-2", "AC-3", "AC-4", "AC-5", "AC-6", "AC-7", "AC-8", "AC-9", "AC-10"]}
       ],
-      "flows": ["wired-slate", "plan-cards", "plan-pick-states", "plan-pick-bar", "plan-last-card", "plan-generate-form", "plan-one-primary", "plan-change-limit", "plan-switch-url", "plan-numbers", "plan-error-beside-source"],
+      "flows": ["wired-slate", "plan-cards", "plan-pick-states", "plan-pick-bar", "plan-last-card", "plan-generate-form", "plan-one-primary", "plan-change-limit", "plan-switch-url", "plan-numbers", "plan-error-beside-source", "plan-remove-pick"],
       "sources": [
         "src/mealplanner/web/templates/plan.html",
         "src/mealplanner/web/templates/_option_card.html",
