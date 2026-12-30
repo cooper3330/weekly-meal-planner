@@ -125,7 +125,7 @@ def test_pick_states_differ(make: Make, tmp_path: Path) -> None:
     assert btn
     assert text_of(btn[1]).startswith("Pick")
     assert "<svg" in btn[1]
-    assert 'd="M12 5v14M5 12h14"' in btn[1]  # plus icon
+    assert 'data-icon="add"' in btn[1]
     assert 'aria-pressed="true"' not in unpicked
     assert f'action="/plan/options/{lunch[1]}/pick"' in unpicked
     assert 'class="button tonal pick"' in btn[0]  # tonal, like Picked: one filled button a page
@@ -134,7 +134,7 @@ def test_pick_states_differ(make: Make, tmp_path: Path) -> None:
     assert btn
     assert text_of(btn[1]).startswith("Picked")
     assert 'aria-pressed="true"' in btn[0]
-    assert 'd="M5 12.5l4.5 4.5L19 7.5"' in btn[1]  # check icon
+    assert 'data-icon="tick"' in btn[1]
     assert f'action="/plan/options/{lunch[0]}/unpick"' in picked
     assert 'class="option picked"' in picked
     assert "picked-label" not in picked

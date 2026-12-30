@@ -21,6 +21,7 @@ from playwright.sync_api import Page, ViewportSize, sync_playwright
 from agentbrowser import lifecycle
 from agentbrowser.feature_map import Feature, load
 from mealplanner.demo import DEMO_OWNER
+from tests.e2e import layout_shift
 
 MAP = Path(__file__).parent / "feature-map.json"
 PHONE = ViewportSize(width=360, height=640)
@@ -154,3 +155,57 @@ def test_legend_sits_inside_its_card(viewport: ViewportSize) -> None:
     for legend in legends:
         assert legend["top"] >= legend["fieldTop"] + 8, legend
         assert legend["bottom"] <= legend["fieldBottom"], legend
+
+
+# --- the self-hosted font (#270, #234 AC-35, ADR 0036) -----------------------------------
+
+FONT_FILES = ["bricolage-grotesque-400.woff2", "bricolage-grotesque-700.woff2"]
+
+
+def _first_load(blocked: bool) -> dict[str, Any]:
+    with sync_playwright() as playwright:
+        browser = playwright.chromium.launch(headless=True)
+        handle = lifecycle.start("e2e-page-frame", "open_week")
+        try:
+            context = browser.new_context(
+                viewport=PHONE, extra_http_headers={"Tailscale-User-Login": DEMO_OWNER}
+            )
+            context.add_init_script(layout_shift.OBSERVER)
+            page = context.new_page()
+            requests: list[str] = []
+            page.on(
+                "request",
+                lambda r: requests.append(r.url) if "/static/fonts/" in r.url else None,
+            )
+            if blocked:
+                page.route("**/static/fonts/*", lambda route: route.fulfill(status=404))
+            page.goto(handle.url + "/plan", wait_until="load")
+            return {
+                "base": handle.url,
+                "font_requests": requests,
+                "loaded": page.evaluate("document.fonts.check('16px \"Bricolage Grotesque\"')"),
+                "shift": page.evaluate(layout_shift.READ),
+                "scrollWidth": page.evaluate("document.documentElement.scrollWidth"),
+                "innerWidth": page.evaluate("innerWidth"),
+                "text": page.inner_text("body"),
+            }
+        finally:
+            lifecycle.stop("e2e-page-frame")
+            browser.close()
+
+
+def test_font_loads_from_app() -> None:
+    got = _first_load(blocked=False)
+    assert got["loaded"] is True
+    wanted = sorted(f"{got['base']}/static/fonts/{name}" for name in FONT_FILES)
+    assert sorted(got["font_requests"]) == wanted  # each file once, from the app's own host
+    assert got["shift"] == 0
+
+
+def test_font_blocked_falls_back_without_shift() -> None:
+    got = _first_load(blocked=True)
+    assert got["font_requests"]  # the browser asked for the files and got the 404
+    assert got["loaded"] is False  # so the app font is not in use: the fallback renders
+    assert "This week's options" in got["text"]  # the page still rendered its content
+    assert got["scrollWidth"] <= got["innerWidth"]
+    assert got["shift"] == 0

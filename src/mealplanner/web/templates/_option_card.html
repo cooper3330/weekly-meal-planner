@@ -22,11 +22,11 @@
   <div class="actions">
     {% if card.picked %}
     <form method="post" action="/plan/options/{{ card.id }}/unpick">
-      <button type="submit" class="button tonal unpick" aria-pressed="true">{{ icons.check() }}Picked<span class="visually-hidden"> {{ card.name }}</span></button>
+      <button type="submit" class="button tonal unpick" aria-pressed="true">{{ icons.tick() }}Picked<span class="visually-hidden"> {{ card.name }}</span></button>
     </form>
     {% else %}
     <form method="post" action="/plan/options/{{ card.id }}/pick">
-      <button type="submit" class="button tonal pick"{% if card.full %} disabled{% endif %}>{{ icons.plus() }}Pick<span class="visually-hidden"> {{ card.name }}</span></button>
+      <button type="submit" class="button tonal pick"{% if card.full %} disabled{% endif %}>{{ icons.add() }}Pick<span class="visually-hidden"> {{ card.name }}</span></button>
       {% if card.full %}<span class="hint">You have picked all you can. Unpick one to change.</span>{% endif %}
     </form>
     {% endif %}

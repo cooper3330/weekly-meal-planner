@@ -5,6 +5,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}Weekly meal planner{% endblock %}</title>
+  <link rel="preload" href="/static/fonts/bricolage-grotesque-400.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/static/fonts/bricolage-grotesque-700.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="/static/app.css">
 </head>
 <body>
@@ -14,10 +16,10 @@
   {% block bars %}{% endblock %}
   <nav class="tabbar" aria-label="Main">
     <div class="tabbar-inner">
-      <a href="/"{% if tab == "week" %} class="current" aria-current="page"{% endif %}>{{ icons.home() }}<span>This week</span></a>
+      <a href="/"{% if tab == "week" %} class="current" aria-current="page"{% endif %}>{{ icons.home_plate() }}<span>This week</span></a>
       <a href="/grocery"{% if tab == "groceries" %} class="current" aria-current="page"{% endif %}>{{ icons.basket() }}<span>Groceries</span></a>
-      <a href="/recipes"{% if tab == "recipes" %} class="current" aria-current="page"{% endif %}>{{ icons.book() }}<span>Recipes</span></a>
-      <a href="/profile"{% if tab == "profile" %} class="current" aria-current="page"{% endif %}>{{ icons.person() }}<span>Profile</span></a>
+      <a href="/recipes"{% if tab == "recipes" %} class="current" aria-current="page"{% endif %}>{{ icons.pot() }}<span>Recipes</span></a>
+      <a href="/profile"{% if tab == "profile" %} class="current" aria-current="page"{% endif %}>{{ icons.sprout() }}<span>Profile</span></a>
     </div>
   </nav>
   {% block scripts %}{% endblock %}

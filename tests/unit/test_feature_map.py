@@ -275,6 +275,7 @@ def test_existing_flow_file_is_accepted(
         "frame-edges",
         "plan-one-primary",
         "rows-hover",
+        "font-and-icons",
     )
     for listed in listed_flows:  # entries of the real map list their flows
         (tmp_path / f"{listed}.json").write_text("{}", encoding="utf-8")

@@ -34,7 +34,12 @@ def test_home_renders(client: TestClient) -> None:
 
 def test_base_links_only_app_css(client: TestClient) -> None:
     html = client.get("/").text
-    assert re.findall(r'<link[^>]*href="([^"]*)"', html) == ["/static/app.css"]
+    # The two font preloads (ADR 0036) come before the one stylesheet; all are same-origin.
+    assert re.findall(r'<link[^>]*href="([^"]*)"', html) == [
+        "/static/fonts/bricolage-grotesque-400.woff2",
+        "/static/fonts/bricolage-grotesque-700.woff2",
+        "/static/app.css",
+    ]
     assert "<script" not in html
 
 
