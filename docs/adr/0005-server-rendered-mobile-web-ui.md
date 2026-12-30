@@ -2,6 +2,7 @@
 - Status: Accepted
 - Date: 2026-10-24
 - Superseded in part by: ADR 0028 (Playwright browser checks for agents and CI; phone-size layout is no longer checked only by hand)
+- Amended by: ADR 0036 (one open-licence font may be served by the app itself)
 
 ## Context
 Issue #5, decision 2 and Requirement 1: the UI is a web UI used mostly from a phone, served by the local app and reached over Tailscale (ADR 0012). A terminal UI is out. The flows are simple: edit a profile, browse a slate of options with their nutrition, tick the ones to keep, view a grocery list and recipes, rate meals.
@@ -10,7 +11,7 @@ Issue #5, decision 2 and Requirement 1: the UI is a web UI used mostly from a ph
 - **Rendering:** HTML rendered on the server with Jinja2 templates from FastAPI routes. Plain HTML forms with POST-redirect-GET. No single-page-app framework, no bundler, no Node toolchain.
 - **JavaScript:** none required. Small, page-specific vanilla JS is allowed only as progressive enhancement; every flow must work with JS disabled.
 - **CSS:** one hand-written, mobile-first stylesheet served from the app's `static/` directory. No CSS framework.
-- **No external assets:** no CDNs, web fonts, or third-party scripts. All assets are served by the app (also required by ADR 0012's Content-Security-Policy and constitution principle 1).
+- **No external assets:** no CDNs or third-party scripts, and no font that is not served by the app itself (ADR 0036). All assets are served by the app (also required by ADR 0012's Content-Security-Policy and constitution principle 1).
 - **Phone baseline:**
   - Minimum supported viewport: **360 x 640 CSS pixels** (portrait). Layouts must not scroll horizontally at 360 px wide.
   - Every page sets `<meta name="viewport" content="width=device-width, initial-scale=1">`.
