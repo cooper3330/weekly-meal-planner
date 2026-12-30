@@ -279,6 +279,7 @@ def test_existing_flow_file_is_accepted(
         "plan-change-limit",
         "plan-switch-url",
         "grocery-columns",
+        "plan-numbers",
         "plan-error-beside-source",
     )
     for listed in listed_flows:  # entries of the real map list their flows
