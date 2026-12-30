@@ -6,6 +6,7 @@ from pathlib import Path
 from typing import Any
 
 from fastapi import FastAPI
+from pydantic import ValidationError
 
 from mealplanner.app import DB_FILENAME, MIGRATIONS_DIR, create_app
 from mealplanner.config import Settings
@@ -14,12 +15,15 @@ from mealplanner.demo import DEMO_OWNER, FIXED_NOW, DemoError
 from mealplanner.demo.client import DemoLLMClient
 from mealplanner.nutrition.catalog import Catalog, load_catalog
 from mealplanner.planning.generate import generate_slate
-from mealplanner.planning.models import MealOption, MealType
-from mealplanner.planning.selection import confirm_selection, pick_option
+from mealplanner.planning.models import MealOption, MealType, Rejection
+from mealplanner.planning.selection import confirm_selection, get_confirmed_plan, pick_option
 from mealplanner.planning.store import get_slate
 from mealplanner.planning.week import week_start_for
 from mealplanner.profile.models import Profile
 from mealplanner.profile.store import save_profile
+from mealplanner.recipes.checks import check_recipe
+from mealplanner.recipes.schema import RecipeDraft, recipe_draft_model
+from mealplanner.recipes.store import save_recipe
 
 SCENARIOS_DIR = Path(__file__).parent / "scenarios"
 DEMO_USER_ID = 1  # the single user (ADR 0002); the app stores the owner login on this row
@@ -79,6 +83,38 @@ def _seed_week(conn: sqlite3.Connection, catalog: Catalog, week: dict[str, Any])
         confirm_selection(conn, catalog, DEMO_USER_ID, week_start, now=FIXED_NOW)
 
 
+def _seed_recipes(
+    conn: sqlite3.Connection, catalog: Catalog, profile: Profile, recipes: dict[str, Any]
+) -> None:
+    """Store the steps of each named dish of the confirmed week, as the recipe service does.
+
+    ``recipes`` maps a dish name to its ``RecipeDraft``. Each draft is validated against that
+    meal's own draft model (its ingredient ids, every one used, no amounts) and passes
+    ``check_recipe`` before ``save_recipe`` stores it, so a seeded recipe is one the app would
+    have accepted. ``save_recipe`` replaces the one row, so seeding twice adds nothing.
+    """
+    week_start = week_start_for(FIXED_NOW.date())
+    plan = get_confirmed_plan(conn, catalog, DEMO_USER_ID, week_start)
+    if plan is None:
+        raise DemoError("Scenario has recipes, but its week is not confirmed")
+    meals = {meal.draft.name: meal for meal in plan.meals}
+    for dish, raw in recipes.items():
+        meal = meals.get(dish)
+        if meal is None or meal.option_id is None:
+            raise DemoError(f"Scenario has a recipe for {dish!r}, which is not a planned meal")
+        try:
+            draft = recipe_draft_model(meal, catalog=catalog).model_validate(raw)
+        except ValidationError as error:
+            raise DemoError(
+                f"Recipe for {dish!r} is not valid: {error.errors()[0]['msg']}"
+            ) from error
+        checked = check_recipe(draft, meal=meal, catalog=catalog, exclusions=profile.exclusions)
+        if isinstance(checked, Rejection):
+            raise DemoError(f"Recipe for {dish!r} fails the checks: {checked.reason}")
+        stored = RecipeDraft.model_validate(draft.model_dump())
+        save_recipe(conn, DEMO_USER_ID, meal.option_id, stored, now=FIXED_NOW)
+
+
 def seed_scenario(db_path: Path, name: str) -> None:
     """Seed ``name`` through the feature packages' own functions. Safe to run twice."""
     scenario = load_scenario(name)
@@ -87,10 +123,15 @@ def seed_scenario(db_path: Path, name: str) -> None:
         return
     conn = connect(db_path)
     try:
-        save_profile(conn, DEMO_USER_ID, Profile.model_validate(profile), now=FIXED_NOW)
+        parsed = Profile.model_validate(profile)
+        save_profile(conn, DEMO_USER_ID, parsed, now=FIXED_NOW)
         week = scenario.get("week")
+        catalog = load_catalog()
         if week is not None:
-            _seed_week(conn, load_catalog(), week)
+            _seed_week(conn, catalog, week)
+        recipes = scenario.get("recipes")
+        if recipes:
+            _seed_recipes(conn, catalog, parsed, recipes)
     finally:
         conn.close()
 

@@ -12,7 +12,7 @@
 <p><a class="button primary" href="/plan">Go to this week's plan</a></p>
 {% else %}
 <p class="hint no-print">Use your browser's Print or Share to print or save this recipe.</p>
-<section class="recipe-item">
+<section class="recipe-item card">
   {% if item.kind == "recipe" %}
   {% with recipe=item.recipe %}{% include "_recipe.html" %}{% endwith %}
   {% else %}

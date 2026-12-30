@@ -48,12 +48,22 @@ TAB_HREFS = ["/", "/grocery", "/recipes", "/profile"]
 # page -> the tab that is current
 CURRENT_TAB = {
     "/": "This week",
+    "/ (no profile)": "This week",
+    "/ (no slate)": "This week",
+    "/ (picked)": "This week",
+    "/ (unavailable picks)": "This week",
+    "/ (confirmed)": "This week",
+    "/ (confirmed unavailable)": "This week",
     "/plan (open)": "This week",
     "/plan (picked)": "This week",
     "/plan (confirmed)": "This week",
     "/plan (unavailable cards)": "This week",
     "/plan/options/{id}/recipe": "This week",
+    "/plan/options/{id}/recipe (none yet)": "This week",
     "/grocery": "Groceries",
+    "/recipes (open week)": "Recipes",
+    "/recipes (no meals)": "Recipes",
+    "/recipes (unavailable)": "Recipes",
     "/recipes (none yet)": "Recipes",
     "/recipes": "Recipes",
     "/recipes/{id}": "Recipes",
@@ -180,7 +190,11 @@ def site(make_with_fake: MakeWithFake, tmp_path: Path) -> dict[str, str]:
     }
     keep("/profile/edit (field error)", client.post("/profile", data=bad_profile), 400)
     keep("/plan (generate failed)", failed_generate(tmp_path / "generate"), 502)
+    keep("/ (no profile)", fresh_home(tmp_path / "no-profile", profile=False))
+    keep("/ (no slate)", fresh_home(tmp_path / "no-slate", profile=True))
+    keep("/recipes (no meals)", no_meals_recipes(tmp_path / "no-meals"))
     grab("/plan (open)", "/plan")
+    grab("/recipes (open week)", "/recipes")
     # A failed Replace: the model is down, so the card says so (and no other card does).
     set_llm(client, [LLMUnavailableError("down")])
     dinner = option_ids(tmp_path, "dinner")[0]
@@ -190,14 +204,18 @@ def site(make_with_fake: MakeWithFake, tmp_path: Path) -> dict[str, str]:
     set_llm(client, [steps_payload(meal_of(tmp_path, oid), "alpha")])
     assert show(client, oid).status_code == 303
     grab("/plan/options/{id}/recipe", f"/plan/options/{oid}/recipe")
+    unseen = option_ids(tmp_path, "dinner")[1]
+    grab("/plan/options/{id}/recipe (none yet)", f"/plan/options/{unseen}/recipe")
 
     pick_some(client, tmp_path)
     grab("/plan (picked)", "/plan")
+    grab("/ (picked)", "/")
     # A limit below the picks: two lunches are picked, so a limit of 0 is refused (409).
     below = client.post("/plan/limits", data={"lunch_limit": "0", "dinner_limit": "5"})
     keep("/plan (limit below picks)", below, 409)
     hit_exclusion(tmp_path)  # picked and unpicked cards no longer fit the profile
     grab("/plan (unavailable cards)", "/plan")
+    grab("/ (unavailable picks)", "/")
     conn = db(tmp_path)
     try:
         save_profile(conn, 1, DEFAULT_PROFILE, now=THURSDAY)  # put the profile back
@@ -205,6 +223,7 @@ def site(make_with_fake: MakeWithFake, tmp_path: Path) -> dict[str, str]:
         conn.close()
     assert confirm(client).status_code == 303
     grab("/plan (confirmed)", "/plan")
+    grab("/ (confirmed)", "/")
     grab("/grocery", "/grocery")
     grab("/recipes (none yet)", "/recipes")
     set_llm(client, [steps_payload(m, "bravo") for m in planned(tmp_path)])
@@ -216,7 +235,50 @@ def site(make_with_fake: MakeWithFake, tmp_path: Path) -> dict[str, str]:
     set_llm(client, [JUNK] * 3)
     regenerate = client.post(f"/recipes/{first}/regenerate", follow_redirects=False)
     keep("/recipes/{id} (make failed)", regenerate, 502)
+    # A planned meal that no longer fits: the week's recipes say so, and the home row links on.
+    hit_exclusion(tmp_path)
+    grab("/recipes (unavailable)", "/recipes")
+    grab("/ (confirmed unavailable)", "/")
     return pages
+
+
+def fresh_home(data_dir: Path, *, profile: bool) -> Response:
+    """The home page of a data directory with no slate, with or without a saved profile."""
+    data_dir.mkdir()
+    settings = load_settings(
+        {"MEALPLANNER_DATA_DIR": str(data_dir), "MEALPLANNER_OWNER_LOGIN": "owner@example.com"}
+    )
+    app = create_app(settings, llm_client=FakeLLMClient([]), catalog=CAT, clock=lambda: THURSDAY)
+    with TestClient(app, base_url="http://localhost", headers=OWNER) as other:
+        if profile:
+            conn = db(data_dir)
+            try:
+                save_profile(conn, 1, DEFAULT_PROFILE, now=THURSDAY)
+            finally:
+                conn.close()
+        response: Response = other.get("/")
+        return response
+
+
+def no_meals_recipes(data_dir: Path) -> Response:
+    """A confirmed week with no picks: /recipes says no meals are planned."""
+    data_dir.mkdir()
+    settings = load_settings(
+        {"MEALPLANNER_DATA_DIR": str(data_dir), "MEALPLANNER_OWNER_LOGIN": "owner@example.com"}
+    )
+    fake = FakeLLMClient(good_slate(1, 1))
+    app = create_app(settings, llm_client=fake, catalog=CAT, clock=lambda: THURSDAY)
+    with TestClient(app, base_url="http://localhost", headers=OWNER) as other:
+        conn = db(data_dir)
+        try:
+            save_profile(conn, 1, DEFAULT_PROFILE, now=THURSDAY)
+        finally:
+            conn.close()
+        form = {"lunch_count": "1", "dinner_count": "1"}
+        assert other.post("/plan/generate", data=form, follow_redirects=False).status_code == 303
+        assert confirm(other).status_code == 303
+        response: Response = other.get("/recipes")
+        return response
 
 
 def failed_generate(data_dir: Path) -> Response:
@@ -364,8 +426,6 @@ def test_buttons_name_the_action(site: dict[str, str]) -> None:
 
 def test_no_duplicate_link_names(site: dict[str, str]) -> None:
     for label, body in site.items():
-        if label == "/plan/options/{id}/recipe":
-            continue  # the preview repeats one back link at top and bottom; it is not a listed page
         seen: set[tuple[str, str]] = set()
         for c in Page(body).controls:
             key = (c.role, c.name)
@@ -492,12 +552,9 @@ def repeated_captions(body: str) -> set[str]:
 def test_no_repeated_caption(site: dict[str, str]) -> None:
     """A hint or meta line is said once per page: no caption repeated on every card or row.
 
-    Every page in the site is checked, except the recipe pages that #240 rebuilds (they repeat
-    "Serves N" per recipe today; see UNTOUCHED_UNTIL_240).
+    Every page in the site is checked, the recipe pages too (#240 put them in columns).
     """
     for label, body in site.items():
-        if label in UNTOUCHED_UNTIL_240:
-            continue
         assert not repeated_captions(body), (label, repeated_captions(body))
 
 
@@ -746,13 +803,23 @@ def test_bordered_checker(fragment: str, fails: bool) -> None:
 # One primary per page (AC-36, ADR 0035 Decision 2)
 
 PRIMARY = {
-    "/": "This week's options",
+    "/": "Choose this week's meals",
+    "/ (no profile)": "Choose this week's meals",
+    "/ (no slate)": "Choose this week's meals",
+    "/ (picked)": "Choose this week's meals",
+    "/ (unavailable picks)": "Choose this week's meals",
+    "/ (confirmed)": "Choose this week's meals",
+    "/ (confirmed unavailable)": "Choose this week's meals",
     "/plan (open)": "Review picks",
     "/plan (picked)": "Review picks",
     "/plan (unavailable cards)": "Review picks",
     "/plan (confirmed)": "Grocery list",
     "/plan/options/{id}/recipe": "Back to this week's options",
+    "/plan/options/{id}/recipe (none yet)": "Show recipe",
     "/grocery": "Back to this week's plan",
+    "/recipes (open week)": "Go to this week's plan",
+    "/recipes (no meals)": "Back to this week's plan",
+    "/recipes (unavailable)": "Go to this week's plan",
     "/recipes (none yet)": "Get recipes",
     "/recipes": "Back to this week's plan",
     "/recipes/{id}": "All recipes",
@@ -779,6 +846,36 @@ def test_primary_map_covers_every_page_state(site: dict[str, str]) -> None:
 def test_one_primary_per_page(site: dict[str, str]) -> None:
     for label, body in site.items():
         assert primaries(body) == [PRIMARY[label]], label
+
+
+RECIPE_PAGES = [label for label in PRIMARY if label.startswith(("/recipes", "/plan/options"))]
+
+
+def test_recipe_pages_one_primary(site: dict[str, str]) -> None:
+    assert len(RECIPE_PAGES) >= 8
+    for label in RECIPE_PAGES:
+        assert primaries(site[label]) == [PRIMARY[label]], label
+
+
+HOME_STATES = [label for label in CURRENT_TAB if label == "/" or label.startswith("/ (")]
+
+
+def images(node: Node) -> list[Node]:
+    """An image is an ``<img>`` or the plate tile; ``svg.icon`` glyphs are not images."""
+    return [n for n in node.walk() if n.tag == "img" or (n.tag == "svg" and "plate" in n.classes)]
+
+
+def test_home_has_one_image_below_title(site: dict[str, str]) -> None:
+    assert len(HOME_STATES) == 7
+    for label in HOME_STATES:
+        (main,) = find(tree(site[label]), "main")
+        found = images(main)
+        assert len(found) == 1, label  # picks with photos still show one image
+        order = main.walk()
+        h1 = next(n for n in order if n.tag == "h1")
+        assert order.index(h1) < order.index(found[0]), label
+        for row in (n for n in order if n.tag == "a" and "row" in n.classes):
+            assert images(row) == [], label  # a pick is text only
 
 
 def test_one_primary_when_every_meal_is_picked(
@@ -950,15 +1047,6 @@ SEPARATOR = re.compile(r"[·•|]| / |[A-Za-z]/[A-Za-z]")
 COMMA_CONTAINERS = {"meta", "strip", "totals", "pickbar", "amount"}
 # The model's own words are prose, not a list of values, so they are not scanned.
 PROSE = {"description", "steps"}
-# Pages that #240 rebuilds in columns. Their `.meta` lines still hold "Prep 10 min, Cook ..."
-# and each recipe repeats "Serves N"; #266 does not touch them. #240 must empty this set.
-UNTOUCHED_UNTIL_240 = {
-    "/plan/options/{id}/recipe",
-    "/recipes (none yet)",
-    "/recipes",
-    "/recipes/{id}",
-    "/recipes/{id} (make failed)",
-}
 
 
 def template_text(source: str) -> str:
@@ -1005,8 +1093,7 @@ def comma_problems(source: str) -> list[str]:
 
 def page_separator_problems(label: str, body: str) -> list[str]:
     problems = [f"{label}: {p!r}" for t in text_nodes(tree(body)) for p in separator_problems(t)]
-    if label not in UNTOUCHED_UNTIL_240:
-        problems += [f"{label}: {p}" for p in comma_problems(body)]
+    problems += [f"{label}: {p}" for p in comma_problems(body)]
     return problems
 
 
