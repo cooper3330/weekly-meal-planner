@@ -473,7 +473,9 @@ def is_beige(colour: str) -> bool:
     return light > 0.85 and 25 <= hue <= 60
 
 
-@pytest.mark.parametrize(("colour", "beige"), [("#f6f5ef", True), ("#eef3f0", False), ("#80744a", False)])
+@pytest.mark.parametrize(
+    ("colour", "beige"), [("#f6f5ef", True), ("#eef3f0", False), ("#80744a", False)]
+)
 def test_beige_checker(colour: str, beige: bool) -> None:
     assert is_beige(colour) is beige
 
@@ -616,7 +618,9 @@ SPACING_PROP = re.compile(
     r"(margin|padding|scroll-margin|scroll-padding)(-[a-z]+)?|gap|row-gap|column-gap"
 )
 SIZE_TOKEN = r"var\(--(?:space-\d+|inset|tabbar-h|pickbar-h|tap)\)"
-SPACING_VALUE = re.compile(rf"0|auto|var\(--(?:space-\d+|inset)\)|calc\({SIZE_TOKEN}(?: \+ {SIZE_TOKEN})*\)")
+SPACING_VALUE = re.compile(
+    rf"0|auto|var\(--(?:space-\d+|inset)\)|calc\({SIZE_TOKEN}(?: \+ {SIZE_TOKEN})*\)"
+)
 
 
 def split_top_level(value: str) -> list[str]:
@@ -754,11 +758,22 @@ def hover_problems(css: str) -> list[str]:
     outside = css
     for block in inside:
         outside = outside.replace(block, "")
-    problems = [f"{s} is outside @media (hover: hover)" for sels, _ in rules(outside) for s in sels if ":hover" in s]
+    problems = [
+        f"{s} is outside @media (hover: hover)"
+        for sels, _ in rules(outside)
+        for s in sels
+        if ":hover" in s
+    ]
     seen = {s for sels, _ in rules("".join(inside)) for s in sels}
-    problems += [f"no {want} inside the hover media" for want in ("a.row:hover", ".item:hover") if want not in seen]
+    problems += [
+        f"no {want} inside the hover media"
+        for want in ("a.row:hover", ".item:hover")
+        if want not in seen
+    ]
     for base, state in (("a.row", ":focus-visible"), (".item", ":focus-within")):
-        focus = [s for sels, d in rules(outside) for s in sels if s == base + state and "background" in d]
+        focus = [
+            s for sels, d in rules(outside) for s in sels if s == base + state and "background" in d
+        ]
         if not focus:
             problems.append(f"{base}{state} sets no background outside the hover media")
     return problems
@@ -807,7 +822,10 @@ def test_colour_tokens_are_the_palette() -> None:
 
 
 def test_colour_checker_sees_a_new_token() -> None:
-    assert colour_tokens(":root { --orange: #ff8800; --green: #12402b; }") == {"--orange", "--green"}
+    assert colour_tokens(":root { --orange: #ff8800; --green: #12402b; }") == {
+        "--orange",
+        "--green",
+    }
     assert colour_tokens(":root { --orange: #ff8800; }") - PALETTE == {"--orange"}
 
 

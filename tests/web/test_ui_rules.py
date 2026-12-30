@@ -568,9 +568,9 @@ def test_pages_open_main_with_the_macro() -> None:
     assert len(pages) >= 9
     for page in pages:
         source = page.read_text()
-        assert re.search(
-            r"\{% block content %\}\s*(\{%[^%]*%\}\s*)*\{\{ title_block\(", source
-        ), page.name
+        assert re.search(r"\{% block content %\}\s*(\{%[^%]*%\}\s*)*\{\{ title_block\(", source), (
+            page.name
+        )
         assert "<h1" not in source, page.name
 
 
@@ -595,12 +595,15 @@ def is_divider(node: Node) -> bool:
 
 
 def bordered_problems(source: str) -> list[str]:
-    problems = []
+    problems: list[str] = []
     for node in tree(source).walk():
         if draws_line(node):
-            for inner in node.walk():
-                if draws_line(inner) or is_divider(inner):
-                    problems.append(f"{node.tag}.{'.'.join(sorted(node.classes))} holds {inner.tag}")
+            name = f"{node.tag}.{'.'.join(sorted(node.classes))}"
+            problems.extend(
+                f"{name} holds {inner.tag}"
+                for inner in node.walk()
+                if draws_line(inner) or is_divider(inner)
+            )
     return problems
 
 
@@ -610,7 +613,9 @@ def test_no_bordered_container_holds_bordered_children(site: dict[str, str]) -> 
 
 
 def check_row(name: str) -> str:
-    return f'<li class="item"><form><button class="check" role="checkbox">{name}</button></form></li>'
+    return (
+        f'<li class="item"><form><button class="check" role="checkbox">{name}</button></form></li>'
+    )
 
 
 @pytest.mark.parametrize(
@@ -619,12 +624,20 @@ def check_row(name: str) -> str:
         (f'<ul class="items">{check_row("a")}{check_row("b")}</ul>', False),
         ('<div class="card"><div class="field"><input type="number"></div></div>', False),
         (
-            '<article class="option picked"><form><input type="hidden" name="x">'
-            "<button>Pick</button></form></article>",
+            (
+                '<article class="option picked"><form><input type="hidden" name="x">'
+                "<button>Pick</button></form></article>"
+            ),
             False,
         ),
         ('<article class="option picked"><input type="number"></article>', True),
-        ('<article class="option picked"><div class="row">a</div><div class="row">b</div></article>', True),
+        (
+            (
+                '<article class="option picked">'
+                '<div class="row">a</div><div class="row">b</div></article>'
+            ),
+            True,
+        ),
         ('<article class="option unavailable"><select><option>a</option></select></article>', True),
         ('<ul class="items">' + check_row("a") + "</ul>", False),
     ],
@@ -672,7 +685,9 @@ def test_one_primary_when_every_meal_is_picked(
     client, _fake = make_with_fake()
     for meal in ("lunch", "dinner"):
         for oid in option_ids(tmp_path, meal)[:5]:
-            assert client.post(f"/plan/options/{oid}/pick", follow_redirects=False).status_code == 303
+            assert (
+                client.post(f"/plan/options/{oid}/pick", follow_redirects=False).status_code == 303
+            )
     body = client.get("/plan").text
     assert body.count("Picked<span") == 10
     assert primaries(body) == ["Review picks"]
@@ -746,7 +761,9 @@ def test_variant_checker(classes: str, fails: bool) -> None:
 
 def test_switch_is_text_links(site: dict[str, str]) -> None:
     (nav,) = [
-        n for n in find(tree(site["/plan (open)"]), "nav") if n.attrs.get("aria-label") == "Meal type"
+        n
+        for n in find(tree(site["/plan (open)"]), "nav")
+        if n.attrs.get("aria-label") == "Meal type"
     ]
     assert [c.tag for c in nav.children] == ["a", "a"]
     assert [c.attrs["href"] for c in nav.children] == ["#lunches", "#dinners"]

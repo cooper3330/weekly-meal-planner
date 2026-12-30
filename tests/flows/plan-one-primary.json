@@ -1,0 +1,11 @@
+{
+  "proves": [{"issue": 234, "criteria": ["AC-36"]}],
+  "mode": "demo",
+  "scenario": "open_week",
+  "viewport": "360x640",
+  "steps": [
+    {"goto": "/plan"},
+    {"expect": {"role": "link", "name": "Review picks"}, "shows": "AC-36"},
+    {"expect": {"role": "button", "name": "Pick Tomato pasta with spinach"}, "shows": "AC-36"}
+  ]
+}
