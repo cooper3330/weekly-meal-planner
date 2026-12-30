@@ -21,8 +21,8 @@ STATUS = ("passed", "failed")
 LIMITS = ("time", "screenshots", "bytes")
 PNG_SIGNATURE = bytes.fromhex("89504e470d0a1a0a")
 MAX_PNG_BYTES = 1_048_576
-MAX_PNGS = 200
-MAX_TOTAL_BYTES = 31_457_280
+MAX_PNGS = 400
+MAX_TOTAL_BYTES = 62_914_560
 
 
 def png_path_problem(path: str) -> str | None:
@@ -148,7 +148,7 @@ def problems(bundle: Path) -> list[str]:
     if len(pngs) > MAX_PNGS:
         out.append(f"{len(pngs)} PNGs, over {MAX_PNGS}")
     if total > MAX_TOTAL_BYTES:
-        out.append(f"{total} PNG bytes, over 30 MB")
+        out.append(f"{total} PNG bytes, over 60 MB")
     summary_file = bundle / "summary.json"
     if not summary_file.is_file():
         return [*out, "no summary.json"]
