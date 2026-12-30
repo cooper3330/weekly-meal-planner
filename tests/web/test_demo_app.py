@@ -14,7 +14,9 @@ from mealplanner.app import DB_FILENAME
 from mealplanner.demo import DEMO_OWNER, FIXED_NOW, DemoError
 from mealplanner.demo.build import build_demo_app, seed_scenario
 from mealplanner.demo.client import DemoLLMClient
+from mealplanner.demo.photos import DemoPhotoSource
 from mealplanner.llm.fake import FakeLLMClient
+from mealplanner.photos.image import prepare_photo
 
 HEADERS = {"Tailscale-User-Login": DEMO_OWNER}
 
@@ -249,6 +251,59 @@ def test_recipe_that_fails_its_checks_raises(
     monkeypatch.setattr(build_module, "SCENARIOS_DIR", folder)
     with pytest.raises(DemoError, match="Lemon chicken and rice"):
         build_demo_app(tmp_path / "data", "bad_recipes")
+
+
+def photo_rows(data_dir: Path) -> list[int]:
+    conn = sqlite3.connect(data_dir / DB_FILENAME)
+    try:
+        return [r[0] for r in conn.execute("SELECT slate_option_id FROM option_photos")]
+    finally:
+        conn.close()
+
+
+def test_demo_uses_demo_photo_source(tmp_path: Path) -> None:
+    app = build_demo_app(tmp_path, "profile")
+    assert isinstance(app.state.photo_source, DemoPhotoSource)
+
+
+def test_demo_photo_source_is_deterministic_and_offline() -> None:
+    source = DemoPhotoSource()
+    a, b, c = source.find("Soup"), source.find("Soup"), source.find("Stew")
+    assert a is not None
+    assert b is not None
+    assert c is not None
+    assert a.data == b.data
+    assert a.data != c.data
+    assert a.url == "demo:Soup"
+    assert prepare_photo(a.data) is not None
+
+
+def test_photos_week_scenario_has_photos(tmp_path: Path) -> None:
+    build_demo_app(tmp_path, "photos_week")
+    conn = sqlite3.connect(tmp_path / DB_FILENAME)
+    try:
+        active = [
+            r[0] for r in conn.execute("SELECT id FROM slate_options WHERE replaced_at IS NULL")
+        ]
+    finally:
+        conn.close()
+    assert len(active) == 4
+    assert sorted(photo_rows(tmp_path)) == sorted(active)
+    for option_id in active:
+        assert (tmp_path / "photos" / "1" / f"{option_id}.jpg").is_file()
+
+
+def test_existing_scenarios_seed_no_photos(tmp_path: Path) -> None:
+    for name in ("open_week", "confirmed_week", "week_with_recipes"):
+        build_demo_app(tmp_path / name, name)
+        assert photo_rows(tmp_path / name) == []
+        assert not (tmp_path / name / "photos").exists()
+
+
+def test_photos_week_seeding_twice_does_not_duplicate(tmp_path: Path) -> None:
+    build_demo_app(tmp_path, "photos_week")
+    seed_scenario(tmp_path / DB_FILENAME, "photos_week")
+    assert len(photo_rows(tmp_path)) == 4
 
 
 def test_confirm_false_is_honoured_and_default_is_true(tmp_path: Path) -> None:

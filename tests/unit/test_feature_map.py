@@ -56,7 +56,11 @@ def check_map(
 
 def make_app(tmp_path: Path) -> FastAPI:
     settings = load_settings(
-        {"MEALPLANNER_DATA_DIR": str(tmp_path), "MEALPLANNER_OWNER_LOGIN": "owner@example.com"}
+        {
+            "MEALPLANNER_PHOTOS": "off",
+            "MEALPLANNER_DATA_DIR": str(tmp_path),
+            "MEALPLANNER_OWNER_LOGIN": "owner@example.com",
+        }
     )
     return create_app(settings, llm_client=FakeLLMClient([]))
 

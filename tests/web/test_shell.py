@@ -15,7 +15,11 @@ VIEWPORT = '<meta name="viewport" content="width=device-width, initial-scale=1">
 @pytest.fixture
 def client(tmp_path: Path) -> Iterator[TestClient]:
     settings = load_settings(
-        {"MEALPLANNER_DATA_DIR": str(tmp_path), "MEALPLANNER_OWNER_LOGIN": "owner@example.com"}
+        {
+            "MEALPLANNER_PHOTOS": "off",
+            "MEALPLANNER_DATA_DIR": str(tmp_path),
+            "MEALPLANNER_OWNER_LOGIN": "owner@example.com",
+        }
     )
     with TestClient(
         create_app(settings),
@@ -59,7 +63,11 @@ def test_security_headers(client: TestClient, path: str) -> None:
 
 def test_security_headers_on_unhandled_exception_500(tmp_path: Path) -> None:
     settings = load_settings(
-        {"MEALPLANNER_DATA_DIR": str(tmp_path), "MEALPLANNER_OWNER_LOGIN": "owner@example.com"}
+        {
+            "MEALPLANNER_PHOTOS": "off",
+            "MEALPLANNER_DATA_DIR": str(tmp_path),
+            "MEALPLANNER_OWNER_LOGIN": "owner@example.com",
+        }
     )
     app = create_app(settings)
 

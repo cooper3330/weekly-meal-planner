@@ -58,6 +58,7 @@ def make(tmp_path: Path) -> Iterator[Make]:
         fake = FakeLLMClient(responses if responses is not None else good_slate())
         settings = load_settings(
             {
+                "MEALPLANNER_PHOTOS": "off",
                 "MEALPLANNER_DATA_DIR": str(tmp_path),
                 "MEALPLANNER_OWNER_LOGIN": "owner@example.com",
             }
@@ -92,14 +93,18 @@ def section(html: str, heading: str) -> str:
 
 def test_app_loads_packaged_catalog(tmp_path: Path) -> None:
     settings = load_settings(
-        {"MEALPLANNER_DATA_DIR": str(tmp_path), "MEALPLANNER_OWNER_LOGIN": "owner@example.com"}
+        {
+            "MEALPLANNER_PHOTOS": "off",
+            "MEALPLANNER_DATA_DIR": str(tmp_path),
+            "MEALPLANNER_OWNER_LOGIN": "owner@example.com",
+        }
     )
     app = create_app(settings)
     assert len(app.state.catalog.rows()) >= 450
 
 
 def test_injected_catalog_is_used(tmp_path: Path) -> None:
-    settings = load_settings({"MEALPLANNER_DATA_DIR": str(tmp_path)})
+    settings = load_settings({"MEALPLANNER_PHOTOS": "off", "MEALPLANNER_DATA_DIR": str(tmp_path)})
     assert create_app(settings, catalog=CAT).state.catalog is CAT
 
 
@@ -112,7 +117,9 @@ def test_catalog_miss_logged_to_file(make: Make, tmp_path: Path) -> None:
 
 
 def test_log_dir_created_and_handler_not_duplicated(tmp_path: Path) -> None:
-    settings = load_settings({"MEALPLANNER_DATA_DIR": str(tmp_path / "x")})
+    settings = load_settings(
+        {"MEALPLANNER_PHOTOS": "off", "MEALPLANNER_DATA_DIR": str(tmp_path / "x")}
+    )
     create_app(settings, catalog=CAT)
     create_app(settings, catalog=CAT)
     assert (tmp_path / "x" / "logs").is_dir()
@@ -430,7 +437,7 @@ def test_generate_failure_logged_to_app_log(
 
 
 def test_app_log_handler_not_duplicated(tmp_path: Path) -> None:
-    settings = load_settings({"MEALPLANNER_DATA_DIR": str(tmp_path)})
+    settings = load_settings({"MEALPLANNER_PHOTOS": "off", "MEALPLANNER_DATA_DIR": str(tmp_path)})
     create_app(settings, catalog=CAT)
     create_app(settings, catalog=CAT)
     files = [
