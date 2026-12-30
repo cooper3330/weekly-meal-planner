@@ -1,16 +1,31 @@
 {
-  "proves": [{"issue": 234, "criteria": ["AC-5"]}],
+  "proves": [
+    {
+      "issue": 234,
+      "criteria": [
+        "AC-5"
+      ]
+    }
+  ],
   "mode": "demo",
   "scenario": "open_week",
   "viewport": "360x640",
   "steps": [
-    {"goto": "/plan"},
-    {"press": "Shift+Tab"},
-    {"press": "Shift+Tab"},
-    {"press": "Shift+Tab"},
-    {"press": "Shift+Tab"},
-    {"press": "Shift+Tab"},
-    {"press": "Shift+Tab"},
-    {"expect": {"role": "button", "name": "Replace Chicken and pepper stir-fry"}, "shows": "AC-5"}
+    {
+      "goto": "/plan"
+    },
+    {
+      "press": "End"
+    },
+    {
+      "press": "End"
+    },
+    {
+      "expect": {
+        "role": "button",
+        "name": "Replace Chicken and pepper stir-fry"
+      },
+      "shows": "AC-5"
+    }
   ]
 }
