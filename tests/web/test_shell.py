@@ -87,7 +87,9 @@ def test_no_external_urls(client: TestClient) -> None:
         p.read_text()
         for sub in ("templates", "static")
         for p in (root / sub).rglob("*")
-        if p.is_file()
+        # static/fonts holds binary fonts and the verbatim OFL licence (which
+        # names the upstream project's URL); neither is loaded by the page.
+        if p.is_file() and "fonts" not in p.relative_to(root).parts
     ]
     texts.append(client.get("/").text)
     assert len(texts) >= 3
