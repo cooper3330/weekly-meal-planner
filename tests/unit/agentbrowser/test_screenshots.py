@@ -13,6 +13,7 @@ import pytest
 from agentbrowser import driver, evidence
 from agentbrowser.evidence import Budget, FlowResult
 from agentbrowser.flow import Flow
+from tests.e2e import publisher_rules
 
 PNG_HEAD = bytes.fromhex("89504e470d0a1a0a")
 LIMIT = 1_048_576
@@ -132,9 +133,16 @@ def _run(
 
 def test_the_limits_are_module_constants() -> None:
     assert evidence.MAX_SCREENSHOT_BYTES == 1_048_576
-    assert evidence.MAX_SCREENSHOTS == 200
-    assert evidence.MAX_TOTAL_BYTES == 31_457_280
+    assert evidence.MAX_SCREENSHOTS == 400
+    assert evidence.MAX_TOTAL_BYTES == 62_914_560
     assert evidence.RUN_SECONDS == 600
+
+
+def test_the_runner_limits_equal_the_publishers_copy() -> None:
+    # ADR 0030 and ADR 0037: the two copies of the numbers must stay equal.
+    assert evidence.MAX_SCREENSHOTS == publisher_rules.MAX_PNGS
+    assert evidence.MAX_TOTAL_BYTES == publisher_rules.MAX_TOTAL_BYTES
+    assert evidence.MAX_SCREENSHOT_BYTES == publisher_rules.MAX_PNG_BYTES
 
 
 # --- names -------------------------------------------------------------------------------
@@ -227,9 +235,9 @@ def test_an_oversized_walk_screenshot_is_named_under_walk(tmp_path: Path) -> Non
 # --- the run budget ----------------------------------------------------------------------
 
 
-def test_the_201st_screenshot_is_never_taken(tmp_path: Path) -> None:
+def test_the_screenshot_over_the_limit_is_never_taken(tmp_path: Path) -> None:
     budget = Budget()
-    budget.screenshots = 199
+    budget.screenshots = evidence.MAX_SCREENSHOTS - 1
     result, out, browser, budget = _run(tmp_path, [10], _flow(3), budget)
     assert len(browser.page.taken) == 1  # step 1 only
     assert budget.cut_off == "screenshots"
