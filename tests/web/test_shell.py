@@ -81,19 +81,37 @@ def test_static_css_served(client: TestClient) -> None:
     assert r.headers["content-type"].startswith("text/css")
 
 
+def _has_external_url(blob: bytes) -> bool:
+    return bool(re.search(rb"https?://", blob) or re.search(rb"""(?:["'(=\s])//[\w.-]""", blob))
+
+
+@pytest.mark.parametrize(
+    ("blob", "found"),
+    [
+        (b"wOF2\x00\x01 plain bytes", False),
+        (b"wOF2\x00\xff\xfe https://example.com/x\x00", True),  # in a binary file
+        (b"\x00\x01 http://example.com", True),
+        (b'<script src="//cdn.example.com/a.js">', True),
+        (b"a // comment-free text", False),
+    ],
+)
+def test_external_url_check_reads_binary(blob: bytes, found: bool) -> None:
+    assert _has_external_url(blob) is found
+
+
 def test_no_external_urls(client: TestClient) -> None:
     root = Path(web_pkg.__file__).parent
-    texts = [
-        p.read_text()
+    # Bytes, not text: the font files are binary and are scanned like every other served file.
+    blobs = [
+        p.read_bytes()
         for sub in ("templates", "static")
         for p in (root / sub).rglob("*")
         if p.is_file()
     ]
-    texts.append(client.get("/").text)
-    assert len(texts) >= 3
-    for text in texts:
-        assert not re.search(r"https?://", text)
-        assert not re.search(r"""(?:["'(=\s])//[\w.-]""", text)
+    blobs.append(client.get("/").content)
+    assert len(blobs) >= 3
+    for blob in blobs:
+        assert not _has_external_url(blob)
 
 
 def test_entrypoint_uses_loopback(monkeypatch: pytest.MonkeyPatch) -> None:
