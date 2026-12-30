@@ -81,7 +81,8 @@ Today P1 says "The only outbound call is to the Claude API". The spec proposes W
 
    - The file is `<data_dir>/photos/<user_id>/<option_id>.jpg`. It is written to a temporary name and renamed into place, and the row is inserted after the rename, so a row always has a whole file.
    - `data/` (the default data directory) is already in `.gitignore`.
-   - A replaced option keeps its row and file as history, as `slate_options` does.
+   - A replaced option keeps its option row as history, as `slate_options` does.
+   - **Pruning (owner's decision, #246).** Photos of picked options are kept for good, so past weeks' meals keep theirs. Once a week is over, the photos of that week's options that were not picked are deleted, and an option replaced by a reroll counts as not picked. Only the photo goes (the file and its `option_photos` row); the option row stays. A week is over from `week_start + 7 days` (a Monday-to-Sunday week), so the current and the upcoming week are never touched. `mealplanner/photos/prune.py` has `prune_unpicked_photos(conn, data_dir, user_id, *, today)`; `POST /plan/generate` runs it first, whether or not photo lookups are on. It deletes the file, then the row; a file that cannot be deleted keeps its row and is tried again next time; a missing file still loses its row; it never raises, so pruning cannot stop a generation. It deletes the files it names by user and option id, never a path read from the database.
 8. **Serving (AC-16).**
    - `GET /photos/{option_id}` returns the file for the requesting user's own row as `image/jpeg`, with `Cache-Control: private, max-age=604800` and the usual security headers.
    - It returns 404 for an unknown id, another user's option, or a missing file.
@@ -107,7 +108,7 @@ Today P1 says "The only outbound call is to the Claude API". The spec proposes W
 - The async route handlers already call blocking code (the model call). The photo lookups block the event loop the same way, which is acceptable for one user.
 - Some photos will be wrong or unappetising: search relevance is not checked. The owner judges real results. A rejected photo cannot be swapped in this feature (out of scope).
 - Pillow joins `pyproject.toml` and `uv.lock`, so a security update to it is now ours to take.
-- The data directory grows by about 16 x 50 to 150 KB per week. Nothing prunes it yet.
+- The data directory grows by about 16 x 50 to 150 KB per week, then shrinks when the week is over: only picked options keep their photo, so it grows by about the picks' share (for example 8 of 16) per week. Pruning runs when the next slate is generated, so a week with no later generation keeps its photos until then.
 - The photos task is `risk:high`: it touches `config.py` and `src/agentbrowser/lifecycle.py`, both protected paths.
 
 ## Constitution check

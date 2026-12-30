@@ -19,6 +19,7 @@ from mealplanner.llm.errors import LLMConfigError, LLMOutputError, LLMUnavailabl
 from mealplanner.nutrition.catalog import Catalog
 from mealplanner.nutrition.compute import Nutrition
 from mealplanner.photos.fetch import attach_photos
+from mealplanner.photos.prune import prune_unpicked_photos
 from mealplanner.photos.source import PhotoSource
 from mealplanner.planning.errors import (
     OptionNotFoundError,
@@ -294,6 +295,8 @@ async def generate_plan(
             **extra,
         )
 
+    # Housekeeping before the new week's photos: unpicked photos of finished weeks go (ADR 0033).
+    prune_unpicked_photos(conn, request.app.state.settings.data_dir, user_id, today=_today(now))
     try:
         view = generate_slate(
             conn,

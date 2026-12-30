@@ -1,5 +1,6 @@
 """Photos at generation and reroll (ADR 0033): lookups never fail the route."""
 
+import json
 from collections.abc import Callable, Iterator
 from pathlib import Path
 from typing import Any, cast
@@ -13,7 +14,9 @@ from mealplanner.config import Settings
 from mealplanner.demo.build import build_demo_app
 from mealplanner.llm.fake import FakeLLMClient
 from mealplanner.photos.fake import FakePhotoSource, make_sample_image
+from mealplanner.photos.image import prepare_photo
 from mealplanner.photos.source import CommonsPhotoSource, FoundPhoto, PhotoLookupError
+from mealplanner.photos.store import save_photo
 from mealplanner.profile.models import DEFAULT_PROFILE
 from mealplanner.profile.store import save_profile
 from tests.web.plan_support import (
@@ -166,7 +169,7 @@ def test_reroll_attaches_photo_to_replacement(make: Make, tmp_path: Path) -> Non
     assert new_id != old_id
     rows = photo_rows(tmp_path)
     assert new_id in rows
-    assert old_id in rows  # the replaced option keeps its row and file
+    assert old_id in rows  # this week: a replaced option keeps its photo until the week is over
     assert (tmp_path / "photos" / "1" / f"{old_id}.jpg").is_file()
     assert (tmp_path / "photos" / "1" / f"{new_id}.jpg").is_file()
 
@@ -205,6 +208,75 @@ def test_no_source_no_lookups(make: Make, tmp_path: Path) -> None:
     r = client.post("/plan/generate", data=FORM, follow_redirects=False)
     assert r.status_code == 303
     assert photo_rows(tmp_path) == set()
+
+
+def old_dish(oid: int) -> dict[str, Any]:
+    return {
+        "name": f"Old dish {oid}",
+        "description": "An earlier week's option.",
+        "cook_minutes": 20,
+        "tags": [],
+        "ingredients": [{"ingredient_id": "chicken_breast_raw", "quantity": 100, "unit": "g"}],
+    }
+
+
+def seed_old_week(tmp_path: Path, week_start: str, option_ids: tuple[int, ...]) -> None:
+    """A slate of an earlier week with one stored photo per option (ids are free in a new db)."""
+    prepared = prepare_photo(make_sample_image(900, 500, (1, 2, 3)))
+    assert prepared is not None
+    conn = db(tmp_path)
+    try:
+        slate_id = conn.execute(
+            "INSERT INTO slates (user_id, week_start, created_at, profile_version) "
+            "VALUES (1, ?, 'x', 1)",
+            (week_start,),
+        ).lastrowid
+        for position, oid in enumerate(option_ids, start=1):
+            conn.execute(
+                "INSERT INTO slate_options "
+                "(id, slate_id, user_id, meal_type, position, servings, data, created_at) "
+                "VALUES (?, ?, 1, 'lunch', ?, 1, ?, 'x')",
+                (oid, slate_id, position, json.dumps(old_dish(oid))),
+            )
+            save_photo(conn, tmp_path, 1, oid, prepared, "https://x.test/p", now=THURSDAY)
+        conn.commit()
+    finally:
+        conn.close()
+
+
+def test_generate_prunes_unpicked_photos_of_finished_weeks(make: Make, tmp_path: Path) -> None:
+    client, _ = make(FakePhotoSource([found() for _ in range(16)]))
+    seed_old_week(tmp_path, "2026-10-19", (901, 902))  # ended Sunday 25 Oct: over
+    seed_old_week(tmp_path, "2026-10-26", (903,))  # ends Sunday 1 Nov: not over
+    conn = db(tmp_path)
+    try:
+        sel = conn.execute(
+            "INSERT INTO selections (user_id, slate_id, lunch_limit, dinner_limit, updated_at) "
+            "SELECT 1, slate_id, 5, 5, 'x' FROM slate_options WHERE id = 901"
+        ).lastrowid
+        conn.execute(
+            "INSERT INTO selection_picks (selection_id, user_id, slate_option_id, picked_at) "
+            "VALUES (?, 1, 901, 'x')",
+            (sel,),
+        )
+        conn.commit()
+    finally:
+        conn.close()
+    r = client.post("/plan/generate", data=FORM, follow_redirects=False)
+    assert r.status_code == 303
+    rows = photo_rows(tmp_path)
+    assert {901, 903} <= rows  # picked in a finished week, and an unfinished week
+    assert 902 not in rows  # not picked, finished week
+    assert (tmp_path / "photos" / "1" / "901.jpg").is_file()
+    assert not (tmp_path / "photos" / "1" / "902.jpg").exists()
+    assert len(rows) == 2 + 16  # the new week's photos are untouched
+
+
+def test_generate_prunes_even_when_photos_are_off(make: Make, tmp_path: Path) -> None:
+    client, _ = make(None, photos_setting=False)
+    seed_old_week(tmp_path, "2026-10-19", (902,))
+    client.post("/plan/generate", data=FORM, follow_redirects=False)
+    assert 902 not in photo_rows(tmp_path)
 
 
 def test_create_app_photo_source(tmp_path: Path) -> None:
