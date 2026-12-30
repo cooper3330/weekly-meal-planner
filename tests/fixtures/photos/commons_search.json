@@ -1,0 +1,67 @@
+{
+  "batchcomplete": true,
+  "query": {
+    "pages": [
+      {
+        "pageid": 1,
+        "ns": 6,
+        "title": "File:Lentil soup diagram.svg",
+        "index": 1,
+        "imageinfo": [
+          {
+            "thumburl": "https://upload.wikimedia.org/wikipedia/commons/thumb/a/aa/Lentil_soup_diagram.svg/1024px-Lentil_soup_diagram.svg.png",
+            "mime": "image/svg+xml"
+          }
+        ]
+      },
+      {
+        "pageid": 2,
+        "ns": 6,
+        "title": "File:Lentil soup scan.tiff",
+        "index": 2,
+        "imageinfo": [
+          {
+            "thumburl": "https://upload.wikimedia.org/wikipedia/commons/thumb/b/bb/Lentil_soup_scan.tiff/lossy-page1-1024px-Lentil_soup_scan.tiff.jpg",
+            "mime": "image/tiff"
+          }
+        ]
+      },
+      {
+        "pageid": 4,
+        "ns": 6,
+        "title": "File:Lentil soup elsewhere.jpg",
+        "index": 3,
+        "imageinfo": [
+          {
+            "thumburl": "https://example.org/thumb/Lentil_soup_elsewhere.jpg",
+            "mime": "image/jpeg"
+          }
+        ]
+      },
+      {
+        "pageid": 5,
+        "ns": 6,
+        "title": "File:Lentil soup bowl.jpg",
+        "index": 5,
+        "imageinfo": [
+          {
+            "thumburl": "https://upload.wikimedia.org/wikipedia/commons/thumb/e/ee/Lentil_soup_bowl.jpg/1024px-Lentil_soup_bowl.jpg",
+            "mime": "image/jpeg"
+          }
+        ]
+      },
+      {
+        "pageid": 3,
+        "ns": 6,
+        "title": "File:Lentil soup.png",
+        "index": 4,
+        "imageinfo": [
+          {
+            "thumburl": "https://upload.wikimedia.org/wikipedia/commons/thumb/c/cc/Lentil_soup.png/1024px-Lentil_soup.png",
+            "mime": "image/png"
+          }
+        ]
+      }
+    ]
+  }
+}
