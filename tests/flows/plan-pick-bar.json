@@ -6,6 +6,7 @@
   "steps": [
     {"goto": "/plan"},
     {"press": "End"},
+    {"press": "Shift+Tab"},
     {"expect_text": "2 meals picked", "shows": "AC-4"},
     {"expect": {"role": "link", "name": "Review picks"}, "shows": "AC-30"}
   ]
