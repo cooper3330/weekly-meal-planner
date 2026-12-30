@@ -13,11 +13,11 @@ from fastapi.testclient import TestClient
 from mealplanner.app import create_app
 from mealplanner.config import load_settings
 from mealplanner.llm.fake import FakeLLMClient
-from mealplanner.nutrition.compute import display_nutrition
 from mealplanner.planning.selection import load_selection_view
 from mealplanner.planning.week import week_start_for
 from mealplanner.profile.models import DEFAULT_PROFILE
 from mealplanner.profile.store import save_profile
+from mealplanner.web import format as fmt
 from tests.web.plan_support import CAT, OWNER, THURSDAY, Make, db
 from tests.web.test_plan_confirm import confirm
 from tests.web.test_plan_selection import option_ids, pick
@@ -103,15 +103,20 @@ def test_pick_bar_two_rows(make: Make, tmp_path: Path) -> None:
         strip = re.search(r'<dl class="strip"[^>]* data-pickbar="total">(.*?)</dl>', bar, re.S)
         assert strip, "the totals are the same strip as a card's"
         assert len(re.findall(r"<div>\s*<dt>", strip[1])) == 4
-        assert re.findall(r"<dt>(\w+)</dt>", strip[1]) == list(NUTRIENTS)
+        assert re.findall(r"<dt>(\w+)</dt>", strip[1]) == ["Calories", "Protein", "Carbs", "Fat"]
         conn = db(tmp_path)
         try:
             view = load_selection_view(conn, CAT, 1, week_start_for(THURSDAY.astimezone().date()))
         finally:
             conn.close()
         assert view is not None
-        d = display_nutrition(view.summary.total)
-        assert bar_totals(page) == (str(d.kcal), str(d.protein_g), str(d.carbs_g), str(d.fat_g))
+        t = view.summary.total
+        assert bar_totals(page) == (
+            fmt.calories(t.kcal),
+            fmt.grams(t.protein_g),
+            fmt.grams(t.carbs_g),
+            fmt.grams(t.fat_g),
+        )
         assert bar_count(page) == str(picks)
         assert bar_totals(page) == summary_totals(page)
     # With no picks the bar still has four cells of 0, the same as the summary.
@@ -165,7 +170,7 @@ def no_slate(tmp_path: Path) -> Iterator[TestClient]:
 
 def test_no_pick_bar_without_slate(no_slate: TestClient) -> None:
     page = no_slate.get("/plan").text
-    assert "Generate options" in page
+    assert "Find meals" in page
     assert "pickbar" not in page
     assert 'aria-label="Meal type"' not in page
 

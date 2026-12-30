@@ -19,19 +19,32 @@ def _number(value: float) -> str:
     return f"{rounded:.2f}".rstrip("0").rstrip(".")
 
 
-def format_need(line: NeedLine) -> str:
+def _round_up(value: float) -> float:
+    """Round up to 2 decimals (ignoring float error): buy enough, never less."""
+    return math.ceil(value * 100 * (1 - _TOL)) / 100
+
+
+def need_parts(line: NeedLine) -> tuple[float, str | None]:
+    """The quantity (rounded up) and the unit to show: ounces or pounds, teaspoons, tablespoons
+    or cups, or a bare count (unit ``None``). The web formatter spells the result."""
     amount = line.amount
     if line.dimension is Dimension.mass:
         if _below(amount, G_PER_LB):
-            return f"{_number(amount / G_PER_OZ)} oz"
-        return f"{_number(amount / G_PER_LB)} lb"
+            return _round_up(amount / G_PER_OZ), "oz"
+        return _round_up(amount / G_PER_LB), "lb"
     if line.dimension is Dimension.volume:
         if _below(amount, ML_PER_TBSP):
-            return f"{_number(amount / ML_PER_TSP)} tsp"
+            return _round_up(amount / ML_PER_TSP), "tsp"
         if _below(amount, ML_PER_CUP / 4):
-            return f"{_number(amount / ML_PER_TBSP)} tbsp"
-        return f"{_number(amount / ML_PER_CUP)} cup"
-    return _number(amount)
+            return _round_up(amount / ML_PER_TBSP), "tbsp"
+        return _round_up(amount / ML_PER_CUP), "cup"
+    return _round_up(amount), None
+
+
+def format_need(line: NeedLine) -> str:
+    quantity, unit = need_parts(line)
+    text = _number(quantity)
+    return f"{text} {unit}" if unit else text
 
 
 def format_buy(item: GroceryItem) -> str | None:

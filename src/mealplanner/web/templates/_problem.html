@@ -1,0 +1,4 @@
+{#- One error: what failed in bold, then what to do. The words carry the meaning, so it is not shown by colour alone, and it has no icon. Drawn next to the thing that failed. Needs a `Problem` from web/messages.py. -#}
+{% macro problem(p, id="") -%}
+<p class="problem"{% if id %} id="{{ id }}"{% endif %}><strong>{{ p.text }}</strong> {{ p.fix }}</p>
+{%- endmacro %}

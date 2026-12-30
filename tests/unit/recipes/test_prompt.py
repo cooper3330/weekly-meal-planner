@@ -12,7 +12,7 @@ def request(*rejected: Rejection, exclusions: frozenset[ExclusionTerm] = frozens
 
 def test_request_lists_meal_lines() -> None:
     text = request()
-    assert "dense | Test dense fuel (500 kcal per 100 g) | 200 g" in text
+    assert "dense | Test dense fuel (500 calories per 100 g) | 200 g" in text
     assert "chicken | Chicken breast | 12.5 g" in text
     assert "olive_oil | Olive oil | 12.5 g" in text
     assert "Chicken and rice" in text

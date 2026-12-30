@@ -3,11 +3,12 @@ from pathlib import Path
 
 from mealplanner.profile.models import DEFAULT_PROFILE
 from mealplanner.profile.store import save_profile
-from tests.web.plan_support import THURSDAY, MakeWithFake, db
+from mealplanner.web import messages
+from tests.web.plan_support import THURSDAY, MakeWithFake, db, shown
 from tests.web.test_plan_reroll import option_ids
 
-PICKED_MESSAGE = "Unpick this meal before replacing it."
-CONFIRMED_MESSAGE = "Reopen the week to change it."
+PICKED_MESSAGE = shown(messages.PICKED_CANT_REPLACE)
+CONFIRMED_MESSAGE = shown(messages.WEEK_CONFIRMED)
 
 
 def card(html: str, option_id: int) -> str:

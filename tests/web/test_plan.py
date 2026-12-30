@@ -13,13 +13,15 @@ from mealplanner.app import DB_FILENAME, create_app
 from mealplanner.config import load_settings
 from mealplanner.llm.errors import LLMConfigError, LLMUnavailableError
 from mealplanner.llm.fake import FakeLLMClient
-from mealplanner.nutrition.compute import compute_nutrition, display_nutrition
+from mealplanner.nutrition.compute import compute_nutrition
 from mealplanner.nutrition.exclusions import ExclusionTerm
 from mealplanner.planning.models import MealType
 from mealplanner.planning.store import get_slate
 from mealplanner.profile.models import DEFAULT_PROFILE, Profile
 from mealplanner.profile.store import save_profile
-from tests.web.plan_support import CAT, batch, good_slate, option, plain_batch
+from mealplanner.web import format as fmt
+from mealplanner.web import messages
+from tests.web.plan_support import CAT, batch, good_slate, option, plain_batch, shown
 
 OWNER = {"Tailscale-User-Login": "owner@example.com", "Sec-Fetch-Site": "same-origin"}
 THURSDAY = datetime(2026, 10, 29, 12, 0, 0, tzinfo=UTC)
@@ -158,12 +160,12 @@ def test_generate_note_kept(make: Make) -> None:
     text = client.get("/plan").text
     form = re.search(r'<form method="post" action="/plan/generate">.*?</form>', text, re.S)
     assert form
-    note = "Generating can take a minute. Stay on this page."
+    note = "Finding meals can take a minute. Stay on this page."
     assert note in form[0]
-    button = re.search(r'<button[^>]*class="([^"]*)"[^>]*>\s*Generate options\s*</button>', form[0])
-    assert button, "Generate options is a button"
+    button = re.search(r'<button[^>]*class="([^"]*)"[^>]*>\s*Find meals\s*</button>', form[0])
+    assert button, "Find meals is a button"
     assert "secondary" not in button[1].split()  # the primary (filled) button
-    assert form[0].index(note) < form[0].index("Generate options")  # the note stays above it
+    assert form[0].index(note) < form[0].index("Find meals")  # the note stays above it
     for name in ("lunch_count", "dinner_count"):
         field = re.search(rf'<div class="field">\s*<label for="{name}">[^<]+</label>', form[0])
         assert field, name
@@ -173,7 +175,11 @@ def test_generate_error_is_a_card_with_a_full_outline(make: Make) -> None:
     client, _ = make([batch()] * 3)
     r = client.post("/plan/generate", data=DEFAULT_FORM)
     assert '<div class="card error-summary" role="alert">' in r.text
-    assert "The meal planner returned something invalid. Try again." in r.text
+    assert shown(messages.model_unusable("find meals", "Find meals")) in r.text
+    # The problem sits inside the generate form, above its button.
+    form = re.search(r'<form method="post" action="/plan/generate">.*?</form>', r.text, re.S)
+    assert form
+    assert form[0].index("error-summary") < form[0].index("Find meals</button>")
 
 
 def test_limits_forms_use_the_shared_fields(make: Make, tmp_path: Path) -> None:
@@ -229,12 +235,12 @@ def test_displayed_numbers_equal_computed(make: Make, tmp_path: Path) -> None:
         assert len(shown) == len(stored.options[meal_type]) == 8
         for card, opt in zip(shown, stored.options[meal_type], strict=True):
             lines = [(i.ingredient_id, i.quantity, i.unit) for i in opt.draft.ingredients]
-            expected = display_nutrition(compute_nutrition(lines, CAT, opt.servings))
+            expected = compute_nutrition(lines, CAT, opt.servings)
             assert card_numbers(card) == {
-                "kcal": str(expected.kcal),
-                "protein": str(expected.protein_g),
-                "carbs": str(expected.carbs_g),
-                "fat": str(expected.fat_g),
+                "kcal": fmt.calories(expected.kcal),
+                "protein": fmt.grams(expected.protein_g),
+                "carbs": fmt.grams(expected.carbs_g),
+                "fat": fmt.grams(expected.fat_g),
             }
 
 
@@ -246,7 +252,7 @@ def test_card_content(make: Make) -> None:
     assert "A meal for tests." in card
     assert "30 min" in card
     assert "quick" in card
-    assert "200 g Test dense fuel (500 kcal per 100 g)" in card
+    assert "200 g Test dense fuel (500 calories per 100 g)" in card
     assert "Written for" not in card  # the servings are said once above the cards (#266)
 
 
@@ -262,8 +268,9 @@ def test_excluded_never_shown(make: Make) -> None:
     client, _ = make([soy, soy, soy], profile=NO_SOY)
     r = client.post("/plan/generate", data={"lunch_count": "1", "dinner_count": "1"})
     assert r.status_code == 502
-    assert "Could not put together enough options that fit your profile. Try again." in r.text
+    assert shown(messages.too_few_meals("Find meals")) in r.text
     assert "<details" in r.text
+    assert "Why some meals were left out" in r.text
     assert "Soy Glazed Bowl" not in r.text
     assert cards(r.text) == []
     later = client.get("/plan").text
@@ -275,7 +282,7 @@ def test_schema_failure_message(make: Make) -> None:
     client, _ = make([batch()] * 3)
     r = client.post("/plan/generate", data=DEFAULT_FORM)
     assert r.status_code == 502
-    assert "The meal planner returned something invalid. Try again." in r.text
+    assert shown(messages.model_unusable("find meals", "Find meals")) in r.text
     assert cards(r.text) == []
     assert 'action="/plan/generate"' in client.get("/plan").text
 
@@ -284,18 +291,19 @@ def test_unavailable_message(make: Make) -> None:
     client, _ = make([LLMUnavailableError("down")])
     r = client.post("/plan/generate", data=DEFAULT_FORM)
     assert r.status_code == 503
-    assert "The meal planner is unavailable. Try again in a minute." in r.text
+    assert shown(messages.model_unavailable("find meals", "Find meals")) in r.text
 
 
 def test_missing_key_message(make: Make) -> None:
-    # The model is reached through the CLI bridge now (no API key), so the page shows the
-    # client's own setup message instead of the "ANTHROPIC_API_KEY is not set." text.
+    # The model is reached through the CLI bridge (no API key), so a set-up failure says what to
+    # check; the client's own sentence is logged, never shown.
     client, _ = make(
         [LLMConfigError("The CLI bridge is not set up. Start the app with `make run`.")]
     )
     r = client.post("/plan/generate", data=DEFAULT_FORM)
     assert r.status_code == 503
-    assert "The CLI bridge is not set up. Start the app with `make run`." in r.text
+    assert shown(messages.model_unreachable("find meals", "Find meals")) in r.text
+    assert "make run" not in r.text
 
 
 def test_generate_without_profile(make: Make) -> None:
@@ -354,7 +362,7 @@ def test_unavailable_slot_shown(make: Make, tmp_path: Path) -> None:
     assert "soy" in lunches[1]
     assert "Test meal number 2" not in lunches[1]
     assert "data-nutrient" not in lunches[1]
-    assert "kcal" not in lunches[1]
+    assert "Calories" not in lunches[1]
     assert "data-nutrient" in lunches[0]
 
 

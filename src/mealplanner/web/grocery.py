@@ -13,7 +13,7 @@ from fastapi import APIRouter, Depends, Request
 from fastapi.responses import HTMLResponse, PlainTextResponse, RedirectResponse, Response
 
 from mealplanner.grocery.checks import checked_ids, set_checked
-from mealplanner.grocery.display import format_buy, format_need
+from mealplanner.grocery.display import format_buy, need_parts
 from mealplanner.grocery.info import GroceryInfo
 from mealplanner.grocery.service import (
     MealNoLongerFits,
@@ -25,9 +25,10 @@ from mealplanner.grocery.service import (
 from mealplanner.nutrition.catalog import Catalog
 from mealplanner.planning.errors import ProfileRequiredError
 from mealplanner.planning.week import week_start_for
+from mealplanner.web import messages
 from mealplanner.web.auth import current_user_id
 from mealplanner.web.deps import get_catalog, get_db, get_grocery_info, get_now
-from mealplanner.web.plan import _today, _week_label
+from mealplanner.web.plan import _today
 from mealplanner.web.routes import templates
 
 router = APIRouter()
@@ -43,7 +44,7 @@ Now = Annotated[datetime, Depends(get_now)]
 class ItemView:
     ingredient_id: str
     name: str
-    needs: list[str]
+    needs: list[tuple[float, str | None]]  # quantity and unit, shown through the amount filter
     buy: str | None
     meals: list[str]
     checked: bool
@@ -60,7 +61,8 @@ async def view_grocery(
 ) -> HTMLResponse:
     week_start = week_start_for(_today(now))
     context: dict[str, object] = {
-        "week_label": _week_label(week_start),
+        "week_start": week_start,
+        "no_fit_problem": messages.PLANNED_MEAL_NO_LONGER_FITS,
         "state": "ready",
         "sections": [],
     }
@@ -84,7 +86,7 @@ async def view_grocery(
                     ItemView(
                         ingredient_id=item.ingredient_id,
                         name=item.name,
-                        needs=[format_need(n) for n in item.needs],
+                        needs=[need_parts(n) for n in item.needs],
                         buy=format_buy(item),
                         meals=list(item.meals),
                         checked=item.ingredient_id in checked,

@@ -5,11 +5,14 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 
-from mealplanner.nutrition.compute import Nutrition, compute_nutrition, display_nutrition
+from mealplanner.nutrition.compute import Nutrition, compute_nutrition
 from mealplanner.planning.schema import MealOptionDraft
 from mealplanner.profile.models import DEFAULT_PROFILE
 from mealplanner.profile.store import save_profile
+from mealplanner.web import format as fmt
+from mealplanner.web import messages
 from tests.web.plan_support import CAT, THURSDAY, Make, db
+from tests.web.plan_support import shown as problem_html
 
 DAY_NAMES = re.compile(r"\b(monday|tuesday|wednesday|thursday|friday|saturday|sunday)\b", re.I)
 FORBIDDEN = ("target", "goal", "too many calories", "too few calories", "warning")
@@ -62,8 +65,7 @@ def computed(tmp_path: Path, option_id: int) -> Nutrition:
 
 
 def shown(n: Nutrition) -> tuple[str, str, str, str]:
-    d = display_nutrition(n)
-    return (str(d.kcal), str(d.protein_g), str(d.carbs_g), str(d.fat_g))
+    return (fmt.calories(n.kcal), fmt.grams(n.protein_g), fmt.grams(n.carbs_g), fmt.grams(n.fat_g))
 
 
 def summary_part(html: str, label: str) -> str:
@@ -96,9 +98,8 @@ def test_displayed_numbers_equal_computed(make: Make, tmp_path: Path) -> None:
             CAT,
             row["servings"],
         )
-        d = display_nutrition(n)
         card = next(c for c in cards(page) if f'id="option-{row["id"]}"' in c)
-        assert numbers(card) == (str(d.kcal), str(d.protein_g), str(d.carbs_g), str(d.fat_g))
+        assert numbers(card) == shown(n)
 
 
 def test_summary_zero_without_picks(make: Make) -> None:
@@ -149,7 +150,8 @@ def test_pick_full_409(make: Make, tmp_path: Path) -> None:
         assert pick(client, i).status_code == 303
     r = pick(client, lunch[5])
     assert r.status_code == 409
-    assert "You have picked 5 of 5 lunches" in r.text
+    card = next(c for c in cards(r.text) if f'id="option-{lunch[5]}"' in c)
+    assert problem_html(messages.LIST_FULL) in card  # beside the card whose Pick was refused
     page = client.get("/plan").text
     card = next(c for c in cards(page) if f'id="option-{lunch[5]}"' in c)
     assert re.search(r'<button type="submit" class="button tonal pick" disabled>', card)
@@ -227,7 +229,7 @@ def test_lunch_limit_below_picks_is_refused_in_the_lunches_header(
     assert r.status_code == 409
     lunches = section_html(r.text, "lunches")
     dinners = section_html(r.text, "dinners")
-    assert "You have picked 3 lunches. Unpick some before lowering the limit to 2." in lunches
+    assert problem_html(messages.limit_below_picks("lunches", 3)) in lunches
     assert 'role="alert"' in lunches
     assert 'role="alert"' not in dinners
     assert lunches.index('role="alert"') < lunches.index("<article")
@@ -243,10 +245,16 @@ def test_lunch_limit_below_picks_is_refused_in_the_lunches_header(
     assert 'role="alert"' not in section_html(r.text, "lunches")
 
 
-def test_bad_number_message_stays_at_the_top(make: Make) -> None:
-    r = make().post("/plan/limits", data={"lunch_limit": "x", "dinner_limit": "5"})
+def test_bad_number_message_sits_in_the_header_of_its_section(make: Make) -> None:
+    bad = problem_html(messages.bad_limit(0, 14))
+    client = make()
+    r = client.post("/plan/limits", data={"lunch_limit": "x", "dinner_limit": "5"})
     assert r.status_code == 400
-    assert r.text.index("whole number from 0 to 14") < r.text.index('<section id="lunches"')
+    assert bad in section_html(r.text, "lunches")
+    assert bad not in section_html(r.text, "dinners")
+    r = client.post("/plan/limits", data={"lunch_limit": "5", "dinner_limit": "99"})
+    assert bad in section_html(r.text, "dinners")
+    assert bad not in section_html(r.text, "lunches")
 
 
 def test_no_limits_control_when_confirmed(make: Make, tmp_path: Path) -> None:
@@ -302,7 +310,7 @@ def test_bad_limits_400(make: Make, form: dict[str, str]) -> None:
     client = make()
     r = client.post("/plan/limits", data=form)
     assert r.status_code == 400
-    assert "whole number from 0 to 14" in r.text
+    assert problem_html(messages.bad_limit(0, 14)) in r.text
     assert "Lunches: 0 of 5 picked" in r.text
 
 
@@ -312,7 +320,7 @@ def test_limit_below_picks_409(make: Make, tmp_path: Path) -> None:
         pick(client, i)
     r = client.post("/plan/limits", data={"lunch_limit": "2", "dinner_limit": "5"})
     assert r.status_code == 409
-    assert "Unpick" in r.text
+    assert "Remove some picks" in r.text
     assert "Lunches: 3 of 5 picked" in r.text
 
 

@@ -7,6 +7,7 @@ from mealplanner.llm.errors import LLMUnavailableError
 from mealplanner.nutrition.exclusions import ExclusionTerm
 from mealplanner.profile.models import DEFAULT_PROFILE
 from mealplanner.profile.store import save_profile
+from mealplanner.web import messages
 from tests.web.plan_support import (
     THURSDAY,
     MakeWithFake,
@@ -14,6 +15,7 @@ from tests.web.plan_support import (
     db,
     option,
     plain_batch,
+    shown,
 )
 
 Make = MakeWithFake
@@ -89,7 +91,7 @@ def test_reroll_error_keeps_slate(make: Make, tmp_path: Path, term: ExclusionTer
     before = option_ids(tmp_path)
     r = client.post(f"/plan/options/{before[0]}/reroll")
     assert r.status_code == 502
-    assert "Could not put together enough options" in r.text
+    assert shown(messages.too_few_meals("Replace")) in r.text
     assert "Test meal number 0" in r.text
     assert option_ids(tmp_path) == before
 
@@ -99,7 +101,7 @@ def test_reroll_unavailable_llm_503(make: Make, tmp_path: Path) -> None:
     before = option_ids(tmp_path)
     r = client.post(f"/plan/options/{before[0]}/reroll")
     assert r.status_code == 503
-    assert "unavailable" in r.text
+    assert shown(messages.model_unavailable("replace this meal", "Replace")) in r.text
     assert option_ids(tmp_path) == before
 
 

@@ -5,11 +5,11 @@ import re
 from pathlib import Path
 from typing import Any
 
-from mealplanner.nutrition.compute import display_nutrition
 from mealplanner.planning.view import load_slate_view
 from mealplanner.planning.week import week_start_for
 from mealplanner.profile.models import DEFAULT_PROFILE
 from mealplanner.profile.store import save_profile
+from mealplanner.web import format as fmt
 from tests.web.plan_support import CAT, THURSDAY, Make, db
 from tests.web.test_plan_confirm import confirm, hit_exclusion
 from tests.web.test_plan_selection import cards, numbers, option_ids, pick
@@ -41,18 +41,23 @@ def test_card_shows_strip_equal_to_computed(make: Make, tmp_path: Path) -> None:
     options = slate_options(tmp_path)
     assert len(options) == 16
     for opt in options:
-        d = display_nutrition(opt.nutrition)
+        n = opt.nutrition
         card = card_of(page, opt.option_id)
         assert '<dl class="strip">' in card
-        assert numbers(card) == (str(d.kcal), str(d.protein_g), str(d.carbs_g), str(d.fat_g))
-        for label in ("kcal", "protein", "carbs", "fat"):
+        assert numbers(card) == (
+            fmt.calories(n.kcal),
+            fmt.grams(n.protein_g),
+            fmt.grams(n.carbs_g),
+            fmt.grams(n.fat_g),
+        )
+        for label in ("Calories", "Protein", "Carbs", "Fat"):
             assert re.search(rf"<dt>{label}</dt>", card), label
 
 
 def test_zero_fat_shows_zero_not_blank(make: Make, tmp_path: Path) -> None:
     page = make().get("/plan").text
     opt = next(o for o in slate_options(tmp_path) if o.draft.name == "Test meal number 0")
-    assert display_nutrition(opt.nutrition).fat_g == 0
+    assert opt.nutrition.fat_g == 0
     assert numbers(card_of(page, opt.option_id))[3] == "0.0"
     assert numbers(card_of(page, opt.option_id))[3] != ""
 
@@ -244,7 +249,7 @@ def test_full_meal_type_disables_pick(make: Make, tmp_path: Path) -> None:
         pick(client, i)
     card = card_of(client.get("/plan").text, lunch[5])
     assert re.search(r'<button[^>]*class="[^"]*\bpick\b[^"]*"[^>]* disabled', card)
-    assert "You have picked all you can. Unpick one to change." in card
+    assert "You have picked all you can. Remove one to change." in card
 
 
 def test_unavailable_card_has_no_numbers(make: Make, tmp_path: Path) -> None:

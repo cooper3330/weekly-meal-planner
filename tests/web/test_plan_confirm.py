@@ -7,7 +7,8 @@ from httpx import Response
 
 from mealplanner.profile.models import DEFAULT_PROFILE
 from mealplanner.profile.store import save_profile
-from tests.web.plan_support import THURSDAY, Make, db, without_tabbar
+from mealplanner.web import messages
+from tests.web.plan_support import THURSDAY, Make, db, shown, without_tabbar
 from tests.web.test_plan_selection import (
     DAY_NAMES,
     FORBIDDEN,
@@ -163,14 +164,14 @@ def test_pick_while_confirmed_409(make: Make, tmp_path: Path) -> None:
     assert client.post(f"/plan/options/{lunch[0]}/unpick").status_code == 409
     r = client.post("/plan/limits", data={"lunch_limit": "3", "dinner_limit": "3"})
     assert r.status_code == 409
-    assert "confirmed" in r.text
+    assert shown(messages.WEEK_CONFIRMED) in r.text
     assert client.post("/plan/confirm").status_code == 409
 
 
 def test_reopen_when_open_409(make: Make) -> None:
     r = make().post("/plan/reopen")
     assert r.status_code == 409
-    assert "not confirmed" in r.text
+    assert shown(messages.WEEK_NOT_CONFIRMED) in r.text
 
 
 def test_confirmed_unavailable_notice(make: Make, tmp_path: Path) -> None:

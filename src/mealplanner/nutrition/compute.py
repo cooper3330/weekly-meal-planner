@@ -41,15 +41,30 @@ def compute_nutrition(
     return Nutrition(kcal / servings, protein / servings, carbs / servings, fat / servings)
 
 
-def _half_up(value: float, places: str) -> Decimal:
-    return Decimal(repr(value)).quantize(Decimal(places), rounding=ROUND_HALF_UP)
+def _half_up(value: float | Decimal, places: str) -> Decimal:
+    exact = value if isinstance(value, Decimal) else Decimal(repr(float(value)))
+    return exact.quantize(Decimal(places), rounding=ROUND_HALF_UP)
+
+
+def round_kcal(value: float | Decimal) -> int:
+    """The one rounding of calories for display: a whole number, half-up."""
+    return int(_half_up(value, "1"))
+
+
+def round_grams(value: float | Decimal) -> Decimal:
+    """The one rounding of grams for display: one decimal, half-up, never ``-0.0``."""
+    rounded = _half_up(value, "0.1")
+    return rounded if rounded else Decimal("0.0")
 
 
 def display_nutrition(n: Nutrition) -> DisplayNutrition:
-    """Round for display: kcal to an int, macros to one decimal, half-up."""
+    """Round for display: kcal to an int, macros to one decimal, half-up.
+
+    The web formatter (``web/format.py``) calls the same two rounding functions.
+    """
     return DisplayNutrition(
-        kcal=int(_half_up(n.kcal, "1")),
-        protein_g=_half_up(n.protein_g, "0.1"),
-        carbs_g=_half_up(n.carbs_g, "0.1"),
-        fat_g=_half_up(n.fat_g, "0.1"),
+        kcal=round_kcal(n.kcal),
+        protein_g=round_grams(n.protein_g),
+        carbs_g=round_grams(n.carbs_g),
+        fat_g=round_grams(n.fat_g),
     )

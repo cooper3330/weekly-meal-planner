@@ -1,12 +1,13 @@
 {% import "_icons.html" as icons -%}
 {% from "_strip.html" import strip -%}
+{% from "_problem.html" import problem -%}
 {% if card.available %}
 <article class="option{% if card.picked %} picked{% endif %}" id="option-{{ card.id }}">
   <div class="card-media tile-{{ card.tile }}">{% include "_plate.html" %}</div>
   <h3>{{ card.name }}</h3>
   <p class="description">{{ card.description }}</p>
   <dl class="meta">
-    <div><dt class="visually-hidden">Cook time</dt><dd>{{ card.cook_minutes }} min</dd></div>
+    <div><dt class="visually-hidden">Cook time</dt><dd>{{ card.cook_minutes|minutes }}</dd></div>
     {% for tag in card.tags %}<div><dt class="visually-hidden">Tag</dt><dd>{{ tag }}</dd></div>
     {% endfor %}
   </dl>
@@ -14,9 +15,10 @@
   <details>
     <summary>Ingredients</summary>
     <ul class="ingredients">
-      {% for line in card.ingredients %}<li>{{ line }}</li>{% endfor %}
+      {% for line in card.ingredients %}<li>{{ line.quantity|amount(line.unit) }} {{ line.name }}</li>{% endfor %}
     </ul>
   </details>
+  {% if card.problem %}{{ problem(card.problem) }}{% endif %}
   {% if not confirmed %}
   <div class="actions">
     {% if card.picked %}
@@ -26,7 +28,7 @@
     {% else %}
     <form method="post" action="/plan/options/{{ card.id }}/pick">
       <button type="submit" class="button tonal pick"{% if card.full %} disabled{% endif %}>{{ icons.add() }}Pick<span class="visually-hidden"> {{ card.name }}</span></button>
-      {% if card.full %}<span class="hint">You have picked all you can. Unpick one to change.</span>{% endif %}
+      {% if card.full %}<span class="hint">You have picked all you can. Remove one to change.</span>{% endif %}
     </form>
     {% endif %}
     <form method="post" action="/plan/options/{{ card.id }}/recipe">
@@ -44,10 +46,11 @@
 <article class="option unavailable{% if card.picked %} picked{% endif %}" id="option-{{ card.id }}">
   <p><strong>This option no longer fits your profile</strong></p>
   <p>{{ card.reason }}</p>
+  {% if card.problem %}{{ problem(card.problem) }}{% endif %}
   {% if not confirmed %}
   {% if card.picked %}
   <form method="post" action="/plan/options/{{ card.id }}/unpick">
-    <button type="submit" class="button tonal unpick">Unpick<span class="visually-hidden"> unavailable option {{ card.id }}</span></button>
+    <button type="submit" class="button tonal unpick">Remove pick<span class="visually-hidden"> unavailable option {{ card.id }}</span></button>
   </form>
   {% endif %}
   {% if not card.picked %}

@@ -3,17 +3,17 @@
   <h2 class="recipe-title">{% if heading_href %}<a href="{{ heading_href }}">{{ recipe.title }}</a>{% else %}{{ recipe.title }}{% endif %}</h2>
   <p>{{ recipe.description }}</p>
   <p class="meta">Serves {{ recipe.servings }}</p>
-  <p class="meta">Prep {{ recipe.prep_minutes }} min, Cook {{ recipe.cook_minutes }} min, Total {{ recipe.total_minutes }} min</p>
+  <p class="meta">Prep {{ recipe.prep_minutes|minutes }}, Cook {{ recipe.cook_minutes|minutes }}, Total {{ recipe.total_minutes|minutes }}</p>
   <p class="nutrition">
-    <span data-nutrient="kcal">{{ recipe.nutrition.kcal }}</span> kcal,
-    protein <span data-nutrient="protein">{{ recipe.nutrition.protein }}</span> g,
-    carbs <span data-nutrient="carbs">{{ recipe.nutrition.carbs }}</span> g,
-    fat <span data-nutrient="fat">{{ recipe.nutrition.fat }}</span> g
+    Calories <span data-nutrient="kcal">{{ recipe.nutrition.kcal|calories }}</span>,
+    protein <span data-nutrient="protein">{{ recipe.nutrition.protein|grams }}</span> g,
+    carbs <span data-nutrient="carbs">{{ recipe.nutrition.carbs|grams }}</span> g,
+    fat <span data-nutrient="fat">{{ recipe.nutrition.fat|grams }}</span> g
     per serving
   </p>
   <h3>Ingredients</h3>
   <ul class="ingredients">
-    {% for line in recipe.ingredients %}<li>{{ line }}</li>{% endfor %}
+    {% for line in recipe.ingredients %}<li>{{ line.quantity|amount(line.unit) }} {{ line.name }}</li>{% endfor %}
   </ul>
   <h3>Steps</h3>
   <ol class="steps">
