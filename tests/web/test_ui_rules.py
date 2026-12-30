@@ -11,10 +11,23 @@ from html.parser import HTMLParser
 from pathlib import Path
 
 import pytest
+from fastapi.testclient import TestClient
 
+from mealplanner.app import create_app
+from mealplanner.config import load_settings
+from mealplanner.llm.fake import FakeLLMClient
 from mealplanner.profile.models import DEFAULT_PROFILE
 from mealplanner.profile.store import save_profile
-from tests.web.plan_support import THURSDAY, MakeWithFake, db, without_tabbar
+from tests.web.plan_support import (
+    CAT,
+    OWNER,
+    ROOT,
+    THURSDAY,
+    MakeWithFake,
+    batch,
+    db,
+    without_tabbar,
+)
 from tests.web.test_grocery import INFO
 from tests.web.test_plan_confirm import confirm, hit_exclusion, pick_some
 from tests.web.test_plan_selection import option_ids
@@ -460,3 +473,283 @@ def test_without_tabbar_refuses_other_content(
 ) -> None:
     with pytest.raises(AssertionError):
         without_tabbar(tweak(site["/plan (open)"]))
+
+
+# --- the page frame and the component system (#264, ADR 0035) ----------------------------
+
+VOID = {"area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "source", "wbr"}
+
+
+class Node:
+    def __init__(self, tag: str, attrs: dict[str, str | None], parent: "Node | None") -> None:
+        self.tag = tag
+        self.attrs = attrs
+        self.parent = parent
+        self.children: list[Node] = []
+        self.data: list[str] = []
+
+    @property
+    def classes(self) -> set[str]:
+        return set((self.attrs.get("class") or "").split())
+
+    def walk(self) -> list["Node"]:
+        found: list[Node] = []
+        for child in self.children:
+            found.append(child)
+            found.extend(child.walk())
+        return found
+
+    @property
+    def text(self) -> str:
+        parts = ["".join(self.data), *(c.text for c in self.children)]
+        return re.sub(r"\s+", " ", "".join(parts)).strip()
+
+    @property
+    def previous(self) -> "Node | None":
+        if self.parent is None:
+            return None
+        siblings = self.parent.children
+        i = siblings.index(self)
+        return siblings[i - 1] if i else None
+
+
+class Tree(HTMLParser):
+    def __init__(self, source: str) -> None:
+        super().__init__()
+        self.root = Node("#root", {}, None)
+        self._cur = self.root
+        self.feed(source)
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        node = Node(tag, dict(attrs), self._cur)
+        self._cur.children.append(node)
+        if tag not in VOID:
+            self._cur = node
+
+    def handle_startendtag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        self._cur.children.append(Node(tag, dict(attrs), self._cur))
+
+    def handle_endtag(self, tag: str) -> None:
+        node: Node | None = self._cur
+        while node is not None and node.tag != tag:
+            node = node.parent
+        if node is not None and node.parent is not None:
+            self._cur = node.parent
+
+    def handle_data(self, data: str) -> None:
+        self._cur.data.append(data)
+
+
+def tree(source: str) -> Node:
+    return Tree(source).root
+
+
+def find(root: Node, tag: str) -> list[Node]:
+    return [n for n in root.walk() if n.tag == tag]
+
+
+# Title block (AC-38)
+
+
+def test_every_page_starts_with_title_block(site: dict[str, str]) -> None:
+    for label, body in site.items():
+        root = tree(body)
+        (main,) = find(root, "main")
+        assert main.children, label
+        assert main.children[0].tag == "h1", (label, main.children[0].tag)
+        assert len(find(root, "h1")) == 1, label
+        subs = [c for c in main.children if "sub" in c.classes]
+        assert all(s.tag == "p" and s.previous is main.children[0] for s in subs), label
+
+
+def test_pages_open_main_with_the_macro() -> None:
+    """Every template that extends the layout calls ``title_block`` before anything else."""
+    pages = [p for p in TEMPLATES.glob("*.html") if '{% extends "base.html" %}' in p.read_text()]
+    assert len(pages) >= 9
+    for page in pages:
+        source = page.read_text()
+        assert re.search(
+            r"\{% block content %\}\s*(\{%[^%]*%\}\s*)*\{\{ title_block\(", source
+        ), page.name
+        assert "<h1" not in source, page.name
+
+
+# Borders (AC-37)
+
+
+def draws_line(node: Node) -> bool:
+    """An element drawn with a line on all four sides (a hidden input draws nothing)."""
+    if node.tag == "input":
+        return node.attrs.get("type") != "hidden"
+    if node.tag in ("select", "textarea"):
+        return True
+    classes = node.classes
+    return "check" in classes or ("option" in classes and bool({"picked", "unavailable"} & classes))
+
+
+def is_divider(node: Node) -> bool:
+    before = node.previous
+    return before is not None and any(
+        c in node.classes and c in before.classes for c in ("row", "item", "recipe-item")
+    )
+
+
+def bordered_problems(source: str) -> list[str]:
+    problems = []
+    for node in tree(source).walk():
+        if draws_line(node):
+            for inner in node.walk():
+                if draws_line(inner) or is_divider(inner):
+                    problems.append(f"{node.tag}.{'.'.join(sorted(node.classes))} holds {inner.tag}")
+    return problems
+
+
+def test_no_bordered_container_holds_bordered_children(site: dict[str, str]) -> None:
+    for label, body in site.items():
+        assert bordered_problems(body) == [], label
+
+
+def check_row(name: str) -> str:
+    return f'<li class="item"><form><button class="check" role="checkbox">{name}</button></form></li>'
+
+
+@pytest.mark.parametrize(
+    ("fragment", "fails"),
+    [
+        (f'<ul class="items">{check_row("a")}{check_row("b")}</ul>', False),
+        ('<div class="card"><div class="field"><input type="number"></div></div>', False),
+        (
+            '<article class="option picked"><form><input type="hidden" name="x">'
+            "<button>Pick</button></form></article>",
+            False,
+        ),
+        ('<article class="option picked"><input type="number"></article>', True),
+        ('<article class="option picked"><div class="row">a</div><div class="row">b</div></article>', True),
+        ('<article class="option unavailable"><select><option>a</option></select></article>', True),
+        ('<ul class="items">' + check_row("a") + "</ul>", False),
+    ],
+)
+def test_bordered_checker(fragment: str, fails: bool) -> None:
+    assert bool(bordered_problems(fragment)) is fails
+
+
+# One primary per page (AC-36, ADR 0035 Decision 2)
+
+PRIMARY = {
+    "/": "This week's options",
+    "/plan (open)": "Review picks",
+    "/plan (picked)": "Review picks",
+    "/plan (unavailable cards)": "Review picks",
+    "/plan (confirmed)": "Grocery list",
+    "/plan/options/{id}/recipe": "Back to this week's options",
+    "/grocery": "Back to this week's plan",
+    "/recipes (none yet)": "Get recipes",
+    "/recipes": "Back to this week's plan",
+    "/recipes/{id}": "All recipes",
+    "/profile": "Edit",
+    "/profile/edit": "Save profile",
+    "/profile/history": "Back to your profile",
+    "/profile/history/1": "Your profile",
+}
+
+
+def primaries(body: str) -> list[str]:
+    return [c.name for c in Page(body).controls if "primary" in c.classes]
+
+
+def test_primary_map_covers_every_page_state(site: dict[str, str]) -> None:
+    assert set(site) == set(PRIMARY)
+
+
+def test_one_primary_per_page(site: dict[str, str]) -> None:
+    for label, body in site.items():
+        assert primaries(body) == [PRIMARY[label]], label
+
+
+def test_one_primary_when_every_meal_is_picked(
+    make_with_fake: MakeWithFake, tmp_path: Path
+) -> None:
+    client, _fake = make_with_fake()
+    for meal in ("lunch", "dinner"):
+        for oid in option_ids(tmp_path, meal)[:5]:
+            assert client.post(f"/plan/options/{oid}/pick", follow_redirects=False).status_code == 303
+    body = client.get("/plan").text
+    assert body.count("Picked<span") == 10
+    assert primaries(body) == ["Review picks"]
+
+
+def test_one_primary_in_the_generate_error_state(tmp_path: Path) -> None:
+    settings = load_settings(
+        {"MEALPLANNER_DATA_DIR": str(tmp_path), "MEALPLANNER_OWNER_LOGIN": "owner@example.com"}
+    )
+    fake = FakeLLMClient([batch()] * 3)
+    app = create_app(settings, llm_client=fake, catalog=CAT, clock=lambda: THURSDAY)
+    with TestClient(app, base_url="http://localhost", headers=OWNER) as client:
+        conn = db(tmp_path)
+        try:
+            save_profile(conn, 1, DEFAULT_PROFILE, now=THURSDAY)
+        finally:
+            conn.close()
+        body = client.post("/plan/generate", data={"lunch_count": "8", "dinner_count": "8"}).text
+    assert "error-summary" in body
+    assert primaries(body) == ["Generate options"]
+
+
+# Three button variants (AC-36)
+
+TEMPLATES = ROOT / "src" / "mealplanner" / "web" / "templates"
+VARIANTS = {"primary", "tonal", "text"}
+
+
+def variant_problems(classes: set[str]) -> list[str]:
+    problems = []
+    if "secondary" in classes:
+        problems.append("secondary")
+    if "button" in classes and len(classes & VARIANTS) != 1:
+        problems.append(f"needs exactly one of {sorted(VARIANTS)}: {sorted(classes)}")
+    return problems
+
+
+def test_only_three_button_variants(site: dict[str, str]) -> None:
+    for label, body in site.items():
+        for node in tree(body).walk():
+            assert variant_problems(node.classes) == [], (label, node.tag)
+
+
+def test_only_three_button_variants_in_every_template() -> None:
+    """Covers page states the ``site`` fixture does not render (no profile, open week, ...)."""
+    seen = 0
+    for path in TEMPLATES.glob("*.html"):
+        for classes in re.findall(r'class="([^"]*)"', path.read_text()):
+            found = set(classes.split())
+            assert variant_problems(found) == [], (path.name, classes)
+            seen += "button" in found
+    assert seen > 15
+
+
+@pytest.mark.parametrize(
+    ("classes", "fails"),
+    [
+        ("button primary", False),
+        ("button tonal pick", False),
+        ("button text", False),
+        ("button", True),
+        ("button primary tonal", True),
+        ("button secondary", True),
+        ("button tonal secondary", True),
+        ("card", False),
+    ],
+)
+def test_variant_checker(classes: str, fails: bool) -> None:
+    assert bool(variant_problems(set(classes.split()))) is fails
+
+
+def test_switch_is_text_links(site: dict[str, str]) -> None:
+    (nav,) = [
+        n for n in find(tree(site["/plan (open)"]), "nav") if n.attrs.get("aria-label") == "Meal type"
+    ]
+    assert [c.tag for c in nav.children] == ["a", "a"]
+    assert [c.attrs["href"] for c in nav.children] == ["#lunches", "#dinners"]
+    assert [c.text for c in nav.children] == ["Lunches, 0 of 5", "Dinners, 0 of 5"]
+    assert all({"button", "text"} <= c.classes for c in nav.children)
+    assert find(nav, "button") == []
