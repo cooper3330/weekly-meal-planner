@@ -277,7 +277,7 @@ def run(
 ) -> int:
     """Run the flows, then the walk, and return the exit status.
 
-    The run has one budget (ADR 0030): 10 minutes, 200 screenshots and 30 MB of PNG bytes. When a
+    The run has one budget (ADR 0030): 10 minutes, 400 screenshots and 60 MB of PNG bytes. When a
     limit is reached no further flow or step starts, ``summary.json`` says why, and the status is
     non-zero. ``budget`` is for tests (a fake clock).
 

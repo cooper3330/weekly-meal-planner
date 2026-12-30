@@ -13,10 +13,11 @@ from typing import Any
 import pytest
 
 from agentbrowser import lifecycle, runner
-from agentbrowser.evidence import Budget, FlowResult, StepResult
+from agentbrowser.evidence import MAX_SCREENSHOTS, MAX_TOTAL_BYTES, Budget, FlowResult, StepResult
 from agentbrowser.flow import Flow
 
 LIMIT = 1_048_576
+MB_FIT = MAX_TOTAL_BYTES // LIMIT  # whole 1 MB screenshots that fit the byte budget
 FLOW = {
     "proves": [{"issue": 1, "criteria": ["AC-1"]}],
     "scenario": "empty",
@@ -180,49 +181,50 @@ def test_the_time_limit_before_the_walk_skips_every_feature(tmp_path: Path) -> N
     assert setup.summary()["walk"] == []
 
 
-def test_the_201st_screenshot_is_never_taken(tmp_path: Path) -> None:
-    driver = ShotDriver({"a": [10] * 150, "b": [10] * 150})
+def test_the_screenshot_over_the_limit_is_never_taken(tmp_path: Path) -> None:
+    half = MAX_SCREENSHOTS // 2
+    driver = ShotDriver({"a": [10] * half, "b": [10] * (half + 50)})
     setup = Setup(tmp_path, ["a", "b", "c"], [])
     assert setup.run(driver) == 1
     data = setup.summary()
     assert data["cut_off"] == {"limit": "screenshots", "after_flows": 2}
     taken = [s for f in data["flows"] for s in f["steps"] if s["screenshot"]]
-    assert len(taken) == 200
+    assert len(taken) == MAX_SCREENSHOTS
     assert driver.calls == ["a", "b"]
     _stops_match_starts(setup.life)
 
 
-def test_screenshots_totalling_exactly_30_mb_pass_and_the_next_is_not_written(
+def test_screenshots_totalling_exactly_the_byte_limit_pass_and_the_next_is_not_written(
     tmp_path: Path,
 ) -> None:
     setup = Setup(tmp_path, ["a", "b"], [])
-    assert setup.run(ShotDriver({"a": [LIMIT] * 30, "b": [1]})) == 1  # b's one byte would cross
+    assert setup.run(ShotDriver({"a": [LIMIT] * MB_FIT, "b": [1]})) == 1  # b's one byte would cross
     data = setup.summary()
     assert data["cut_off"] == {"limit": "bytes", "after_flows": 2}
     assert all(s["screenshot"] for s in data["flows"][0]["steps"])
-    assert len(data["flows"][0]["steps"]) == 30
+    assert len(data["flows"][0]["steps"]) == MB_FIT
     assert data["flows"][1]["steps"][0]["screenshot"] is None
 
 
-def test_exactly_30_mb_alone_is_not_a_cut_off(tmp_path: Path) -> None:
+def test_exactly_the_byte_limit_alone_is_not_a_cut_off(tmp_path: Path) -> None:
     setup = Setup(tmp_path, ["a"], [])
-    assert setup.run(ShotDriver({"a": [LIMIT] * 30})) == 0
+    assert setup.run(ShotDriver({"a": [LIMIT] * MB_FIT})) == 0
     assert "cut_off" not in setup.summary()
 
 
-def test_a_screenshot_that_would_cross_30_mb_is_not_written(tmp_path: Path) -> None:
+def test_a_screenshot_that_would_cross_the_byte_limit_is_not_written(tmp_path: Path) -> None:
     setup = Setup(tmp_path, ["a"], [])
-    assert setup.run(ShotDriver({"a": [LIMIT] * 31})) == 1  # 30 fit, the 31st is over
+    assert setup.run(ShotDriver({"a": [LIMIT] * (MB_FIT + 1)})) == 1  # MB_FIT fit, the next is over
     data = setup.summary()
     assert data["cut_off"]["limit"] == "bytes"
     steps = data["flows"][0]["steps"]
-    assert len(steps) == 31
+    assert len(steps) == MB_FIT + 1
     assert steps[-1]["screenshot"] is None
-    assert all(s["screenshot"] for s in steps[:30])
+    assert all(s["screenshot"] for s in steps[:MB_FIT])
 
 
 def test_walk_screenshots_count_toward_the_screenshot_budget(tmp_path: Path) -> None:
-    sizes = {"a": [10] * 199, "home": [10, 10]}
+    sizes = {"a": [10] * (MAX_SCREENSHOTS - 1), "home": [10, 10]}
     setup = Setup(tmp_path, ["a"], ["home", "profile"])
     assert setup.run(ShotDriver(sizes)) == 1
     data = setup.summary()
@@ -233,7 +235,7 @@ def test_walk_screenshots_count_toward_the_screenshot_budget(tmp_path: Path) -> 
 
 
 def test_walk_screenshots_count_toward_the_byte_budget(tmp_path: Path) -> None:
-    sizes = {"a": [LIMIT] * 29 + [LIMIT - 50], "home": [100]}
+    sizes = {"a": [LIMIT] * (MB_FIT - 1) + [LIMIT - 50], "home": [100]}
     setup = Setup(tmp_path, ["a"], ["home"])
     assert setup.run(ShotDriver(sizes)) == 1
     data = setup.summary()

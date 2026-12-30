@@ -13,8 +13,8 @@ MAX_OFFERED = 30
 # The run's limits and the names it writes (ADR 0030, changes 2, 4 and 5). Module constants, not
 # settings. The evidence publisher checks the same numbers and patterns on what it downloads.
 MAX_SCREENSHOT_BYTES = 1_048_576  # 1 MB per screenshot
-MAX_SCREENSHOTS = 200  # per run, flows and walk together
-MAX_TOTAL_BYTES = 31_457_280  # 30 MB of PNG bytes per run
+MAX_SCREENSHOTS = 400  # per run, flows and walk together (ADR 0037)
+MAX_TOTAL_BYTES = 62_914_560  # 60 MB of PNG bytes per run (ADR 0037)
 RUN_SECONDS = 600.0  # no step starts after 10 minutes
 NAME_PATTERN = r"^[a-z0-9][a-z0-9-]{0,63}$"  # flow files and feature names
 SCREENSHOT_NAME_PATTERN = r"^([0-9]{2}-[a-z_]+(--AC-[0-9]+)?|final-full)\.png$"
