@@ -28,3 +28,11 @@ def test_playwright_is_not_a_runtime_dependency() -> None:
 
 def test_lock_pins_playwright() -> None:
     assert 'name = "playwright"' in (ROOT / "uv.lock").read_text()
+
+
+def test_pillow_is_a_runtime_dependency() -> None:
+    assert "pillow" in _names(_pyproject()["project"]["dependencies"])
+
+
+def test_lock_pins_pillow() -> None:
+    assert 'name = "pillow"' in (ROOT / "uv.lock").read_text()
