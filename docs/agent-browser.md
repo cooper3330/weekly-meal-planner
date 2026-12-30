@@ -36,6 +36,7 @@ A flow is a JSON file. Flows that guard the app live in `tests/flows/<name>.json
 - `scenario`: the data to start with (default `profile`).
 - `viewport`: `WIDTHxHEIGHT`, default `360x640`.
 - `steps`: `goto` (a path), `click`, `fill`, `select`, `press` (a key), `expect_text`, `expect_no_text`, and `expect` (an element visible within 5 seconds). A step may add `"shows": "AC-n"`, one of the `proves` criteria, to mark the screenshot that shows it. A `goto`, `click` or `press` step may add `"expect_status": 400` (any 4xx or 5xx) when the step is written to get the app to reject a request, such as a form with invalid input. Only that step may see that status, and it fails if the status never arrives; every other 4xx or 5xx, on any step, still fails the flow.
+- Scrolling keys such as `End` and `PageDown` animate for about 300 ms in Chromium, and a step's screenshot is taken right after the press, so it can catch the page mid-scroll (blank, or with the fixed bars out of place, depending on machine speed). To show the end of a page, scroll by focus instead: `Shift+Tab` from the top wraps to the last control, and focus scrolling is instant. A browser test (`tests/e2e`) can press `End` and wait for the scroll to finish before measuring.
 
 There is no skip, retry or general expected-failure field; a flaky flow is a bug to fix.
 
