@@ -119,7 +119,8 @@
       ],
       "landmarks": [
         {"role": "heading", "name": "Recipes"},
-        {"role": "heading", "name": "Lemon chicken and rice"}
+        {"role": "heading", "name": "Lemon chicken and rice"},
+        {"role": "heading", "name": "Steps"}
       ],
       "actions": [
         {"control": {"role": "button", "name": "Make a new recipe Lemon chicken and rice"}, "result": "the recipe is written again and its page is shown, or the page is shown again with the problem and what to do beside the recipe, and the old recipe kept"},
@@ -149,6 +150,7 @@
       ],
       "landmarks": [
         {"role": "heading", "name": "Recipe"},
+        {"role": "heading", "name": "Lemon chicken and rice"},
         {"role": "heading", "name": "Steps"},
         {"role": "link", "name": "All recipes"}
       ],

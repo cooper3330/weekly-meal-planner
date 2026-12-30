@@ -212,7 +212,9 @@ def test_home_row_columns(make: Make, tmp_path: Path) -> None:
             rf'<article class="option[^"]*" id="option-{oid}">(.*?)</article>', plan, re.S
         )
         assert card
-        assert name == re.search(r"<h3>(.*?)</h3>", card[1])[1]  # type: ignore[index]
+        card_name = re.search(r"<h3>(.*?)</h3>", card[1])
+        assert card_name
+        assert name == card_name[1]
         shown = re.search(r'data-nutrient="kcal">\s*([^<\s]+)', card[1])
         assert shown
         assert calories == f"{shown[1]} Calories"
@@ -308,7 +310,7 @@ def test_home_makes_no_model_call(make: Make, tmp_path: Path) -> None:
     client = make()
     pick_two(client, tmp_path)
     client.get("/")
-    assert client.app.state.llm_client.calls == []  # type: ignore[attr-defined]
+    assert client.app.state.llm_client.calls == []  # type: ignore[attr-defined]  # app.state is dynamic
 
 
 def test_home_requires_identity(make: Make) -> None:
