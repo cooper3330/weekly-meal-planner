@@ -13,7 +13,7 @@ How to start the app, drive it in a phone-sized browser, check it and reproduce 
 
 Example: `make app-up APP_NAME=bug SCENARIO=confirmed_week`, then `make app-down APP_NAME=bug`. The instance's URL, port, pid, data directory and log are in `.agent-tmp/app/<name>.json`.
 
-Scenarios are the files in `src/mealplanner/demo/scenarios/`: `empty` (nothing saved), `profile` (a saved profile), `confirmed_week` (a confirmed week) and `open_week` (a slate with two picks, not confirmed; a scenario's week may set `"confirm": false`).
+Scenarios are the files in `src/mealplanner/demo/scenarios/`: `empty` (nothing saved), `profile` (a saved profile), `confirmed_week` (a confirmed week) and `open_week` (a slate with two picks, not confirmed; a scenario's week may set `"confirm": false`) and `week_with_recipes` (a confirmed week whose three meals each have a stored recipe; a scenario's optional `"recipes"` key maps a planned dish name to its steps, which are checked and stored through the recipes package, and an unknown dish raises `DemoError`).
 
 ## Demo mode
 
@@ -50,15 +50,15 @@ Worked example, a flow that opens the options page from the home page and fills 
   "viewport": "360x640",
   "steps": [
     {"goto": "/"},
-    {"expect_text": "Weekly meal planner"},
-    {"click": {"role": "link", "name": "This week's options"}},
+    {"expect_text": "This week"},
+    {"click": {"role": "link", "name": "Choose this week's meals"}},
     {"fill": {"label": "Lunches", "value": "2"}},
     {"expect_no_text": "Traceback", "shows": "AC-4"}
   ]
 }
 ```
 
-**Locator rules.** An element is found the way a person finds it, never by CSS or an id: `{"role": "link", "name": "Your profile"}` (role and name, both needed), `{"label": "Lunches"}` (a form field by its label) or `{"text": "Generate"}` (by visible text). `fill` and `select` add a `"value"`. Copy names from the templates. When an element is not found, the failure lists the visible links and buttons by role and name.
+**Locator rules.** An element is found the way a person finds it, never by CSS or an id: `{"role": "link", "name": "Profile"}` (role and name, both needed), `{"label": "Lunches"}` (a form field by its label) or `{"text": "Generate"}` (by visible text). `fill` and `select` add a `"value"`. Copy names from the templates. When an element is not found, the failure lists the visible links and buttons by role and name.
 
 ## Drive the app: `make browse`
 

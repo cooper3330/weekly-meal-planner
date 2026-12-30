@@ -6,7 +6,7 @@
       "routes": ["GET /"],
       "scenario": "empty",
       "reach": [{"goto": "/"}],
-      "landmarks": [{"role": "heading", "name": "Weekly meal planner"}],
+      "landmarks": [{"role": "heading", "name": "This week"}],
       "actions": [],
       "implements": [],
       "flows": [],

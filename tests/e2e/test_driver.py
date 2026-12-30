@@ -291,7 +291,7 @@ def test_demo_app_home_heading_and_identity_header(tmp_path: Path) -> None:
         code, _ = _browse(
             tmp_path,
             handle.url,
-            [{"goto": "/"}, {"expect_text": "Weekly meal planner"}],
+            [{"goto": "/"}, {"expect_text": "Choose this week's meals"}],
         )
         assert code == 0
         with sync_playwright() as p:

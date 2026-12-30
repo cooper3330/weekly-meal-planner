@@ -1,0 +1,14 @@
+{
+  "proves": [{"issue": 234, "criteria": ["AC-6", "AC-13", "AC-32"]}],
+  "mode": "demo",
+  "scenario": "open_week",
+  "viewport": "360x640",
+  "steps": [
+    {"goto": "/"},
+    {"expect_text": "2 meals picked"},
+    {"expect_text": "Average per meal", "shows": "AC-6"},
+    {"expect": {"role": "img", "name": "No photo of Lemon chicken and rice"}, "shows": "AC-32"},
+    {"click": {"text": "Lemon chicken and rice"}},
+    {"expect": {"role": "heading", "name": "Recipe preview"}, "shows": "AC-13"}
+  ]
+}

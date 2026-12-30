@@ -134,8 +134,8 @@ def test_the_real_demo_pages_pass_at_360_by_640(tmp_path: Path) -> None:
     try:
         steps: list[dict[str, Any]] = [
             {"goto": "/"},
-            {"expect_text": "Weekly meal planner"},
-            {"click": {"role": "link", "name": "Your profile"}},
+            {"expect_text": "Choose this week's meals"},
+            {"click": {"role": "link", "name": "Profile"}},
             {"goto": "/profile/edit"},
             {"goto": "/profile/history"},
         ]
