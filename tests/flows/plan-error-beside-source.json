@@ -1,0 +1,13 @@
+{
+  "proves": [{"issue": 234, "criteria": ["AC-41", "AC-42"]}],
+  "mode": "demo",
+  "scenario": "open_week",
+  "viewport": "360x640",
+  "steps": [
+    {"goto": "/plan"},
+    {"fill": {"label": "Lunches limit", "value": "0"}},
+    {"click": {"role": "button", "name": "Change limit for lunches"}, "expect_status": 409},
+    {"expect_text": "You have picked 1 lunches, so the limit can't be lower. Remove some picks, or set the limit to 1 or more.", "shows": "AC-42"},
+    {"expect": {"role": "button", "name": "Picked Lemon chicken and rice"}, "shows": "AC-41"}
+  ]
+}

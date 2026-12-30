@@ -1,11 +1,11 @@
 {
-  "proves": [{"issue": 234, "criteria": ["AC-1"]}],
+  "proves": [{"issue": 234, "criteria": ["AC-1", "AC-41"]}],
   "mode": "demo",
   "scenario": "profile",
   "viewport": "360x640",
   "steps": [
     {"goto": "/plan"},
-    {"expect": {"role": "button", "name": "Generate options"}},
-    {"expect_text": "Generating can take a minute. Stay on this page.", "shows": "AC-1"}
+    {"expect": {"role": "button", "name": "Find meals"}, "shows": "AC-41"},
+    {"expect_text": "Finding meals can take a minute. Stay on this page.", "shows": "AC-1"}
   ]
 }
