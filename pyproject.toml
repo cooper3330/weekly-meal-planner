@@ -9,6 +9,7 @@ dependencies = [
     "jinja2",
     "python-multipart",
     "pydantic",
+    "pillow>=13.0.0",
 ]
 
 [dependency-groups]
