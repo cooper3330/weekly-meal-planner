@@ -3,6 +3,7 @@
 `open_url` is the only thing here that touches the network, and tests always inject a fake.
 """
 
+import http.client
 import json
 import threading
 import time
@@ -155,7 +156,8 @@ class CommonsPhotoSource:
                 return self._fetch(url, limit)
             except PhotoLookupError:
                 raise
-            except (OSError, TimeoutError) as err:  # includes URLError, timeouts, resets
+            except (OSError, TimeoutError, http.client.HTTPException) as err:
+                # URLError, timeouts, resets, and cut or malformed responses
                 raise PhotoLookupError(f"request failed: {type(err).__name__}") from err
             finally:
                 _last_end = self._monotonic()

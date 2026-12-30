@@ -1,3 +1,4 @@
+import http.client
 import json
 import threading
 import time
@@ -19,16 +20,25 @@ PNG_URL = "https://upload.wikimedia.org/wikipedia/commons/thumb/c/cc/Lentil_soup
 IMAGE = b"\x89PNG-fake-image-bytes"
 
 
+class ReadFails:
+    """A body whose read() raises, as a connection cut mid-body does."""
+
+    def __init__(self, error: BaseException) -> None:
+        self.error = error
+
+
 class Reader:
-    def __init__(self, body: bytes) -> None:
+    def __init__(self, body: Any) -> None:
         self.body = body
         self.pos = 0
         self.max_requested = 0
 
     def read(self, n: int = -1) -> bytes:
+        if isinstance(self.body, ReadFails):
+            raise self.body.error
         self.max_requested = max(self.max_requested, n)
         end = len(self.body) if n < 0 else self.pos + n
-        chunk = self.body[self.pos : end]
+        chunk: bytes = self.body[self.pos : end]
         self.pos += len(chunk)
         return chunk
 
@@ -149,6 +159,10 @@ def test_no_result_returns_none(body: bytes) -> None:
         [(404, None, b"")],
         [(200, None, SEARCH), (503, None, b"")],
         [(200, None, TimeoutError("slow"))],
+        [(200, None, http.client.BadStatusLine("junk"))],
+        [(200, None, SEARCH), (200, None, http.client.LineTooLong("status line"))],
+        [(200, None, ReadFails(http.client.IncompleteRead(b"par", 10)))],
+        [(200, None, SEARCH), (200, None, ReadFails(http.client.IncompleteRead(b"par", 10)))],
         [(200, None, ConnectionError("down"))],
         [(200, None, SEARCH), (200, None, TimeoutError("slow"))],
         [(200, None, b"<html>not json</html>")],
@@ -175,6 +189,13 @@ def test_errors_raise(responses: list[tuple[int, str | None, Any]]) -> None:
     source, _, _ = make(responses)
     with pytest.raises(PhotoLookupError):
         source.find("Lentil soup")
+
+
+def test_oversized_search_answer_raises_and_downloads_nothing() -> None:
+    source, opener, _ = make([(200, None, b" " * (src.MAX_SEARCH_BYTES + 1))])
+    with pytest.raises(PhotoLookupError):
+        source.find("Lentil soup")
+    assert len(opener.calls) == 1
 
 
 def _only(thumburl: str) -> bytes:
