@@ -1,7 +1,7 @@
 # ADR 0037: Raise the e2e run budget to 400 screenshots and 60 MB
 - Status: Proposed
 - Date: 2026-12-30
-- Amends: ADR 0030 (change 2, the run budget: "at most 200 screenshots and 30 MB of PNG bytes", and the same numbers in its size and "same limits" statements)
+- Amends: ADR 0030 (change 2, the run budget: "at most 200 screenshots and 30 MB of PNG bytes", the same numbers in its size and "same limits" statements, and the publisher validation bullet "at most 200 of them, and at most 30 MB in total")
 - Builds on: ADR 0028 (the e2e job and evidence bundle), ADR 0029 (the walk)
 
 ## Context
