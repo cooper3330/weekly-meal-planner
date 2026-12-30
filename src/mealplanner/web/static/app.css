@@ -360,10 +360,37 @@ section + section,
   gap: var(--space-3);
 }
 
+/* A pick on the home page: the whole row is the link, its values in cells (AC-13, AC-29). The
+   name takes the room and wraps; the meal type and the Calories sit in cells of their own,
+   right-aligned. 44 px tall at least. */
+.rows > .row {
+  min-height: var(--tap);
+  padding-block: var(--space-2);
+  color: var(--ink);
+  text-decoration: none;
+}
+
+.row-name {
+  flex: 1;
+  min-width: 0;
+  font-weight: 700;
+}
+
+.row-type,
+.row-calories {
+  flex: none;
+  text-align: right;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.row-calories {
+  min-width: 7ch;
+}
+
 /* One divider between rows: a line only between two rows, never around them. */
 .row + .row,
-.item + .item,
-.recipe-item + .recipe-item {
+.item + .item {
   border-top: 1px solid var(--line);
 }
 
@@ -811,23 +838,71 @@ a.row:focus-visible,
   font-weight: 700;
 }
 
-/* Recipes (ADR 0025): one column, every control at least 44 px. */
-.recipe-item {
-  padding: var(--space-4) 0;
-}
-
+/* Recipes (ADR 0025): one column, every control at least 44 px. Each recipe is a .card (the
+   section.recipe-item), so a page of recipes is cards on the ground with space between them. */
 .recipe-item > * + *,
 .recipe > * + * {
   margin-top: var(--space-2);
 }
 
-.recipe .steps,
+.recipe > h3 {
+  margin-top: var(--space-4);
+}
+
+/* Serves, Prep, Cook and Total: four equal cells like the nutrition strip, the value over its
+   small label (the dt comes first in the markup and is shown below). */
+.facts {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: var(--space-2);
+}
+
+.facts div {
+  display: flex;
+  flex-direction: column-reverse;
+  min-width: 0;
+  text-align: right;
+}
+
+.facts dd {
+  margin: 0;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.facts dt {
+  font-size: var(--fs-small);
+  font-weight: 400;
+  color: var(--muted);
+}
+
+/* Ingredients: a plain list, each amount in a right-aligned cell of its own. */
 .recipe .ingredients {
+  list-style: none;
+  padding-left: 0;
+}
+
+.recipe .ingredients li {
+  display: grid;
+  grid-template-columns: 6.5rem minmax(0, 1fr);
+  column-gap: var(--space-3);
+  padding-block: var(--space-1);
+}
+
+.recipe .ingredients .amount {
+  font-weight: 700;
+}
+
+/* Steps are read at arm's length on a phone: body size, roomy lines, space between steps. */
+.recipe .steps {
   padding-left: var(--space-6);
+  font-size: var(--fs-body);
+  line-height: 1.6;
 }
 
 .recipe .steps li {
-  margin-bottom: var(--space-2);
+  margin-bottom: var(--space-3);
+  padding-left: var(--space-1);
 }
 
 button.generate,
@@ -901,6 +976,10 @@ button.show-recipe {
     display: inline;
     color: #000;
     text-decoration: none;
+  }
+
+  .recipe-item.card {
+    padding: 0;
   }
 
   .recipe-item + .recipe-item {

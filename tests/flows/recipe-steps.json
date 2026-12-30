@@ -1,0 +1,13 @@
+{
+  "proves": [{"issue": 234, "criteria": ["AC-1"]}],
+  "mode": "demo",
+  "scenario": "week_with_recipes",
+  "viewport": "360x640",
+  "steps": [
+    {"goto": "/"},
+    {"click": {"role": "link", "name": "Recipes"}},
+    {"click": {"role": "link", "name": "Lemon chicken and rice"}},
+    {"expect": {"role": "heading", "name": "Recipe"}},
+    {"expect_text": "Rinse the rice and cook it in a pot", "shows": "AC-1"}
+  ]
+}

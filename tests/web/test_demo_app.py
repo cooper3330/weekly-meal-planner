@@ -1,3 +1,4 @@
+import json
 import sqlite3
 from datetime import UTC, datetime
 from pathlib import Path
@@ -8,10 +9,12 @@ from fastapi.testclient import TestClient
 
 import mealplanner.app as app_module
 import mealplanner.demo.__main__ as entry
+import mealplanner.demo.build as build_module
 from mealplanner.app import DB_FILENAME
 from mealplanner.demo import DEMO_OWNER, FIXED_NOW, DemoError
 from mealplanner.demo.build import build_demo_app, seed_scenario
 from mealplanner.demo.client import DemoLLMClient
+from mealplanner.llm.fake import FakeLLMClient
 
 HEADERS = {"Tailscale-User-Login": DEMO_OWNER}
 
@@ -184,6 +187,68 @@ def test_open_week_seeding_twice_does_not_duplicate(tmp_path: Path) -> None:
         assert conn.execute("SELECT COUNT(*) FROM slate_options").fetchone()[0] == 4
     finally:
         conn.close()
+
+
+PLANNED_DISHES = [
+    "Lemon chicken and rice",
+    "Tomato pasta with spinach",
+    "Roasted salmon and broccoli",
+]
+
+
+def test_week_with_recipes_scenario(tmp_path: Path) -> None:
+    app = build_demo_app(tmp_path, "week_with_recipes")
+    fake = FakeLLMClient([])  # any model call would fail, and would be recorded
+    app.state.llm_client = fake
+    with TestClient(app, base_url="http://localhost") as client:
+        page = client.get("/recipes", headers=HEADERS)
+        assert page.status_code == 200
+        assert page.text.count('<article class="recipe">') == 3
+        assert "Get recipes" not in page.text  # nothing is missing
+        assert "Pat the chicken dry" in page.text
+        assert "Boil the pasta" in page.text
+        assert "Heat the oven" in page.text
+        assert '<a class="button primary" href="/plan">Back to this week' in page.text
+        for dish in PLANNED_DISHES:
+            assert dish in page.text
+    assert fake.calls == []
+
+
+def test_week_with_recipes_seeding_twice_does_not_duplicate(tmp_path: Path) -> None:
+    build_demo_app(tmp_path, "week_with_recipes")
+    seed_scenario(tmp_path / DB_FILENAME, "week_with_recipes")
+    conn = sqlite3.connect(tmp_path / DB_FILENAME)
+    try:
+        assert conn.execute("SELECT COUNT(*) FROM recipes").fetchone()[0] == 3
+        assert conn.execute("SELECT COUNT(*) FROM slates").fetchone()[0] == 1
+    finally:
+        conn.close()
+
+
+def test_recipe_for_an_unknown_dish_raises(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    scenario = json.loads((build_module.SCENARIOS_DIR / "week_with_recipes.json").read_text())
+    scenario["recipes"]["Dish that is not planned"] = scenario["recipes"].pop(
+        "Lemon chicken and rice"
+    )
+    folder = tmp_path / "scenarios"
+    folder.mkdir()
+    (folder / "bad_recipes.json").write_text(json.dumps(scenario))
+    monkeypatch.setattr(build_module, "SCENARIOS_DIR", folder)
+    with pytest.raises(DemoError, match="Dish that is not planned"):
+        build_demo_app(tmp_path / "data", "bad_recipes")
+
+
+def test_recipe_that_fails_its_checks_raises(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    scenario = json.loads((build_module.SCENARIOS_DIR / "week_with_recipes.json").read_text())
+    scenario["recipes"]["Lemon chicken and rice"]["steps"][0]["text"] = "Use 200 g of rice."
+    folder = tmp_path / "scenarios"
+    folder.mkdir()
+    (folder / "bad_recipes.json").write_text(json.dumps(scenario))
+    monkeypatch.setattr(build_module, "SCENARIOS_DIR", folder)
+    with pytest.raises(DemoError, match="Lemon chicken and rice"):
+        build_demo_app(tmp_path / "data", "bad_recipes")
 
 
 def test_confirm_false_is_honoured_and_default_is_true(tmp_path: Path) -> None:

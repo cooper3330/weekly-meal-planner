@@ -117,15 +117,15 @@ def test_a_renamed_link_fails_at_that_step_and_lists_what_the_page_offered(
     assert "FAIL feature profile" in err
     assert "feature profile: step 2 (click) failed" in err
     assert "link named 'Profil'" in err
-    assert "link: Your profile" in err  # what the page really offered
+    assert "link: Profile" in err  # what the page really offered (the tab)
     assert [line for line in err.splitlines() if line.strip()][-1] == (
         "Reproduce: make e2e FEATURE=profile"
     )
     summary = json.loads((tmp_path / "out" / "summary.json").read_text())
     step = summary["walk"][0]["steps"][1]
-    assert {"role": "link", "name": "Your profile"} in step["offered"]
+    assert {"role": "link", "name": "Profile"} in step["offered"]
     assert len(step["offered"]) <= 30
-    assert "link: Your profile" in (tmp_path / "out" / "summary.md").read_text()
+    assert "link: Profile" in (tmp_path / "out" / "summary.md").read_text()
     _nothing_left(api, scratch)
 
 

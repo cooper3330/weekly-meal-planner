@@ -6,7 +6,7 @@
       "routes": ["GET /"],
       "scenario": "empty",
       "reach": [{"goto": "/"}],
-      "landmarks": [{"role": "heading", "name": "Weekly meal planner"}],
+      "landmarks": [{"role": "heading", "name": "This week"}],
       "actions": [],
       "implements": [],
       "flows": [],
@@ -19,7 +19,7 @@
       "scenario": "profile",
       "reach": [
         {"goto": "/"},
-        {"click": {"role": "link", "name": "Your profile"}}
+        {"click": {"role": "link", "name": "Profile"}}
       ],
       "landmarks": [{"role": "heading", "name": "Your profile"}],
       "actions": [],

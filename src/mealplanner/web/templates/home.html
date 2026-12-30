@@ -1,9 +1,34 @@
 {% extends "base.html" %}
 {% set tab = "week" %}
+{% block title %}This week{% endblock %}
 {% block content %}
 {% from "_title.html" import title_block %}
-{{ title_block("Weekly meal planner") }}
-<p>Your plan for the week will appear here.</p>
-<p><a class="button primary" href="/plan">This week's options</a></p>
-<p><a class="button text" href="/profile">Your profile</a></p>
+{% from "_strip.html" import strip %}
+{{ title_block("This week", week_start|week) }}
+<div class="card-media tile-{{ tile }}">{% with card={"name": tile_name} %}{% include "_plate.html" %}{% endwith %}</div>
+{% if not has_profile %}
+<p>Set up your profile first, so the options fit your needs.</p>
+{% elif not has_slate %}
+<p>No options for this week yet.</p>
+{% else %}
+<section class="card" aria-labelledby="week-count">
+  <h2 id="week-count"><span data-summary="count">{{ count }}</span> meal{% if count != 1 %}s{% endif %} picked</h2>
+  {% if average %}
+  <h3>Average per meal</h3>
+  {{ strip(average, "totals", "summary", "average") }}
+  {% endif %}
+</section>
+{% endif %}
+<p><a class="button primary" href="/plan">Choose this week's meals</a></p>
+{% if picks %}
+<div class="rows">
+  {% for pick in picks %}
+  {% if pick.available %}
+  <a class="row" href="{% if confirmed %}/recipes/{{ pick.id }}{% else %}/plan/options/{{ pick.id }}/recipe{% endif %}"><span class="row-name">{{ pick.name }}</span><span class="row-type">{{ pick.meal_type }}</span><span class="row-calories">{{ pick.nutrition.kcal|calories }} Calories</span></a>
+  {% else %}
+  <a class="row" href="/plan#option-{{ pick.id }}"><span class="row-name">No longer fits your profile<span class="visually-hidden"> unavailable option {{ pick.id }}</span></span><span class="row-type">{{ pick.meal_type }}</span></a>
+  {% endif %}
+  {% endfor %}
+</div>
+{% endif %}
 {% endblock %}

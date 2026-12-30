@@ -260,6 +260,9 @@ def test_existing_flow_file_is_accepted(
     (tmp_path / "ok.json").write_text("{}", encoding="utf-8")
     listed_flows = (
         "home",
+        "home-week",
+        "recipes-cards",
+        "recipe-steps",
         "tab-bar",
         "wired-slate",
         "plan-cards",

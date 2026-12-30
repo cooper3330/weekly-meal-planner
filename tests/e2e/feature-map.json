@@ -7,25 +7,25 @@
     {
       "name": "home",
       "routes": ["GET /"],
-      "scenario": "empty",
+      "scenario": "open_week",
       "reach": [{"goto": "/"}],
       "landmarks": [
-        {"role": "heading", "name": "Weekly meal planner"},
-        {"role": "link", "name": "Your profile"}
+        {"role": "heading", "name": "This week"},
+        {"role": "link", "name": "Choose this week's meals"}
       ],
       "actions": [
-        {"control": {"role": "link", "name": "This week's options"}, "result": "the plan page"},
-        {"control": {"role": "link", "name": "Your profile"}, "result": "the profile page"},
+        {"control": {"role": "link", "name": "Choose this week's meals"}, "result": "the plan page"},
+        {"control": {"text": "Lemon chicken and rice"}, "result": "that pick's recipe preview, since the week is open (a confirmed week opens its recipe)"},
         {"control": {"role": "link", "name": "This week"}, "result": "the home page (tab bar)"},
         {"control": {"role": "link", "name": "Groceries"}, "result": "the grocery page (tab bar)"},
         {"control": {"role": "link", "name": "Recipes"}, "result": "the recipes page (tab bar)"},
         {"control": {"role": "link", "name": "Profile"}, "result": "the profile page (tab bar)"}
       ],
       "implements": [],
-      "flows": ["home", "tab-bar", "frame-edges", "font-and-icons"],
+      "flows": ["home", "home-week", "tab-bar", "frame-edges", "font-and-icons"],
       "sources": [
         "src/mealplanner/web/templates/home.html",
-        "src/mealplanner/web/routes.py"
+        "src/mealplanner/web/home.py"
       ],
       "phone_notes": ""
     },
@@ -46,7 +46,7 @@
       "scenario": "profile",
       "reach": [
         {"goto": "/"},
-        {"click": {"role": "link", "name": "This week's options"}}
+        {"click": {"role": "link", "name": "Choose this week's meals"}}
       ],
       "landmarks": [
         {"role": "heading", "name": "This week's options"},
@@ -112,25 +112,26 @@
     {
       "name": "recipes",
       "routes": ["GET /recipes", "POST /recipes/generate", "POST /recipes/{option_id}/regenerate"],
-      "scenario": "confirmed_week",
+      "scenario": "week_with_recipes",
       "reach": [
         {"goto": "/"},
-        {"click": {"role": "link", "name": "This week's options"}},
-        {"click": {"role": "link", "name": "This week's recipes"}}
+        {"click": {"role": "link", "name": "Recipes"}}
       ],
       "landmarks": [
         {"role": "heading", "name": "Recipes"},
-        {"role": "button", "name": "Get recipes"}
+        {"role": "heading", "name": "Lemon chicken and rice"},
+        {"role": "heading", "name": "Steps"}
       ],
       "actions": [
-        {"control": {"role": "button", "name": "Get recipes"}, "result": "a recipe is written for every planned meal and the page shows them, or it is shown again with a plain error message per failed meal"},
+        {"control": {"role": "button", "name": "Make a new recipe Lemon chicken and rice"}, "result": "the recipe is written again and its page is shown, or the page is shown again with the problem and what to do beside the recipe, and the old recipe kept"},
+        {"control": {"role": "link", "name": "Back to this week's plan"}, "result": "the confirmed plan"},
         {"control": {"role": "link", "name": "This week"}, "result": "the home page (tab bar)"},
         {"control": {"role": "link", "name": "Groceries"}, "result": "the grocery page (tab bar)"},
         {"control": {"role": "link", "name": "Recipes"}, "result": "the recipes page (tab bar)"},
         {"control": {"role": "link", "name": "Profile"}, "result": "the profile page (tab bar)"}
       ],
       "implements": [{"issue": 10, "criteria": ["AC-1", "AC-4", "AC-5", "AC-6", "AC-7"]}],
-      "flows": [],
+      "flows": ["recipes-cards"],
       "sources": [
         "src/mealplanner/web/templates/recipes.html",
         "src/mealplanner/web/templates/_recipe.html",
@@ -141,18 +142,20 @@
     {
       "name": "recipe",
       "routes": ["GET /recipes/{option_id}"],
-      "scenario": "confirmed_week",
+      "scenario": "week_with_recipes",
       "reach": [
         {"goto": "/"},
-        {"click": {"role": "link", "name": "This week's options"}},
-        {"click": {"role": "link", "name": "This week's recipes"}},
+        {"click": {"role": "link", "name": "Recipes"}},
         {"click": {"role": "link", "name": "Lemon chicken and rice"}}
       ],
       "landmarks": [
         {"role": "heading", "name": "Recipe"},
+        {"role": "heading", "name": "Lemon chicken and rice"},
+        {"role": "heading", "name": "Steps"},
         {"role": "link", "name": "All recipes"}
       ],
       "actions": [
+        {"control": {"role": "button", "name": "Make a new recipe Lemon chicken and rice"}, "result": "the recipe is written again and shown, or the page is shown again with the problem and what to do beside the recipe, and the old recipe kept"},
         {"control": {"role": "link", "name": "All recipes"}, "result": "the week's recipes"},
         {"control": {"role": "link", "name": "This week"}, "result": "the home page (tab bar)"},
         {"control": {"role": "link", "name": "Groceries"}, "result": "the grocery page (tab bar)"},
@@ -160,7 +163,7 @@
         {"control": {"role": "link", "name": "Profile"}, "result": "the profile page (tab bar)"}
       ],
       "implements": [{"issue": 10, "criteria": ["AC-1", "AC-6"]}],
-      "flows": [],
+      "flows": ["recipe-steps"],
       "sources": [
         "src/mealplanner/web/templates/recipe.html",
         "src/mealplanner/web/templates/_recipe.html",
@@ -174,7 +177,7 @@
       "scenario": "profile",
       "reach": [
         {"goto": "/"},
-        {"click": {"role": "link", "name": "Your profile"}}
+        {"click": {"role": "link", "name": "Profile"}}
       ],
       "landmarks": [
         {"role": "heading", "name": "Your profile"},
@@ -203,7 +206,7 @@
       "scenario": "profile",
       "reach": [
         {"goto": "/"},
-        {"click": {"role": "link", "name": "Your profile"}},
+        {"click": {"role": "link", "name": "Profile"}},
         {"click": {"role": "link", "name": "Edit"}}
       ],
       "landmarks": [
@@ -233,7 +236,7 @@
       "scenario": "profile",
       "reach": [
         {"goto": "/"},
-        {"click": {"role": "link", "name": "Your profile"}},
+        {"click": {"role": "link", "name": "Profile"}},
         {"click": {"role": "link", "name": "History"}}
       ],
       "landmarks": [
@@ -262,7 +265,7 @@
       "scenario": "profile",
       "reach": [
         {"goto": "/"},
-        {"click": {"role": "link", "name": "Your profile"}},
+        {"click": {"role": "link", "name": "Profile"}},
         {"click": {"role": "link", "name": "History"}},
         {"click": {"role": "link", "name": "Version 1"}}
       ],

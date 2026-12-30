@@ -1,0 +1,12 @@
+{
+  "proves": [{"issue": 234, "criteria": ["AC-1"]}],
+  "mode": "demo",
+  "scenario": "week_with_recipes",
+  "viewport": "360x640",
+  "steps": [
+    {"goto": "/"},
+    {"click": {"role": "link", "name": "Recipes"}},
+    {"expect": {"role": "heading", "name": "Recipes"}},
+    {"expect_text": "Lemon chicken and rice", "shows": "AC-1"}
+  ]
+}

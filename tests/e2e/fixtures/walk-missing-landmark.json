@@ -7,7 +7,7 @@
       "scenario": "empty",
       "reach": [{"goto": "/"}],
       "landmarks": [
-        {"role": "heading", "name": "Weekly meal planner"},
+        {"role": "heading", "name": "This week"},
         {"role": "button", "name": "Plan my week"}
       ],
       "actions": [],

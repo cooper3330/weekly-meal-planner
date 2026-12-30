@@ -24,7 +24,16 @@ from tests.web.test_plan_selection import (
     option_ids,
     pick,
 )
-from tests.web.test_recipes import CSS, JUNK, calls, li_texts, set_llm, steps_payload, text
+from tests.web.test_recipes import (
+    CSS,
+    JUNK,
+    calls,
+    li_texts,
+    nutrients,
+    set_llm,
+    steps_payload,
+    text,
+)
 
 WEEK = week_start_for(THURSDAY.astimezone().date())
 NO_LONGER = "This option no longer fits your profile"  # the card on /plan
@@ -113,7 +122,8 @@ def test_preview_flow(make: Make, tmp_path: Path) -> None:
     assert meal.draft.name in flat
     assert "Serves 2" in flat
     cook = meal.draft.cook_minutes
-    assert f"Prep 10 min, Cook {cook - 10} min, Total {cook} min" in flat
+    # AC-29: the times sit in cells of their own, with no comma between them.
+    assert f"Prep 10 min Cook {cook - 10} min Total {cook} min" in flat
     assert len(li_texts(page.text, "ingredients")) == len(meal.draft.ingredients)
     assert li_texts(page.text, "steps") == [
         "Get everything ready.",
@@ -312,6 +322,36 @@ def test_page_mobile_baseline(make: Make, tmp_path: Path) -> None:
         assert "http://" not in body
         assert "https://" not in body
         assert 'name="viewport"' in body
+
+
+def test_preview_strip_equals_card(make: Make, tmp_path: Path) -> None:
+    client, oid = previewed(make, tmp_path)
+    card = next(c for c in cards(client.get("/plan").text) if f'id="option-{oid}"' in c)
+    page = client.get(f"/plan/options/{oid}/recipe").text
+    strip = re.search(r'<article class="recipe">.*?</article>', page, re.S)
+    assert strip
+    assert nutrients(strip[0]) == nutrients(card)
+    assert '<dl class="strip">' in strip[0]
+
+
+def test_preview_is_a_page_not_a_modal(make: Make, tmp_path: Path) -> None:
+    client, oid = previewed(make, tmp_path)
+    pages = [
+        client.get(f"/plan/options/{oid}/recipe").text,
+        client.get(f"/plan/options/{option_ids(tmp_path, 'dinner')[0]}/recipe").text,
+        client.get("/plan").text,
+    ]
+    for body in pages:
+        assert "<dialog" not in body
+        assert 'role="dialog"' not in body
+        assert "aria-modal" not in body
+
+
+def test_preview_says_its_back_link_once(make: Make, tmp_path: Path) -> None:
+    client, oid = previewed(make, tmp_path)
+    other = option_ids(tmp_path, "dinner")[0]
+    for url in (f"/plan/options/{oid}/recipe", f"/plan/options/{other}/recipe"):
+        assert client.get(url).text.count("Back to this week's options") == 1, url
 
 
 def test_offline(make: Make, tmp_path: Path) -> None:

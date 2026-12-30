@@ -1,10 +1,11 @@
 {
-  "proves": [{"issue": 99, "criteria": ["AC-4"]}],
+  "proves": [{"issue": 99, "criteria": ["AC-4"]}, {"issue": 234, "criteria": ["AC-6"]}],
   "mode": "demo",
   "scenario": "empty",
   "steps": [
     {"goto": "/"},
-    {"expect_text": "Weekly meal planner"},
-    {"expect_text": "Your plan for the week will appear here."}
+    {"expect": {"role": "heading", "name": "This week"}},
+    {"expect_text": "Set up your profile first, so the options fit your needs."},
+    {"expect": {"role": "link", "name": "Choose this week's meals"}, "shows": "AC-6"}
   ]
 }

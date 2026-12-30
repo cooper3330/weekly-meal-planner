@@ -21,6 +21,7 @@ from mealplanner.profile.models import DEFAULT_PROFILE
 from mealplanner.profile.store import save_profile
 from mealplanner.web import format as fmt
 from mealplanner.web import messages
+from mealplanner.web.routes import templates
 from tests.web.plan_support import CAT, OWNER, ROOT, db, plain_batch, shown, without_tabbar
 from tests.web.test_plan_selection import DAY_NAMES, FORBIDDEN
 
@@ -142,7 +143,11 @@ def calls(client: TestClient) -> int:
 def li_texts(html: str, css_class: str) -> list[str]:
     block = re.search(rf'<(?:ul|ol) class="{css_class}">(.*?)</(?:ul|ol)>', html, re.S)
     assert block, css_class
-    return [re.sub(r"\s+", " ", t).strip() for t in re.findall(r"<li>(.*?)</li>", block[1], re.S)]
+    # Each amount sits in a span of its own (AC-29), so the cell's tags go and its words stay.
+    return [
+        re.sub(r"\s+", " ", re.sub(r"<[^>]+>", "", t)).strip()
+        for t in re.findall(r"<li>(.*?)</li>", block[1], re.S)
+    ]
 
 
 def nutrients(html: str) -> dict[str, str]:
@@ -590,3 +595,136 @@ def test_offline(make: Make, tmp_path: Path) -> None:
     set_llm(client, [steps_payload(meal, "echo")])
     assert client.post(f"/recipes/{meal.option_id}/regenerate").status_code == 200
     assert "echo style" in client.get("/recipes").text
+
+
+# --- the card style (#240 Part B: AC-29, AC-36, AC-41, AC-45) ---------------------------
+
+
+def recipe_blocks(body: str) -> list[str]:
+    """Each ``<article class="recipe">`` of a page, as html."""
+    return re.findall(r'<article class="recipe">.*?</article>', body, re.S)
+
+
+def test_recipe_strip_equals_card(make: Make, tmp_path: Path) -> None:
+    client = make()
+    open_plan = client.get("/plan").text
+    pick_confirm(client, tmp_path, MEAL_1, MEAL_3)
+    meals = planned(tmp_path)
+    set_llm(client, [steps_payload(m, MARKERS[i]) for i, m in enumerate(meals)])
+    generate(client)
+    for meal in meals:
+        card = re.search(rf'id="option-{meal.option_id}".*?</article>', open_plan, re.S)
+        assert card
+        want = nutrients(card[0])
+        assert set(want) == {"kcal", "protein", "carbs", "fat"}
+        one = recipe_blocks(client.get(f"/recipes/{meal.option_id}").text)
+        assert [nutrients(b) for b in one] == [want]
+        listed = [b for b in recipe_blocks(client.get("/recipes").text) if meal.draft.name in b]
+        assert [nutrients(b) for b in listed] == [want]
+        assert '<dl class="strip">' in one[0]
+        assert "<dt>Calories</dt>" in one[0]
+
+
+def test_recipe_steps_are_ordered_list(make: Make, tmp_path: Path) -> None:
+    client = ready(make, tmp_path, MEAL_3)
+    generate(client)
+    meal = planned(tmp_path)[0]
+    body = client.get(f"/recipes/{meal.option_id}").text
+    assert body.count("<ol") == 1
+    assert li_texts(body, "steps") == [
+        "Get everything ready.",
+        "Cook it gently, alpha style, then serve.",
+    ]
+    assert client.get("/recipes").text.count("<ol") == 1
+
+
+def sample_recipe(**changes: Any) -> dict[str, Any]:
+    recipe: dict[str, Any] = {
+        "title": "Soup",
+        "description": "Warm soup.",
+        "servings": 2,
+        "prep_minutes": 10,
+        "cook_minutes": 20,
+        "total_minutes": 30,
+        "ingredients": [{"quantity": 1.5, "unit": "cup", "name": "Stock"}],
+        "steps": ["Heat.", "Serve."],
+        "nutrition": {"kcal": 400.4, "protein": 20.0, "carbs": 30.0, "fat": 10.0},
+    }
+    recipe.update(changes)
+    return recipe
+
+
+def render_recipe(**changes: Any) -> str:
+    return str(templates.env.get_template("_recipe.html").render(recipe=sample_recipe(**changes)))
+
+
+def test_recipe_with_one_step_is_still_an_ordered_list() -> None:
+    page = render_recipe(steps=["Eat."])
+    assert page.count("<ol") == 1
+    assert li_texts(page, "steps") == ["Eat."]
+
+
+def meta_cells(page: str) -> list[tuple[str, str]]:
+    facts = re.search(r'<dl class="facts">(.*?)</dl>', page, re.S)
+    assert facts
+    return [
+        (m[1], m[2].strip())
+        for m in re.finditer(r"<div><dt>(\w+)</dt><dd>(.*?)</dd></div>", facts[1], re.S)
+    ]
+
+
+def test_recipe_meta_cells(make: Make, tmp_path: Path) -> None:
+    client = ready(make, tmp_path, MEAL_3)
+    generate(client)
+    meal = planned(tmp_path)[0]
+    body = client.get(f"/recipes/{meal.option_id}").text
+    assert meta_cells(body) == [
+        ("Serves", "2"),
+        ("Prep", "10 min"),
+        ("Cook", "20 min"),
+        ("Total", "30 min"),
+    ]
+    facts = re.search(r'<dl class="facts">.*?</dl>', body, re.S)
+    assert facts
+    assert not re.search(r"[,·•|/]", text(facts[0]))
+
+
+def test_recipe_meta_zero_prep_and_stored_total() -> None:
+    assert ("Prep", "0 min") in meta_cells(render_recipe(prep_minutes=0, cook_minutes=30))
+    assert meta_cells(render_recipe(total_minutes=45))[3] == ("Total", "45 min")  # as stored
+
+
+def test_recipe_ingredient_amounts_sit_in_cells() -> None:
+    page = render_recipe()
+    assert '<li><span class="amount">1.5 cup</span> Stock</li>' in page
+    assert '<ul class="ingredients">' in page
+
+
+def test_recipes_print_rules_kept() -> None:
+    css = CSS.read_text()
+    printed = css[css.index("@media print") :]
+    assert "break-before: page" in printed
+    assert ".tabbar" in printed
+    assert "background: #fff" in printed
+    assert "color: #000" in printed
+    assert ".recipe-item.card" in printed  # the card draws no padding on paper
+
+
+def test_confirmed_plan_cards_have_no_actions(make: Make, tmp_path: Path) -> None:
+    client = make()
+    pick_confirm(client, tmp_path, MEAL_1, MEAL_3)
+    body = client.get("/plan").text
+    assert body.count('<article class="option') == 2
+    for word in ("Pick", "Picked", "Remove pick", "Replace", "Show recipe"):
+        assert not re.search(rf"<button[^>]*>[^<]*{word}\b", body), word
+    links = re.findall(r'<a class="button (primary|tonal)" href="([^"]*)">([^<]*)</a>', body)
+    assert links == [
+        ("primary", "/grocery", "Grocery list"),
+        ("tonal", "/recipes", "This week's recipes"),
+    ]
+
+
+def test_recipes_open_week_state_is_a_card(make: Make) -> None:
+    body = make().get("/recipes").text
+    assert '<div class="card">' in body
+    assert OPEN_MSG in text(body)
