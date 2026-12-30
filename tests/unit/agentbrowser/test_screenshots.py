@@ -13,6 +13,7 @@ import pytest
 from agentbrowser import driver, evidence
 from agentbrowser.evidence import Budget, FlowResult
 from agentbrowser.flow import Flow
+from tests.e2e import publisher_rules
 
 PNG_HEAD = bytes.fromhex("89504e470d0a1a0a")
 LIMIT = 1_048_576
@@ -135,6 +136,13 @@ def test_the_limits_are_module_constants() -> None:
     assert evidence.MAX_SCREENSHOTS == 400
     assert evidence.MAX_TOTAL_BYTES == 62_914_560
     assert evidence.RUN_SECONDS == 600
+
+
+def test_the_runner_limits_equal_the_publishers_copy() -> None:
+    # ADR 0030 and ADR 0037: the two copies of the numbers must stay equal.
+    assert evidence.MAX_SCREENSHOTS == publisher_rules.MAX_PNGS
+    assert evidence.MAX_TOTAL_BYTES == publisher_rules.MAX_TOTAL_BYTES
+    assert evidence.MAX_SCREENSHOT_BYTES == publisher_rules.MAX_PNG_BYTES
 
 
 # --- names -------------------------------------------------------------------------------

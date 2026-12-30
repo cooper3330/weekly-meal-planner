@@ -11,7 +11,7 @@ Issue #280, part of the UI redesign epic #234. ADR 0030 caps one e2e run at 200 
 1. The run's limits become 400 screenshots and 60 MB (62,914,560 bytes) of PNG bytes, flows, `final-full.png` and the walk together. Raising only the count would stop at about 238 screenshots on the 30 MB limit, so both change, in the same ratio.
 2. The reasoning for the numbers: the estimate for the remaining tasks is about 310 screenshots in all, so 400 leaves a margin of about a quarter and the cap should not need raising again for this epic. The byte limit keeps room for 400 at an average of 150 KB.
 3. Unchanged: at most 1 MB per screenshot, the 10-minute run limit (a full run takes under two minutes), the name patterns, the cut-off behaviour and its message, and the rule that the publisher checks the same numbers as the runner.
-4. The numbers live in `src/agentbrowser/evidence.py` (`MAX_SCREENSHOTS`, `MAX_TOTAL_BYTES`) and in the publisher's copy (`tests/e2e/publisher_rules.py`); the existing test keeps the two equal. ADR 0030's statements of the limits now say 400 and 60 MB, and point here.
+4. The numbers live in `src/agentbrowser/evidence.py` (`MAX_SCREENSHOTS`, `MAX_TOTAL_BYTES`) and in the publisher's copy (`tests/e2e/publisher_rules.py`); `test_the_runner_limits_equal_the_publishers_copy` in `tests/unit/agentbrowser/test_screenshots.py` keeps the two equal. ADR 0030's statements of the limits now say 400 and 60 MB, and point here.
 
 ## Consequences
 - Evidence for one pull request can be up to 60 MB on its `evidence/pr-<N>` branch (ADR 0030), published on the pull request and deleted 14 days after it closes. A typical run stays near 30 to 45 MB.
