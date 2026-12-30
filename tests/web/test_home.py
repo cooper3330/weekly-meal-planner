@@ -156,6 +156,22 @@ def test_home_with_picks(make: Make, tmp_path: Path) -> None:
     assert primaries(main_of(home)) == [("/plan", CHOOSE)]
 
 
+def pickbar_count(plan_html: str) -> str:
+    found = re.search(r'data-pickbar="count">(\d+)<', plan_html)
+    assert found
+    return found[1]
+
+
+def test_home_count_equals_plan_count(make: Make, tmp_path: Path) -> None:
+    client = make()
+    pick_two(client, tmp_path)
+    home = text(client.get("/").text)
+    assert f"{pickbar_count(client.get('/plan').text)} meals picked" in home
+    hit_exclusion(tmp_path)
+    home = text(client.get("/").text)
+    assert f"{pickbar_count(client.get('/plan').text)} meals picked" in home
+
+
 def test_home_one_pick_reads_in_the_singular(make: Make, tmp_path: Path) -> None:
     client = make()
     assert pick(client, option_ids(tmp_path, "lunch")[0]).status_code == 303
@@ -243,7 +259,8 @@ def test_home_unavailable_pick_row(make: Make, tmp_path: Path) -> None:
         assert not re.search(r"\d+ Calories", text(inner))
     names = [text(i) for _, i in found]
     assert len(set(names)) == 2  # two unavailable rows still have two distinct names
-    assert "2 meals picked" in text(body)  # every row is counted
+    assert "0 meals picked" in text(body)  # the count is /plan's: only picks that still fit
+    assert pickbar_count(client.get("/plan").text) == "0"
     assert "Average per meal" not in body  # nothing that fits is left to average
 
 

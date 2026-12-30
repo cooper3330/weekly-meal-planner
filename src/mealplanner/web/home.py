@@ -59,7 +59,7 @@ async def home(
             )
         context["confirmed"] = view.confirmed
         context["picks"] = picks
-        context["count"] = len(picks)  # every row listed, including one that no longer fits
+        context["count"] = view.summary.count  # as /plan: only the picks that still fit
         if view.summary.count:  # the average is of the picks that still fit
             context["average"] = _nutrition(view.summary.average)
         # The one image is the first pick that still fits; with none it is the plain tile.
