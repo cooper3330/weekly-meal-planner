@@ -3,30 +3,30 @@
 {% block title %}Grocery list{% endblock %}
 {% block content %}
 {% import "_icons.html" as icons -%}
-<h1>Grocery list</h1>
+{% from "_title.html" import title_block %}
+{{ title_block("Grocery list", week_label if state != "no_profile" else None) }}
 {% if state == "no_profile" %}
 <div class="card">
 <p>Set up your profile first, so the plan fits your needs.</p>
-<p><a class="button" href="/profile">Go to your profile</a></p>
+<p><a class="button primary" href="/profile">Go to your profile</a></p>
 </div>
 {% else %}
-<p class="week">{{ week_label }}</p>
 {% if state == "open" %}
 <div class="card">
 <p>Confirm your week's meals to get a grocery list.</p>
-<p><a class="button" href="/plan">Go to this week's plan</a></p>
+<p><a class="button primary" href="/plan">Go to this week's plan</a></p>
 </div>
 {% elif state == "unavailable" %}
 <div class="card">
 <div class="error-summary" role="alert">
   <p>A meal in this week's plan no longer fits your profile. Reopen the week to change it.</p>
 </div>
-<p><a class="button" href="/plan">Go to this week's plan</a></p>
+<p><a class="button primary" href="/plan">Go to this week's plan</a></p>
 </div>
 {% elif state == "no_meals" %}
 <div class="card">
 <p>No meals planned this week.</p>
-<p><a class="button" href="/plan">Back to this week's plan</a></p>
+<p><a class="button primary" href="/plan">Back to this week's plan</a></p>
 </div>
 {% else %}
 <p class="hint no-print">Use your browser's Print or Share to print or save this list.</p>
@@ -51,7 +51,7 @@
   </ul>
 </section>
 {% endfor %}
-<p class="no-print"><a href="/plan">Back to this week's plan</a></p>
+<p class="no-print"><a class="button primary" href="/plan">Back to this week's plan</a></p>
 {% endif %}
 {% endif %}
 {% endblock %}

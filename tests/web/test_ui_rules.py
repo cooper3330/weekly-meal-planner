@@ -347,7 +347,7 @@ def test_visible_text_stays_short(site: dict[str, str]) -> None:
     """The dish is in a visually hidden span, so the visible label stays "Pick"."""
     body = site["/plan (open)"]
     assert re.search(
-        r'<button[^>]*class="button pick"[^>]*>(?:<svg.*?</svg>)?Pick'
+        r'<button[^>]*class="button tonal pick"[^>]*>(?:<svg.*?</svg>)?Pick'
         r'<span class="visually-hidden">',
         body,
         re.S,
@@ -357,7 +357,7 @@ def test_visible_text_stays_short(site: dict[str, str]) -> None:
 def test_picked_button_text_and_icon(site: dict[str, str]) -> None:
     """The state is carried by the button (text and icon), not by a separate label."""
     body = site["/plan (picked)"]
-    buttons = re.findall(r'<button[^>]*class="button unpick"[^>]*>(.*?)</button>', body, re.S)
+    buttons = re.findall(r'<button[^>]*class="button tonal unpick"[^>]*>(.*?)</button>', body, re.S)
     assert len(buttons) == 3
     for button in buttons:
         assert re.match(r"<svg.*?</svg>Picked<span", button, re.S)

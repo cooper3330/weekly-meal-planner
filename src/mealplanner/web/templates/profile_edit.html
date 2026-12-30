@@ -12,7 +12,8 @@
 {% endfor %}
 {% endmacro %}
 {% block content %}
-<h1>{% block heading %}Edit your profile{% endblock %}</h1>
+{% from "_title.html" import title_block %}
+{{ title_block("Edit your profile") }}
 {% if errors %}
 <div class="card error-summary" role="alert">
   <p><strong>Please fix the errors below. Nothing was saved.</strong></p>
@@ -61,7 +62,7 @@
     {{ error("preferences") }}
   </div>
   {{ error("form") }}
-  <p class="actions"><button type="submit">Save profile</button></p>
+  <p class="actions"><button type="submit" class="button primary">Save profile</button></p>
 </form>
-<p class="actions"><a class="button secondary" href="/profile">Cancel</a></p>
+<p class="actions"><a class="button tonal" href="/profile">Cancel</a></p>
 {% endblock %}

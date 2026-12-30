@@ -152,7 +152,7 @@ def test_pick_full_409(make: Make, tmp_path: Path) -> None:
     assert "You have picked 5 of 5 lunches" in r.text
     page = client.get("/plan").text
     card = next(c for c in cards(page) if f'id="option-{lunch[5]}"' in c)
-    assert re.search(r'<button type="submit" class="button pick" disabled>', card)
+    assert re.search(r'<button type="submit" class="button tonal pick" disabled>', card)
     dinner_card = next(
         c for c in cards(page) if f'id="option-{option_ids(tmp_path, "dinner")[0]}"' in c
     )

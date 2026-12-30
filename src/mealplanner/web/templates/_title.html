@@ -1,0 +1,5 @@
+{#- The title block every page opens `main` with: the h1, then an optional one-line sub. -#}
+{% macro title_block(title, sub=None) -%}
+<h1>{{ title }}</h1>
+{% if sub %}<p class="sub">{{ sub }}</p>{% endif %}
+{%- endmacro %}

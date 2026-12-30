@@ -1,8 +1,9 @@
 {% extends "base.html" %}
 {% set tab = "week" %}
 {% block content %}
-<h1>Weekly meal planner</h1>
+{% from "_title.html" import title_block %}
+{{ title_block("Weekly meal planner") }}
 <p>Your plan for the week will appear here.</p>
-<p><a href="/plan">This week's options</a></p>
-<p><a href="/profile">Your profile</a></p>
+<p><a class="button primary" href="/plan">This week's options</a></p>
+<p><a class="button text" href="/profile">Your profile</a></p>
 {% endblock %}

@@ -22,21 +22,21 @@
   <div class="actions">
     {% if card.picked %}
     <form method="post" action="/plan/options/{{ card.id }}/unpick">
-      <button type="submit" class="button unpick" aria-pressed="true">{{ icons.check() }}Picked<span class="visually-hidden"> {{ card.name }}</span></button>
+      <button type="submit" class="button tonal unpick" aria-pressed="true">{{ icons.check() }}Picked<span class="visually-hidden"> {{ card.name }}</span></button>
     </form>
     {% else %}
     <form method="post" action="/plan/options/{{ card.id }}/pick">
-      <button type="submit" class="button pick"{% if card.full %} disabled{% endif %}>{{ icons.plus() }}Pick<span class="visually-hidden"> {{ card.name }}</span></button>
+      <button type="submit" class="button tonal pick"{% if card.full %} disabled{% endif %}>{{ icons.plus() }}Pick<span class="visually-hidden"> {{ card.name }}</span></button>
       {% if card.full %}<span class="hint">You have picked all you can. Unpick one to change.</span>{% endif %}
     </form>
     {% endif %}
     <form method="post" action="/plan/options/{{ card.id }}/recipe">
-      <button type="submit" class="show-recipe">Show recipe<span class="visually-hidden"> {{ card.name }}</span></button>
+      <button type="submit" class="button tonal show-recipe">Show recipe<span class="visually-hidden"> {{ card.name }}</span></button>
       <span class="hint">May take a moment</span>
     </form>
     {% if not card.picked %}
     <form method="post" action="/plan/options/{{ card.id }}/reroll">
-      <button type="submit" class="replace">Replace<span class="visually-hidden"> {{ card.name }}</span></button>
+      <button type="submit" class="button tonal replace">Replace<span class="visually-hidden"> {{ card.name }}</span></button>
     </form>
     {% endif %}
   </div>
@@ -49,12 +49,12 @@
   {% if not confirmed %}
   {% if card.picked %}
   <form method="post" action="/plan/options/{{ card.id }}/unpick">
-    <button type="submit" class="unpick secondary">Unpick<span class="visually-hidden"> unavailable option {{ card.id }}</span></button>
+    <button type="submit" class="button tonal unpick">Unpick<span class="visually-hidden"> unavailable option {{ card.id }}</span></button>
   </form>
   {% endif %}
   {% if not card.picked %}
   <form method="post" action="/plan/options/{{ card.id }}/reroll">
-    <button type="submit" class="replace">Replace<span class="visually-hidden"> unavailable option {{ card.id }}</span></button>
+    <button type="submit" class="button tonal replace">Replace<span class="visually-hidden"> unavailable option {{ card.id }}</span></button>
   </form>
   {% endif %}
   {% endif %}

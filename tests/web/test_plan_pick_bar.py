@@ -137,7 +137,7 @@ def test_review_picks_links_to_summary(make: Make) -> None:
     link = re.search(r'<a [^>]*href="#summary"[^>]*>(.*?)</a>', bar_of(page), re.S)
     assert link
     assert re.sub(r"\s+", " ", re.sub(r"<[^>]+>", "", link[1])).strip() == "Review picks"
-    assert 'class="button"' in link[0]  # the primary style
+    assert 'class="button primary"' in link[0]  # the one primary of the page
     assert page.count('id="summary"') == 1
     assert page.count('href="#summary"') == 1
     assert "Confirm this week's picks" in page

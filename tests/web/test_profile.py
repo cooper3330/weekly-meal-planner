@@ -307,8 +307,8 @@ def links_of(html: str) -> dict[str, str]:
 
 def test_profile_links_are_buttons_or_rows(client: TestClient) -> None:
     assert links_of(client.get("/profile").text) == {
-        "Create your profile": "button",
-        "History": "button secondary",
+        "Create your profile": "button primary",
+        "History": "button tonal",
     }
     client.post("/profile", data=form())
     client.post("/profile", data=form(servings="5"))

@@ -128,7 +128,7 @@ def test_pick_states_differ(make: Make, tmp_path: Path) -> None:
     assert 'd="M12 5v14M5 12h14"' in btn[1]  # plus icon
     assert 'aria-pressed="true"' not in unpicked
     assert f'action="/plan/options/{lunch[1]}/pick"' in unpicked
-    assert 'class="button pick"' in btn[0]  # the outline .button; the filled one is Picked
+    assert 'class="button tonal pick"' in btn[0]  # tonal, like Picked: one filled button a page
 
     btn = re.search(r'<button[^>]*class="[^"]*\bunpick\b[^"]*"[^>]*>(.*?)</button>', picked, re.S)
     assert btn
@@ -185,7 +185,7 @@ def test_unavailable_card_has_no_numbers(make: Make, tmp_path: Path) -> None:
         assert "data-nutrient" not in card
         assert '<dl class="strip">' not in card
         assert "card-media" not in card
-        assert f'class="{button}"' in card or f'class="{button} ' in card
+        assert re.search(rf'class="[^"]*\b{button}\b', card)  # the hook stays beside the variant
     conn = db(tmp_path)
     try:
         save_profile(conn, 1, DEFAULT_PROFILE, now=THURSDAY)
@@ -237,6 +237,6 @@ def test_media_box_reserved() -> None:
 def test_picked_card_has_full_outline() -> None:
     picked = [d for sels, d in rules(read_css()) if ".option.picked" in sels]
     assert picked
-    assert picked[-1]["border"] == "2px solid var(--green)"
+    assert picked[-1]["outline"] == "2px solid var(--green)"  # the one ring is an outline (AC-37)
     unavailable = [d for sels, d in rules(read_css()) if ".option.unavailable" in sels]
-    assert unavailable[-1]["border-style"] == "dashed"
+    assert unavailable[-1]["outline-style"] == "dashed"
