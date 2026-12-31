@@ -50,10 +50,15 @@ fi
 path=""
 for a in "${args[@]}"; do case "$a" in repos/*) path="${a%%\?*}"; break ;; esac; done
 case "$method:$path" in
+  DELETE:repos/*/git/refs/*)
+    echo "DELETE $path" >> "$STUB_DIR/deletes.log"
+    case " ${STUB_DELETE_FAIL:-} " in *" ${path#repos/*/git/refs/heads/} "*) echo "gh: HTTP 422" >&2; exit 1 ;; esac
+    exit 0 ;;
   PATCH:repos/*/issues/comments/*) write_body "$path"; exit 0 ;;
   POST:repos/*/issues/*/comments)  write_body "$path"; exit 0 ;;
 esac
 case "$path" in
+  repos/*/git/matching-refs/*) emit "$STUB_DIR/refs.json" ;;
   repos/*/pulls)             emit "$STUB_DIR/pulls_open.json" ;;
   repos/*/pulls/*/files)     n="${path#repos/*/pulls/}"; emit "$STUB_DIR/pr_files_${n%%/*}.json" ;;
   repos/*/pulls/*)           n="${path#repos/*/pulls/}"; emit "$STUB_DIR/pr_${n%%/*}.json" ;;
@@ -340,7 +345,46 @@ assert_grep "$C" "github\.com/$REPO_NAME/tree/[0-9a-f]{40}" "and links the evide
 assert_no_grep "$C" '^!\[' "with no inline images"
 assert_grep "$C" '^<!-- agent:e2e-evidence -->$' "and the marker"
 
+echo "cleanup: evidence branches are deleted 14 days after their pull request closes (#176)"
+NOW=2026-12-31T12:00:00Z
+cleanup() { ( export REPO="$REPO_NAME" GH_TOKEN=x EVIDENCE_NOW=$NOW; for kv in "$@"; do export "${kv?}"; done; bash "$SCRIPT" cleanup ) > "$T/out" 2>&1; echo $? > "$T/rc"; }
+deleted() { sed -n 's|^DELETE repos/[^/]*/[^/]*/git/refs/heads/||p' "$T/deletes.log" 2>/dev/null | sort | tr '\n' ' '; }
+closed() { echo "{\"state\":\"closed\",\"closed_at\":\"$2\"}" > "$T/pr_$1.json"; }
+evidence_comment() { # pr id
+  printf 'Visual evidence for %s\n\nbody\n<!-- agent:e2e-evidence -->\n' "$SHA" | jq -Rs --argjson id "$2" '[{id: $id, user: {login: "github-actions[bot]"}, body: .}]' > "$T/comments_$1.json"; }
+cleanup_sandbox() { sandbox; cat > "$T/refs.json" <<'EOF_REFS'
+[{"ref":"refs/heads/evidence/pr-15"},{"ref":"refs/heads/evidence/pr-13"},{"ref":"refs/heads/evidence/pr-14"},{"ref":"refs/heads/evidence/pr-16"},{"ref":"refs/heads/evidence/other"},{"ref":"refs/heads/evidence/pr-12x"},{"ref":"refs/heads/evidence/pr-17"}]
+EOF_REFS
+  closed 15 2026-12-16T12:00:00Z; closed 13 2026-12-18T12:00:00Z; closed 14 2026-12-17T12:00:00Z
+  echo '{"state":"open","closed_at":null}' > "$T/pr_16.json"; closed 17 2026-12-01T00:00:00Z
+  evidence_comment 15 71; evidence_comment 13 72; evidence_comment 17 73; echo '[]' > "$T/comments_17.json"; }
+cleanup_sandbox; cleanup
+assert_eq "$(rc)" "0" "exits 0"
+assert_eq "$(deleted)" "evidence/pr-15 evidence/pr-17 " "a PR closed 15 days ago and one closed 30 days ago are deleted; 13 days, exactly 14 days, an open PR and odd names are kept"
+assert_grep "$T/out" "leaving 'evidence/other' alone" "evidence/other is logged and left alone"
+assert_grep "$T/out" "leaving 'evidence/pr-12x' alone" "evidence/pr-12x is logged and left alone"
+assert_eq "$(writes)" "1" "only the deleted PR with an evidence comment gets an edit (#17 has none)"
+assert_eq "$(head -1 "$(last_written)")" "Evidence expired on 2026-12-31; the CI artifact (kept 14 days) is gone too." "the comment's first line says the evidence expired"
+assert_grep "$T/writes.log" '^PATCH repos/.*/issues/comments/71$' "and it is the existing comment, edited in place"
+assert_eq "$(pushes)" "" "cleanup pushes nothing"
+echo "cleanup: a failing delete is logged, the others are still handled, and the exit status is non-zero"
+cleanup_sandbox; cleanup STUB_DELETE_FAIL=evidence/pr-15
+assert_eq "$(deleted)" "evidence/pr-15 evidence/pr-17 " "both deletes were attempted"
+if [ "$(rc)" -ne 0 ]; then ok "the exit status is non-zero"; else bad "the exit status is non-zero"; fi
+assert_grep "$T/out" 'evidence/pr-15: could not delete the branch' "and the failure is logged"
+assert_eq "$(writes)" "0" "a branch that could not be deleted keeps its comment as it was"
+echo "cleanup: nothing to do"
+cleanup_sandbox; echo '[]' > "$T/refs.json"; cleanup
+assert_eq "$(rc)" "0" "no evidence branches: exits 0"
+assert_eq "$(deleted)" "" "and deletes nothing"
+cleanup_sandbox; cleanup EVIDENCE_NOW=not-a-time
+assert_eq "$(rc)" "2" "a bad EVIDENCE_NOW is a usage error"
+cleanup_sandbox; ( export REPO="$REPO_NAME"; bash "$SCRIPT" cleanup extra ) > "$T/out" 2>&1; assert_eq "$?" "2" "extra arguments are a usage error"
+
+
 echo "stub safety: gh was only asked for what the script needs"
 if grep -E '^gh .*(pulls/7/merge|pr merge|--admin)' "$T/gh.log" >/dev/null; then bad "no merge calls"; else ok "no merge calls"; fi
+cleanup_sandbox; cleanup
+if grep -E '^gh .*(pulls/[0-9]+/merge|pr merge|--admin)' "$T/gh.log" >/dev/null; then bad "no merge calls (cleanup run)"; else ok "no merge calls (cleanup run)"; fi
 
 finish

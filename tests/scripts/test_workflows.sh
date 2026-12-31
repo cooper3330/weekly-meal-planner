@@ -746,11 +746,11 @@ echo "workflows: e2e-evidence.yml"
 if [ -f "$EE" ]; then ok "e2e-evidence.yml exists"; else bad "e2e-evidence.yml exists"; fi
 ee_on=$(sed -n '/^on:/,/^[a-z]/p' "$EE" | sed '$d')
 if grep -Eq 'workflow_run:' <<<"$ee_on" && grep -Eq 'workflows:[[:space:]]*\[CI\]' <<<"$ee_on" && grep -Eq 'types:[[:space:]]*\[requested,[[:space:]]*completed\]' <<<"$ee_on"; then ok "e2e-evidence.yml triggers on workflow_run for CI, requested and completed"; else bad "e2e-evidence.yml triggers on workflow_run for CI, requested and completed"; fi
-if [ "$(grep -Ec '^  [a-z_]+:' <<<"$ee_on")" = 1 ]; then ok "and on nothing else (no pull_request, schedule or dispatch trigger on this path)"; else bad "and on nothing else"; fi
+assert_eq "$(grep -E '^  [a-z_]+:' <<<"$ee_on" | tr -d ' :' | sort | tr '\n' ' ')" "schedule workflow_dispatch workflow_run " "and on schedule and workflow_dispatch (cleanup, #176), and on no pull_request trigger"
 ee_perm=$(sed -n '/^permissions:/,/^[a-z]/p' "$EE" | sed '1d;$d' | sed 's/^ *//' | grep . | sort | tr '\n' ' ')
 assert_eq "$ee_perm" "actions: read contents: write pull-requests: write " "e2e-evidence.yml has exactly contents: write, pull-requests: write and actions: read"
 assert_grep "$EE" 'ref:[[:space:]]*\$\{\{[[:space:]]*github\.event\.repository\.default_branch' "e2e-evidence.yml checks out the default branch"
-assert_eq "$(grep -c 'actions/checkout@' "$EE")" "1" "and only once"
+assert_eq "$(grep -c "actions/checkout@" "$EE")" "2" "once per job (publish and cleanup)"
 assert_grep "$EE" 'persist-credentials:[[:space:]]*false' "with persist-credentials: false"
 assert_no_grep "$EE" 'secrets\.' "e2e-evidence.yml uses no secrets"
 if awk '/^[[:space:]]+run:/{r=1; next} r && /^[[:space:]]+[a-z-]+:/ && !/^[[:space:]]{10,}/{r=0} r' "$EE" | grep -q 'github\.event'; then bad "no \${{ github.event.* }} inside a run: block"; else ok "no \${{ github.event.* }} inside a run: block"; fi
@@ -762,8 +762,19 @@ assert_grep "$EE" 'concurrency:' "e2e-evidence.yml has a concurrency group"
 assert_grep "$EE" 'e2e-evidence-\$\{\{[[:space:]]*github\.event\.workflow_run\.head_branch' "per head branch"
 assert_grep "$EE" 'cancel-in-progress:[[:space:]]*false' "that does not cancel a run in progress"
 assert_no_grep "$EE" 'uses:[[:space:]]*[^@[:space:]]+@[^0-9a-f[:space:]]' "e2e-evidence.yml: every action is pinned to a commit SHA"
-assert_grep "$EE" 'run: bash scripts/publish-evidence\.sh$' "it runs scripts/publish-evidence.sh from the base-branch checkout"
+assert_grep "$EE" 'run: bash scripts/publish-evidence\.sh$' "the publish job runs scripts/publish-evidence.sh from the base-branch checkout"
+assert_grep "$EE" 'run: bash scripts/publish-evidence\.sh cleanup$' "the cleanup job runs scripts/publish-evidence.sh cleanup"
 if grep -q 'publish-evidence\.sh' "$ROOT/scripts/publish-evidence.sh" && [ -x "$ROOT/scripts/publish-evidence.sh" ]; then ok "scripts/publish-evidence.sh exists and is executable"; else bad "scripts/publish-evidence.sh exists and is executable"; fi
+ee_job() { awk -v j="  $1:" '$0 == j {on=1; print; next} on && /^  [a-z-]+:/ {exit} on' "$EE"; }
+ee_pub=$(ee_job publish); ee_clean=$(ee_job cleanup)
+if grep -Eq "^    if: github\.event_name == 'schedule' \|\| github\.event_name == 'workflow_dispatch'" <<<"$ee_clean"; then ok "the cleanup job runs only on schedule or workflow_dispatch"; else bad "the cleanup job runs only on schedule or workflow_dispatch"; fi
+if grep -Eq "^    if: github\.event_name == 'workflow_run'" <<<"$ee_pub" && ! grep -q "schedule\|workflow_dispatch" <<<"$ee_pub"; then ok "the publish job runs only for workflow_run, never on schedule or dispatch"; else bad "the publish job runs only for workflow_run, never on schedule or dispatch"; fi
+if grep -Eq 'ref:[[:space:]]*\$\{\{[[:space:]]*github\.event\.repository\.default_branch' <<<"$ee_clean" && grep -q 'persist-credentials: false' <<<"$ee_clean"; then ok "the cleanup job checks out the default branch without credentials"; else bad "the cleanup job checks out the default branch without credentials"; fi
+if ! grep -qE 'workflow_run|pull_request|github\.event\.(comment|issue|pull)' <<<"$ee_clean"; then ok "no pull request or workflow_run data reaches the cleanup job"; else bad "no pull request or workflow_run data reaches the cleanup job"; fi
+cron_min=$(sed -nE "s/^[[:space:]]*- cron: '([0-9]+) .*/\1/p" "$EE")
+if [ -n "$cron_min" ] && [ "$cron_min" != 17 ]; then ok "the cron minute is $cron_min, not the coordinator's 17"; else bad "the cron minute is not the coordinator's 17 ('$cron_min')"; fi
+assert_grep "$EE" "cron: '[0-9]+ [0-9]+ \* \* \*'" "and the schedule is daily"
+assert_grep docs/workflow.md 'RETENTION_DAYS' "docs/workflow.md names the retention constant"
 # The only push the publisher makes names one ref, and no other script force-pushes (ADR 0030).
 assert_eq "$(grep -cE 'git .*push' "$ROOT/scripts/publish-evidence.sh")" "1" "publish-evidence.sh pushes in one place"
 assert_grep "$ROOT/scripts/publish-evidence.sh" 'push -q --force "\$REMOTE" "\$EV_SHA:refs/heads/\$BRANCH"' "and that push names only refs/heads/evidence/pr-<N>"
