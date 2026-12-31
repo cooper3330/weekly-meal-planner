@@ -1752,3 +1752,213 @@ def test_limit_below_picks_uses_the_singular_for_one_pick() -> None:
     assert "picked 1 lunch," in messages.limit_below_picks("lunches", 1).text
     assert "picked 1 dinner," in messages.limit_below_picks("dinners", 1).text
     assert "picked 3 lunches," in messages.limit_below_picks("lunches", 3).text
+
+
+# --- guards for rules the app already keeps (#271, ADR 0035 Decision 15) -------------------
+
+TOAST_WORDS = ("toast", "snackbar", "flash", "popup", "saved")
+ALERT_CLASSES = {"error-summary", "problem"}
+
+
+def toast_problems(body: str) -> list[str]:
+    problems = []
+    for n in tree(body).walk():
+        names = [*n.classes, n.attrs.get("id") or ""]
+        problems += [
+            f"{n.tag} {name}" for name in names if any(w in name.lower() for w in TOAST_WORDS)
+        ]
+        role = (n.attrs.get("role") or "").lower()
+        if role == "alert" and not n.classes & ALERT_CLASSES:
+            problems.append(f"{n.tag} role=alert outside an error")
+        if role == "dialog" or n.tag == "dialog":
+            problems.append(f"{n.tag} dialog")
+    return problems
+
+
+def test_no_toast_or_popup(site: dict[str, str]) -> None:
+    for label, body in site.items():
+        assert toast_problems(body) == [], label
+
+
+@pytest.mark.parametrize(
+    "bad",
+    [
+        '<div class="toast">Saved</div>',
+        '<div class="card snackbar">x</div>',
+        '<p id="flash-message">x</p>',
+        '<div class="popup">x</div>',
+        '<span class="saved">Saved</span>',
+        '<div role="alert">Saved</div>',
+        "<dialog open>x</dialog>",
+        '<div role="dialog">x</div>',
+    ],
+)
+def test_toast_checker_refuses(bad: str) -> None:
+    assert toast_problems(bad)
+
+
+@pytest.mark.parametrize(
+    "good",
+    [
+        '<div class="card error-summary" role="alert"><p class="problem">x</p></div>',
+        '<p class="problem" role="alert">x</p>',
+        '<div class="save-failed"><span class="save-text">x</span></div>',
+    ],
+)
+def test_toast_checker_allows(good: str) -> None:
+    assert toast_problems(good) == []
+
+
+ARROWS = "←→↑↓⟶»›"
+
+
+def is_button(n: Node) -> bool:
+    return (
+        n.tag == "button"
+        or (n.tag == "a" and "button" in n.classes)
+        or (n.attrs.get("role") or "").lower() == "button"
+    )
+
+
+def arrow_problems(body: str) -> list[str]:
+    problems = []
+    for n in tree(body).walk():
+        if not is_button(n):
+            continue
+        # The parser turns &rarr;, &raquo; and &rsaquo; into the glyphs before we look.
+        problems += [f"glyph {c}" for c in ARROWS if c in n.text]
+        problems += ["chevron icon" for d in n.walk() if d.attrs.get("data-icon") == "chevron"]
+    return problems
+
+
+def test_no_arrow_in_buttons(site: dict[str, str]) -> None:
+    for label, body in site.items():
+        assert arrow_problems(body) == [], label
+
+
+def test_no_arrow_in_button_templates() -> None:
+    button = re.compile(r"<button\b.*?</button>|<a\b[^>]*\bbutton\b[^>]*>.*?</a>", re.S)
+    for path in sorted(TEMPLATES.glob("*.html")):
+        for m in button.finditer(path.read_text(encoding="utf-8")):
+            text = html.unescape(m[0])
+            assert not any(c in text for c in ARROWS), path.name
+            assert "chevron" not in text, path.name
+
+
+@pytest.mark.parametrize(
+    "bad",
+    [
+        "<button>Next →</button>",
+        "<button>Next &rarr;</button>",
+        "<button>More &raquo;</button>",
+        "<button>More &rsaquo;</button>",
+        "<button>Up ↑</button>",
+        '<a class="button primary" href="/">Go ⟶</a>',
+        '<div role="button">Back ←</div>',
+        '<button>Open <svg class="icon" data-icon="chevron"></svg></button>',
+    ],
+)
+def test_arrow_checker_refuses(bad: str) -> None:
+    assert arrow_problems(bad)
+
+
+@pytest.mark.parametrize(
+    "good",
+    [
+        "<button>Pick</button>",
+        '<a class="button text" href="/">Back to the week</a>',
+        '<details><summary>More <svg class="icon" data-icon="chevron"></svg></summary></details>',
+        "<p>Next &rarr;</p>",
+    ],
+)
+def test_arrow_checker_allows(good: str) -> None:
+    assert arrow_problems(good) == []
+
+
+def ol_problems(body: str) -> list[str]:
+    problems = []
+    for ol in find(tree(body), "ol"):
+        if "steps" not in ol.classes:
+            problems.append("ol that is not a steps list")
+            continue
+        parent, inside = ol.parent, False
+        while parent is not None:
+            inside = inside or "recipe" in parent.classes
+            parent = parent.parent
+        if not inside:
+            problems.append("steps list outside a recipe")
+    return problems
+
+
+def test_ol_only_for_recipe_steps(site: dict[str, str]) -> None:
+    seen = 0
+    for label, body in site.items():
+        assert ol_problems(body) == [], label
+        seen += len(find(tree(body), "ol"))
+    assert seen  # the recipe pages do hold steps
+    for path in sorted(TEMPLATES.glob("*.html")):
+        if path.name != "_recipe.html":
+            assert "<ol" not in path.read_text(encoding="utf-8"), path.name
+
+
+@pytest.mark.parametrize(
+    "bad",
+    [
+        "<ol><li>One</li></ol>",
+        '<ol class="numbered"><li>One</li></ol>',
+        '<section class="card"><ol class="steps"><li>One</li></ol></section>',
+    ],
+)
+def test_ol_checker_refuses(bad: str) -> None:
+    assert ol_problems(bad)
+
+
+@pytest.mark.parametrize(
+    "good",
+    [
+        "<ul><li>One</li></ul>",
+        '<article class="recipe"><ol class="steps"><li>One</li></ol></article>',
+    ],
+)
+def test_ol_checker_allows(good: str) -> None:
+    assert ol_problems(good) == []
+
+
+SPARKLE = ("sparkle", "magic", "star")
+
+
+def sparkle_problems(body: str) -> list[str]:
+    problems: list[str] = []
+    for tag in re.findall(r"<(?:svg|path|use|symbol|g)\b[^>]*>", body, re.I):
+        attrs = re.findall(r'\b(?:data-icon|id|class)="([^"]*)"', tag)
+        problems.extend(a for a in attrs if any(w in a.lower() for w in SPARKLE))
+    return problems
+
+
+def test_no_sparkle_icon(site: dict[str, str]) -> None:
+    source = (TEMPLATES / "_icons.html").read_text(encoding="utf-8")
+    macros = re.findall(r"{%\s*macro\s+(\w+)\(", source)
+    assert macros
+    assert [m for m in macros if any(w in m.lower() for w in SPARKLE)] == []
+    for label, body in site.items():
+        assert sparkle_problems(body) == [], label
+
+
+@pytest.mark.parametrize(
+    "bad",
+    [
+        '<svg class="icon" data-icon="sparkle"></svg>',
+        '<svg class="icon" data-icon="magic_wand"></svg>',
+        '<svg id="star-icon"></svg>',
+        '<svg class="icon star"></svg>',
+    ],
+)
+def test_sparkle_checker_refuses(bad: str) -> None:
+    assert sparkle_problems(bad)
+
+
+@pytest.mark.parametrize(
+    "good", ['<svg class="icon" data-icon="tick"></svg>', '<svg class="plate"></svg>']
+)
+def test_sparkle_checker_allows(good: str) -> None:
+    assert sparkle_problems(good) == []
