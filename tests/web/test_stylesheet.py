@@ -389,6 +389,7 @@ CONTRAST_TABLE = [
     ("--green", "--card", 4.5, "outline button text, link text"),
     ("--green", "--ground", 4.5, "link text on the page"),
     ("--green", "--tint", 4.5, "tonal button text"),
+    ("--danger", "--tint", 4.5, "the grocery retry sign (tonal button in --danger)"),
     ("--ink", "--tint", 4.5, "text of a hovered or focused row"),
     ("--muted", "--tint", 4.5, "greyed text of a hovered or focused row"),
     *[("--green", f"--tile-{n}", 3.0, "plate outline on its tile") for n in range(6)],
