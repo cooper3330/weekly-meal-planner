@@ -246,7 +246,11 @@ def fresh_home(data_dir: Path, *, profile: bool) -> Response:
     """The home page of a data directory with no slate, with or without a saved profile."""
     data_dir.mkdir()
     settings = load_settings(
-        {"MEALPLANNER_DATA_DIR": str(data_dir), "MEALPLANNER_OWNER_LOGIN": "owner@example.com"}
+        {
+            "MEALPLANNER_PHOTOS": "off",
+            "MEALPLANNER_DATA_DIR": str(data_dir),
+            "MEALPLANNER_OWNER_LOGIN": "owner@example.com",
+        }
     )
     app = create_app(settings, llm_client=FakeLLMClient([]), catalog=CAT, clock=lambda: THURSDAY)
     with TestClient(app, base_url="http://localhost", headers=OWNER) as other:
@@ -264,7 +268,11 @@ def no_meals_recipes(data_dir: Path) -> Response:
     """A confirmed week with no picks: /recipes says no meals are planned."""
     data_dir.mkdir()
     settings = load_settings(
-        {"MEALPLANNER_DATA_DIR": str(data_dir), "MEALPLANNER_OWNER_LOGIN": "owner@example.com"}
+        {
+            "MEALPLANNER_PHOTOS": "off",
+            "MEALPLANNER_DATA_DIR": str(data_dir),
+            "MEALPLANNER_OWNER_LOGIN": "owner@example.com",
+        }
     )
     fake = FakeLLMClient(good_slate(1, 1))
     app = create_app(settings, llm_client=fake, catalog=CAT, clock=lambda: THURSDAY)
@@ -285,7 +293,11 @@ def failed_generate(data_dir: Path) -> Response:
     """Find meals on a fresh week where every option is refused: a 502 beside the form."""
     data_dir.mkdir()
     settings = load_settings(
-        {"MEALPLANNER_DATA_DIR": str(data_dir), "MEALPLANNER_OWNER_LOGIN": "owner@example.com"}
+        {
+            "MEALPLANNER_PHOTOS": "off",
+            "MEALPLANNER_DATA_DIR": str(data_dir),
+            "MEALPLANNER_OWNER_LOGIN": "owner@example.com",
+        }
     )
     soy = batch(option(5, name="Soy Glazed Bowl", extra=(("soy_sauce", 1, "tbsp"),)))
     app = create_app(
@@ -561,7 +573,11 @@ def test_no_repeated_caption(site: dict[str, str]) -> None:
 def test_caption_checker_does_not_over_match(tmp_path: Path) -> None:
     """A slate with one card per section has nothing to repeat, and the checker says so."""
     settings = load_settings(
-        {"MEALPLANNER_DATA_DIR": str(tmp_path), "MEALPLANNER_OWNER_LOGIN": "owner@example.com"}
+        {
+            "MEALPLANNER_PHOTOS": "off",
+            "MEALPLANNER_DATA_DIR": str(tmp_path),
+            "MEALPLANNER_OWNER_LOGIN": "owner@example.com",
+        }
     )
     fake = FakeLLMClient(good_slate(1, 1))
     app = create_app(settings, llm_client=fake, catalog=CAT, clock=lambda: THURSDAY)
@@ -894,7 +910,11 @@ def test_one_primary_when_every_meal_is_picked(
 
 def test_one_primary_in_the_generate_error_state(tmp_path: Path) -> None:
     settings = load_settings(
-        {"MEALPLANNER_DATA_DIR": str(tmp_path), "MEALPLANNER_OWNER_LOGIN": "owner@example.com"}
+        {
+            "MEALPLANNER_PHOTOS": "off",
+            "MEALPLANNER_DATA_DIR": str(tmp_path),
+            "MEALPLANNER_OWNER_LOGIN": "owner@example.com",
+        }
     )
     fake = FakeLLMClient([batch()] * 3)
     app = create_app(settings, llm_client=fake, catalog=CAT, clock=lambda: THURSDAY)

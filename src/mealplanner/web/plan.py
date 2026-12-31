@@ -4,6 +4,7 @@ Everything shown comes from ``load_slate_view``, which rebuilds each option thro
 domain checks, so nutrition is computed in code and nothing invalid is rendered.
 """
 
+import json
 import logging
 import re
 import sqlite3
@@ -17,6 +18,9 @@ from mealplanner.llm.client import LLMClient
 from mealplanner.llm.errors import LLMConfigError, LLMOutputError, LLMUnavailableError
 from mealplanner.nutrition.catalog import Catalog
 from mealplanner.nutrition.compute import Nutrition
+from mealplanner.photos.fetch import attach_photos
+from mealplanner.photos.prune import prune_unpicked_photos
+from mealplanner.photos.source import PhotoSource
 from mealplanner.planning.errors import (
     OptionNotFoundError,
     OptionPickedError,
@@ -47,7 +51,7 @@ from mealplanner.planning.week import week_start_for
 from mealplanner.profile.store import get_current_profile
 from mealplanner.web import messages
 from mealplanner.web.auth import current_user_id
-from mealplanner.web.deps import get_catalog, get_db, get_llm_client, get_now
+from mealplanner.web.deps import get_catalog, get_db, get_llm_client, get_now, get_photo_source
 from mealplanner.web.messages import Problem
 from mealplanner.web.routes import templates
 
@@ -59,6 +63,7 @@ Conn = Annotated[sqlite3.Connection, Depends(get_db)]
 Now = Annotated[datetime, Depends(get_now)]
 Llm = Annotated[LLMClient, Depends(get_llm_client)]
 CatalogDep = Annotated[Catalog, Depends(get_catalog)]
+Photos = Annotated[PhotoSource | None, Depends(get_photo_source)]
 
 TILE_COUNT = 6  # the plate tile has six colour classes, tile-0 to tile-5
 DEFAULT_COUNT = "8"
@@ -254,6 +259,7 @@ async def generate_plan(
     catalog: CatalogDep,
     llm: Llm,
     now: Now,
+    photos: Photos,
 ) -> Response:
     posted = await request.form()
     raw_lunch = posted.get("lunch_count")
@@ -289,8 +295,10 @@ async def generate_plan(
             **extra,
         )
 
+    # Housekeeping before the new week's photos: unpicked photos of finished weeks go (ADR 0033).
+    prune_unpicked_photos(conn, request.app.state.settings.data_dir, user_id, today=_today(now))
     try:
-        generate_slate(
+        view = generate_slate(
             conn,
             llm,
             catalog,
@@ -305,6 +313,16 @@ async def generate_plan(
     except _HANDLED as e:
         status, problem, extra = _failure("slate generation", e, "find meals", "Find meals")
         return fail(status, problem, **extra)
+    else:
+        if photos is not None:
+            named = [
+                (slot.option_id, slot.draft.name)
+                for meal_type in (MealType.lunch, MealType.dinner)
+                for slot in view.options[meal_type]
+                if isinstance(slot, MealOption) and slot.option_id is not None
+            ]
+            data_dir = request.app.state.settings.data_dir
+            attach_photos(conn, photos, data_dir, user_id, named, now=now)
     return RedirectResponse("/plan", status_code=303)
 
 
@@ -352,6 +370,7 @@ async def reroll_plan_option(
     catalog: CatalogDep,
     llm: Llm,
     now: Now,
+    photos: Photos,
 ) -> Response:
     try:
         reroll_option(conn, llm, catalog, user_id, option_id, now=now)
@@ -386,6 +405,11 @@ async def reroll_plan_option(
         )
         return _render(request, conn, catalog, user_id, now, status_code=status, **beside, **extra)
     new_id = _replacement_id(conn, user_id, option_id)
+    if photos is not None:
+        name = _option_name(conn, user_id, new_id)
+        if name is not None:
+            data_dir = request.app.state.settings.data_dir
+            attach_photos(conn, photos, data_dir, user_id, [(new_id, name)], now=now)
     return RedirectResponse(f"/plan#option-{new_id}", status_code=303)
 
 
@@ -395,6 +419,19 @@ def _replacement_id(conn: sqlite3.Connection, user_id: int, option_id: int) -> i
         (option_id, user_id),
     ).fetchone()
     return int(row["replaced_by"])
+
+
+def _option_name(conn: sqlite3.Connection, user_id: int, option_id: int) -> str | None:
+    row = conn.execute(
+        "SELECT data FROM slate_options WHERE id = ? AND user_id = ?", (option_id, user_id)
+    ).fetchone()
+    if row is None:
+        return None
+    try:
+        name = json.loads(row["data"])["name"]
+    except (ValueError, KeyError, TypeError):
+        return None
+    return name if isinstance(name, str) else None
 
 
 NOT_FOUND = PlainTextResponse("Option not found.", status_code=404)

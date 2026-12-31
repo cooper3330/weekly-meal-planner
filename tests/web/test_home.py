@@ -25,7 +25,11 @@ CHOOSE = "Choose this week's meals"
 
 def bare_client(tmp_path: Path, *, profile: bool, other: bool = False) -> Iterator[TestClient]:
     settings = load_settings(
-        {"MEALPLANNER_DATA_DIR": str(tmp_path), "MEALPLANNER_OWNER_LOGIN": "owner@example.com"}
+        {
+            "MEALPLANNER_PHOTOS": "off",
+            "MEALPLANNER_DATA_DIR": str(tmp_path),
+            "MEALPLANNER_OWNER_LOGIN": "owner@example.com",
+        }
     )
     app = create_app(settings, llm_client=FakeLLMClient([]), catalog=CAT, clock=lambda: THURSDAY)
     with TestClient(app, base_url="http://localhost", headers=OWNER) as client:

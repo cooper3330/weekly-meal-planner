@@ -23,7 +23,11 @@ PREFS = "Line one <script>alert(1)</script>\nLine two & more"
 
 def make_client(data_dir: Path) -> TestClient:
     settings = load_settings(
-        {"MEALPLANNER_DATA_DIR": str(data_dir), "MEALPLANNER_OWNER_LOGIN": "owner@example.com"}
+        {
+            "MEALPLANNER_PHOTOS": "off",
+            "MEALPLANNER_DATA_DIR": str(data_dir),
+            "MEALPLANNER_OWNER_LOGIN": "owner@example.com",
+        }
     )
     return TestClient(
         create_app(settings, clock=lambda: NOW), base_url="http://localhost", headers=OWNER
@@ -202,7 +206,11 @@ def test_cross_site_post_refused(client: TestClient, db: sqlite3.Connection) -> 
 
 def test_no_identity_403(tmp_path: Path) -> None:
     settings = load_settings(
-        {"MEALPLANNER_DATA_DIR": str(tmp_path), "MEALPLANNER_OWNER_LOGIN": "owner@example.com"}
+        {
+            "MEALPLANNER_PHOTOS": "off",
+            "MEALPLANNER_DATA_DIR": str(tmp_path),
+            "MEALPLANNER_OWNER_LOGIN": "owner@example.com",
+        }
     )
     with TestClient(create_app(settings), base_url="http://localhost") as c:
         assert c.get("/profile").status_code == 403

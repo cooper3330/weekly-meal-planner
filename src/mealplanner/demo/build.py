@@ -13,7 +13,9 @@ from mealplanner.config import Settings
 from mealplanner.db import apply_migrations, connect
 from mealplanner.demo import DEMO_OWNER, FIXED_NOW, DemoError
 from mealplanner.demo.client import DemoLLMClient
+from mealplanner.demo.photos import DemoPhotoSource
 from mealplanner.nutrition.catalog import Catalog, load_catalog
+from mealplanner.photos.fetch import attach_photos
 from mealplanner.planning.generate import generate_slate
 from mealplanner.planning.models import MealOption, MealType, Rejection
 from mealplanner.planning.selection import confirm_selection, get_confirmed_plan, pick_option
@@ -54,7 +56,9 @@ class _WeekClient:
         return output.model_validate({"options": self._batches.pop(0)})
 
 
-def _seed_week(conn: sqlite3.Connection, catalog: Catalog, week: dict[str, Any]) -> None:
+def _seed_week(
+    conn: sqlite3.Connection, catalog: Catalog, week: dict[str, Any], data_dir: Path
+) -> None:
     """Generate, pick and (unless ``confirm`` is false) confirm the week of ``FIXED_NOW``."""
     week_start = week_start_for(FIXED_NOW.date())
     if get_slate(conn, DEMO_USER_ID, week_start) is not None:
@@ -81,6 +85,9 @@ def _seed_week(conn: sqlite3.Connection, catalog: Catalog, week: dict[str, Any])
         pick_option(conn, catalog, DEMO_USER_ID, ids[name], now=FIXED_NOW)
     if week.get("confirm", True):  # "confirm": false leaves the week open, with its picks
         confirm_selection(conn, catalog, DEMO_USER_ID, week_start, now=FIXED_NOW)
+    if week.get("photos", False):  # "photos": true gives every option a demo photo
+        named = [(option_id, name) for name, option_id in ids.items()]
+        attach_photos(conn, DemoPhotoSource(), data_dir, DEMO_USER_ID, named, now=FIXED_NOW)
 
 
 def _seed_recipes(
@@ -128,7 +135,7 @@ def seed_scenario(db_path: Path, name: str) -> None:
         week = scenario.get("week")
         catalog = load_catalog()
         if week is not None:
-            _seed_week(conn, catalog, week)
+            _seed_week(conn, catalog, week, db_path.parent)
         recipes = scenario.get("recipes")
         if recipes:
             _seed_recipes(conn, catalog, parsed, recipes)
@@ -153,4 +160,9 @@ def build_demo_app(
     settings = Settings(
         host=host, port=port, data_dir=data_dir, allowed_hosts=(), owner_login=DEMO_OWNER
     )
-    return create_app(settings, llm_client=DemoLLMClient(), clock=lambda: FIXED_NOW)
+    return create_app(
+        settings,
+        llm_client=DemoLLMClient(),
+        clock=lambda: FIXED_NOW,
+        photo_source=DemoPhotoSource(),
+    )

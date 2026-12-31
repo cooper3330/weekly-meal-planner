@@ -69,6 +69,7 @@ def make(tmp_path: Path) -> Iterator[Make]:
     def factory(*, profile: bool = True) -> TestClient:
         settings = load_settings(
             {
+                "MEALPLANNER_PHOTOS": "off",
                 "MEALPLANNER_DATA_DIR": str(tmp_path),
                 "MEALPLANNER_OWNER_LOGIN": "owner@example.com",
             }

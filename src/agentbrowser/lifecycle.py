@@ -92,6 +92,7 @@ def wired_env(port: int, root: Path, base: Mapping[str, str]) -> dict[str, str]:
             "MEALPLANNER_PORT": str(port),
             "MEALPLANNER_DATA_DIR": str(root / "data"),
             "MEALPLANNER_OWNER_LOGIN": DEMO_OWNER,
+            "MEALPLANNER_PHOTOS": "off",  # the real app in a wired flow never looks up photos
         }
     )
     return env

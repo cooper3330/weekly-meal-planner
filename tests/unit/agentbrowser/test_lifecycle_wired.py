@@ -80,6 +80,11 @@ def test_an_unknown_scenario_is_a_lifecycle_error(tmp_path: Path) -> None:
         lifecycle.prepare_wired(tmp_path, "nope")
 
 
+def test_wired_env_turns_photos_off(tmp_path: Path) -> None:
+    env = lifecycle.wired_env(4321, tmp_path, {"PATH": "/usr/bin", "MEALPLANNER_PHOTOS": "on"})
+    assert env["MEALPLANNER_PHOTOS"] == "off"
+
+
 def test_wired_env_points_the_supervisor_at_the_temporary_directories(tmp_path: Path) -> None:
     base = {
         "PATH": "/usr/bin",

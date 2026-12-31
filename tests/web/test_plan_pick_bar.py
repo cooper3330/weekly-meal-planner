@@ -156,7 +156,11 @@ def test_no_pick_bar_when_confirmed(make: Make, tmp_path: Path) -> None:
 @pytest.fixture
 def no_slate(tmp_path: Path) -> Iterator[TestClient]:
     settings = load_settings(
-        {"MEALPLANNER_DATA_DIR": str(tmp_path), "MEALPLANNER_OWNER_LOGIN": "owner@example.com"}
+        {
+            "MEALPLANNER_PHOTOS": "off",
+            "MEALPLANNER_DATA_DIR": str(tmp_path),
+            "MEALPLANNER_OWNER_LOGIN": "owner@example.com",
+        }
     )
     app = create_app(settings, llm_client=FakeLLMClient([]), catalog=CAT, clock=lambda: THURSDAY)
     with TestClient(app, base_url="http://localhost", headers=OWNER) as client:

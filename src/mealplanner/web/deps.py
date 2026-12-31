@@ -10,6 +10,7 @@ from mealplanner.db import connect
 from mealplanner.grocery.info import GroceryInfo
 from mealplanner.llm.client import LLMClient
 from mealplanner.nutrition.catalog import Catalog
+from mealplanner.photos.source import PhotoSource
 
 
 def get_llm_client(request: Request) -> LLMClient:
@@ -38,6 +39,11 @@ def get_catalog(request: Request) -> Catalog:
 def get_grocery_info(request: Request) -> GroceryInfo:
     info: GroceryInfo = request.app.state.grocery_info
     return info
+
+
+def get_photo_source(request: Request) -> PhotoSource | None:
+    source: PhotoSource | None = request.app.state.photo_source
+    return source
 
 
 def get_now(request: Request) -> datetime:

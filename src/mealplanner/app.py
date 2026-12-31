@@ -17,6 +17,7 @@ from mealplanner.grocery.info import load_grocery_info
 from mealplanner.llm.cli_bridge_client import CLIBridgeLLMClient
 from mealplanner.llm.client import LLMClient
 from mealplanner.nutrition.catalog import Catalog, load_catalog
+from mealplanner.photos.source import CommonsPhotoSource, PhotoSource
 from mealplanner.web.auth import cross_site_protection, make_identity_middleware
 from mealplanner.web.grocery import router as grocery_router
 from mealplanner.web.home import router as home_router
@@ -97,6 +98,7 @@ def create_app(
     llm_client: LLMClient | None = None,
     catalog: Catalog | None = None,
     clock: Callable[[], datetime] | None = None,
+    photo_source: PhotoSource | None = None,
 ) -> FastAPI:
     db_path = settings.data_dir / DB_FILENAME
 
@@ -141,6 +143,11 @@ def create_app(
     app.state.clock = clock if clock is not None else (lambda: datetime.now(UTC))
     # Building the client never contacts the bridge; a missing or down bridge shows on generate().
     app.state.llm_client = llm_client if llm_client is not None else CLIBridgeLLMClient(settings)
+    # The given source, else Wikimedia Commons when the switch is on, else no lookups (ADR 0033).
+    # Building the Commons source makes no request.
+    if photo_source is None and settings.photos:
+        photo_source = CommonsPhotoSource()
+    app.state.photo_source = photo_source
 
     # The last middleware added is the outermost: security headers, then the host check,
     # then the cross-site check, then identity.

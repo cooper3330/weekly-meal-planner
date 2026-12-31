@@ -1,4 +1,5 @@
 import dataclasses
+from pathlib import Path
 
 import pytest
 
@@ -113,6 +114,28 @@ def test_blank_bridge_port_and_token_are_unset() -> None:
     s = load_settings({"MEALPLANNER_BRIDGE_PORT": " ", "MEALPLANNER_BRIDGE_TOKEN": " "})
     assert s.bridge_port is None
     assert s.bridge_token is None
+
+
+def test_photos_default_is_on_when_unset() -> None:
+    assert load_settings({}).photos is True
+
+
+@pytest.mark.parametrize(
+    ("raw", "expected"), [("on", True), ("ON", True), (" off ", False), ("Off", False)]
+)
+def test_photos_switch_accepts_on_and_off(raw: str, expected: bool) -> None:
+    assert load_settings({"MEALPLANNER_PHOTOS": raw}).photos is expected
+
+
+@pytest.mark.parametrize("raw", ["yes", "1", "true", ""])
+def test_photos_switch_refuses_anything_else(raw: str) -> None:
+    with pytest.raises(ConfigError, match="MEALPLANNER_PHOTOS"):
+        load_settings({"MEALPLANNER_PHOTOS": raw})
+
+
+def test_settings_built_directly_default_photos_off() -> None:
+    s = Settings(host="127.0.0.1", port=8000, data_dir=Path("d"), allowed_hosts=())
+    assert s.photos is False
 
 
 def test_bridge_token_hidden_and_not_compared() -> None:

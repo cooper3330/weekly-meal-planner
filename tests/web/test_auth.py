@@ -16,7 +16,11 @@ TS_HOST = "box.tail1234.ts.net"
 
 
 def make_app(tmp_path: Path, **extra: str) -> FastAPI:
-    env = {"MEALPLANNER_DATA_DIR": str(tmp_path), "MEALPLANNER_OWNER_LOGIN": OWNER}
+    env = {
+        "MEALPLANNER_PHOTOS": "off",
+        "MEALPLANNER_DATA_DIR": str(tmp_path),
+        "MEALPLANNER_OWNER_LOGIN": OWNER,
+    }
     env.update(extra)
     app = create_app(load_settings(env))
 
@@ -131,14 +135,22 @@ def test_no_dev_warning_when_unset(tmp_path: Path, caplog: pytest.LogCaptureFixt
 
 
 def test_startup_requires_owner_or_dev_login(tmp_path: Path) -> None:
-    app = create_app(load_settings({"MEALPLANNER_DATA_DIR": str(tmp_path)}))
+    app = create_app(
+        load_settings({"MEALPLANNER_PHOTOS": "off", "MEALPLANNER_DATA_DIR": str(tmp_path)})
+    )
     with pytest.raises(ConfigError, match="MEALPLANNER_OWNER_LOGIN"), TestClient(app):
         pass
 
 
 def test_blank_owner_login_counts_as_unset(tmp_path: Path) -> None:
     app = create_app(
-        load_settings({"MEALPLANNER_DATA_DIR": str(tmp_path), "MEALPLANNER_OWNER_LOGIN": "  "})
+        load_settings(
+            {
+                "MEALPLANNER_PHOTOS": "off",
+                "MEALPLANNER_DATA_DIR": str(tmp_path),
+                "MEALPLANNER_OWNER_LOGIN": "  ",
+            }
+        )
     )
     with pytest.raises(ConfigError), TestClient(app):
         pass
@@ -153,7 +165,11 @@ def _logins(tmp_path: Path) -> list[tuple[int, str]]:
 
 
 def test_owner_login_written_to_users_idempotently(tmp_path: Path) -> None:
-    env = {"MEALPLANNER_DATA_DIR": str(tmp_path), "MEALPLANNER_OWNER_LOGIN": " Owner@Example.COM "}
+    env = {
+        "MEALPLANNER_PHOTOS": "off",
+        "MEALPLANNER_DATA_DIR": str(tmp_path),
+        "MEALPLANNER_OWNER_LOGIN": " Owner@Example.COM ",
+    }
     for _ in range(2):
         with TestClient(create_app(load_settings(env)), base_url="http://localhost"):
             pass

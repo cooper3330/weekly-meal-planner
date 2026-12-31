@@ -36,6 +36,7 @@ def _seed_week(tmp_path: Path) -> None:
 def _client(tmp_path: Path, fake: FakeLLMClient) -> TestClient:
     settings = load_settings(
         {
+            "MEALPLANNER_PHOTOS": "off",
             "MEALPLANNER_DATA_DIR": str(tmp_path),
             "MEALPLANNER_OWNER_LOGIN": "owner@example.com",
         }

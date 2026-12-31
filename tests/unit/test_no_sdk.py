@@ -58,7 +58,7 @@ def test_uv_lock_has_no_anthropic() -> None:
 
 
 def test_app_makes_no_api_client(tmp_path: Path) -> None:
-    settings = load_settings({"MEALPLANNER_DATA_DIR": str(tmp_path)})
+    settings = load_settings({"MEALPLANNER_PHOTOS": "off", "MEALPLANNER_DATA_DIR": str(tmp_path)})
     assert isinstance(create_app(settings).state.llm_client, CLIBridgeLLMClient)
     code = (
         f"import sys; sys.path.insert(0, {str(SRC)!r})\n"
