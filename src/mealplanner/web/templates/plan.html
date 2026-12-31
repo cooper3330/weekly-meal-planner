@@ -113,3 +113,7 @@
 {% endif %}
 {% endif %}
 {% endblock %}
+{% block scripts %}
+<template id="card-placeholder">{% include "_card_placeholder.html" %}</template>
+<script src="/static/app.js" defer></script>
+{% endblock %}

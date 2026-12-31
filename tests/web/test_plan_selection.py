@@ -413,7 +413,8 @@ def test_page_mobile_baseline(make: Make, tmp_path: Path) -> None:
     html = client.get("/plan").text
     assert '<meta name="viewport" content="width=device-width, initial-scale=1">' in html
     assert not re.search(r"https?://", html)
-    assert "<script" not in html
+    # /plan carries its one script and nothing inline (ADR 0032 Decision 2; #248).
+    assert re.findall(r"<script\b[^>]*>", html) == ['<script src="/static/app.js" defer>']
 
 
 def test_offline(make: Make, tmp_path: Path) -> None:
