@@ -497,7 +497,13 @@ open_blockers() {
 # .claude/agents/, .claude/commands/ and .claude/skills/ ARE writable headless (a subagent can write
 # them too), so tasks that only edit agent definitions are dispatched. If a machine's CLI denies them,
 # the denial report names the command, and WRITABLE_PATH_RE='^$' holds them again.
-PROTECTED_PATH_RE="${PROTECTED_PATH_RE:-^(\.claude|\.git|\.vscode|\.idea|\.husky|\.devcontainer)/|^(\.mcp\.json|\.claude\.json)\$}"
+#
+# Workflow files (.github/workflows/) are held for a different reason: the agent GitHub App has no
+# `Workflows` permission, so GitHub refuses the push of a branch that creates or updates one, and the
+# finished work would be lost (#181). The owner decided not to grant it: with it, an agent branch could
+# push a workflow triggered by `push` that runs with the repository's secrets before anyone reviews it.
+# Other .github/ files (CODEOWNERS, risk-paths, templates) are pushable and stay dispatchable.
+PROTECTED_PATH_RE="${PROTECTED_PATH_RE:-^(\.claude|\.git|\.vscode|\.idea|\.husky|\.devcontainer)/|^(\.mcp\.json|\.claude\.json)\$|^\.github/workflows/}"
 WRITABLE_PATH_RE="${WRITABLE_PATH_RE:-^\.claude/(agents|commands|skills)/}"
 
 # Echoes the protected paths that issue $1 lists in its "Files likely touched" section (written as
@@ -516,7 +522,11 @@ hold_for_interactive() {
   local n="$1" paths list
   list=$(paste -sd, - <<<"$2" | sed 's/,/, /g')
   echo "$(ts) #$n edits protected paths ($list): needs an interactive session, not dispatching"
-  post_comment issue "$n" "Held for an interactive session: this task edits protected paths ($list). Claude Code does not let a headless run write there and nobody can approve it, so a dispatched agent would stop (agent definitions under .claude/agents, commands and skills are not affected). Run it yourself: \`cd <your checkout> && claude --agent developer\`, ask it to implement #$n, and approve the protected edits when it asks. Or make those edits by hand. <!-- agent:coordinator -->"
+  local why="Claude Code does not let a headless run write there and nobody can approve it, so a dispatched agent would stop (agent definitions under .claude/agents, commands and skills are not affected)."
+  if grep -q '^\.github/workflows/' <<<"$2"; then
+    why="$why The agent GitHub App cannot push workflow files under .github/workflows/: it has no \`Workflows\` permission, and that permission is deliberately not granted, because an agent branch could then push a workflow that runs with the repository's secrets before anyone reviews it. A dispatched agent would finish the work and then fail at the push."
+  fi
+  post_comment issue "$n" "Held for an interactive session: this task edits protected paths ($list). $why Run it yourself: \`cd <your checkout> && claude --agent developer\`, ask it to implement #$n, and approve the protected edits when it asks. Or make those edits by hand. <!-- agent:coordinator -->"
   bash ./scripts/board.sh status "$n" Blocked || echo "$(ts) could not move #$n to Blocked" >&2
 }
 

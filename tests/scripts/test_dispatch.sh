@@ -125,9 +125,30 @@ assert_count "$T/claude.calls" "called" 0 "a bold-style section is read too"
 sandbox "$ITEMS32"; issue_body 32 $'### Files likely touched\n- `./.git/hooks/pre-commit`\n'
 run
 assert_count "$T/claude.calls" "called" 0 "./-prefixed and .git paths are protected"
-sandbox "$ITEMS32"; issue_body 32 $'### Files likely touched\n- `.github/workflows/ci.yml`\n- `docs/claude/notes.md`\n- `src/.claude-like/x.py`\n'
+sandbox "$ITEMS32"; issue_body 32 $'### Files likely touched\n- `.github/CODEOWNERS`\n- `.github/risk-paths`\n- `.github/ISSUE_TEMPLATE/task.yml`\n- `.github/pull_request_template.md`\n- `docs/claude/notes.md`\n- `src/.claude-like/x.py`\n- `.github/workflows-notes.md`\n'
 run
-assert_count "$T/claude.calls" "called" 1 ".github and look-alike paths are not protected"
+assert_count "$T/claude.calls" "called" 1 "other .github files and look-alike paths are not protected"
+
+echo "preflight: a task that edits a workflow file is held (the App cannot push one, #181)"
+sandbox "$ITEMS32"; issue_body 32 $'### Files likely touched\n- `.github/workflows/ci.yml`\n'
+run
+assert_count "$T/claude.calls" "called" 0 "a workflow file is not dispatched"
+assert_grep "$T/gh.log" 'issue comment 32 .*\.github/workflows/ci\.yml' "the comment names the path"
+assert_grep "$T/gh.log" 'Workflows. permission' "and says the App cannot push workflow files"
+assert_grep "$T/gh.log" 'deliberately not granted' "and that the permission is deliberately not granted"
+assert_grep "$T/gh.log" 'project item-edit --id [A-Za-z_0-9]+ .*o_blocked' "and its card moves to Blocked"
+sandbox "$ITEMS32"; issue_body 32 $'### Files likely touched\n- `.github/workflows/ci.yml`\n- `src/mealplanner/x.py`\n'
+run
+assert_count "$T/claude.calls" "called" 0 "a workflow file plus ordinary files is held too"
+sandbox "$ITEMS32"; issue_body 32 $'### Background\nThe old job in `.github/workflows/ci.yml` was slow.\n\n### Files likely touched\n- `src/mealplanner/x.py`\n'
+run
+assert_count "$T/claude.calls" "called" 1 "a workflow path mentioned outside Files likely touched does not hold the task"
+sandbox "$ITEMS32"; issue_body 32 $'### Files likely touched\n- `.github/workflows/ci.yml`\n'
+WRITABLE_PATH_RE='^\.github/workflows/' run
+assert_count "$T/claude.calls" "called" 1 "WRITABLE_PATH_RE exempting the path dispatches it"
+sandbox "$ITEMS32"; issue_body 32 $'### Files likely touched\n- `.claude/settings.json`\n'
+run
+assert_no_grep "$T/gh.log" 'Workflows. permission' "a .claude hold does not carry the workflow explanation"
 
 echo "preflight: features and architecture issues are never held"
 sandbox '{"items":[{"id":"I4","status":"Ready","content":{"number":4,"title":"Delivery loop"},"labels":["type:feature"]}]}'; issue_body 4 "$PROT"
