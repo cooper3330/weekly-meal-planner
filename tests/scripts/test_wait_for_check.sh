@@ -97,9 +97,11 @@ assert_eq "$(calls)" "2" "a missing e2e run gives up after MISSING_POLLS polls a
 rc=0; CHECK_NAME='e2e;rm' bash scripts/wait-for-check.sh "$SHA" >/dev/null 2>&1 || rc=$?
 if [ "$rc" -ne 0 ]; then ok "a check name with odd characters is a usage error"; else bad "a check name with odd characters is a usage error"; fi
 
+# WAIT_SECONDS is 4, not 2: the script counts whole seconds ($SECONDS), so one 1 s sleep can read as 2 on a
+# slow runner and end the loop after a single poll (#275). With 4 it needs a 3 s stall to do so.
 echo "wait-for-check.sh: a failing gh call is not a missing run"
 reset; echo "$none" > "$T/runs_1.json"
-rc=0; STUB_GH_FAIL=1 WAIT_SECONDS=2 POLL_SECONDS=1 WAIT_SLEEP=sleep bash scripts/wait-for-check.sh "$SHA" >/dev/null 2>&1 || rc=$?
+rc=0; STUB_GH_FAIL=1 WAIT_SECONDS=4 POLL_SECONDS=1 WAIT_SLEEP=sleep bash scripts/wait-for-check.sh "$SHA" >/dev/null 2>&1 || rc=$?
 assert_eq "$rc" "0" "it exits 0"
 if [ "$(calls)" -ge 2 ]; then ok "and keeps polling instead of giving up early ($(calls) polls)"; else bad "and keeps polling instead of giving up early ($(calls) polls)"; fi
 
