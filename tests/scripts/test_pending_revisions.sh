@@ -56,7 +56,7 @@ run
 assert_eq "$(count)" "0" "agent reply after the trigger -> nothing pending"
 
 echo "pending: an automated report posted just after a /revise does not answer it (#168)"
-for marker in reviewer merge-gate review-skipped; do
+for marker in reviewer merge-gate review-skipped e2e-evidence; do
   new_sandbox; echo "$PRS" > "$T/prs.json"
   echo "[$(comment 2026-11-25T15:16:56Z '/revise' OWNER),$(comment 2026-11-25T15:17:02Z "Report. <!-- agent:$marker -->" OWNER)]" > "$T/issue_comments_15.json"
   run
