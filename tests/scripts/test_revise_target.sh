@@ -34,13 +34,15 @@ expect "kind=pr number=30 source=human " "a task maps to the PR on issue-16-*, n
 target issue_comment '{"issue":{"number":16,"labels":[{"name":"type:bug"},{"name":"x"}]}}'
 expect "kind=pr number=30 source=human " "a bug maps to its PR too"
 target issue_comment '{"issue":{"number":17,"labels":[{"name":"type:task"}]}}'
-expect "" "a task with no open PR launches nothing"
+expect "kind=task number=17 source=human " "a task with no open PR is a stalled task to restart (#183): kind task"
+target issue_comment '{"issue":{"number":18,"labels":[{"name":"type:bug"}]}}'
+expect "kind=task number=18 source=human " "so is a bug"
 echo "[]" > "$T/prs.json"
 target issue_comment '{"issue":{"number":16,"labels":[{"name":"type:task"}]}}'
-expect "" "no open PRs at all: nothing"
+expect "kind=task number=16 source=human " "no open PRs at all: kind task"
 echo '[{"number":30,"headRefName":"issue-16-scaffold","isCrossRepository":true}]' > "$T/prs.json"
 target issue_comment '{"issue":{"number":16,"labels":[{"name":"type:task"}]}}'
-expect "" "a fork's PR does not count"
+expect "kind=task number=16 source=human " "a fork's PR does not count"
 
 echo "revise-target: a comment on a feature or architecture issue revises the plan"
 new_sandbox

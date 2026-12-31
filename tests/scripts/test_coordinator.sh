@@ -170,6 +170,54 @@ assert_grep "$T/claude.args" 'issue #5' "prompt names the issue"
 assert_grep "$T/gh.log" 'issue comment 5 .*agent:ack' "acknowledges on the issue"
 assert_grep "$T/git.log" 'worktree add .*origin/main' "plan revisions start from main"
 
+echo "coordinator: /revise restarts a Blocked task that has no PR (#183)"
+STALLED='{"items":[{"id":"I40","status":"Blocked","content":{"number":40,"title":"Stalled"},"labels":["type:task"]}]}'
+stalled() { new_sandbox; echo "$STALLED" > "$T/items.json"; echo "$STATUS_FIELDS" > "$T/fields.json"
+  echo '[{"number":40,"labels":[{"name":"type:task"}]}]' > "$T/issues.json"
+  echo '[{"name":"main"},{"name":"wip-issue-40-stalled-20261101100000"},{"name":"wip-issue-40-stalled-20261102100000"},{"name":"wip-issue-400-other-20261103100000"}]' > "$T/branches.json"
+  echo '[{"id":1,"created_at":"2026-12-31T10:00:00Z","body":"/revise","author_association":"OWNER"}]' > "$T/issue_comments_40.json"
+  echo '{"body":"### Files likely touched\n- `scripts/x.sh`\n"}' > "$T/issue_40.json"; }
+stalled
+STUB_ITEM_ID=I40 PROJECT_NUMBER=1 bash "$SCRIPT" --revise task 40 > "$T/out" 2>&1
+assert_eq "$?" "0" "exits 0"
+assert_grep "$T/gh.log" 'project item-edit --id I40 .*o_ready' "the card moves to Ready"
+assert_grep "$T/gh.log" 'issue comment 40 .*Picked up.*wip-issue-40-stalled-20261102100000.*agent:ack' "the acknowledgement names the newest wip branch of this task only"
+assert_no_grep "$T/gh.log" 'issue comment 40 .*wip-issue-400' "not another task's branch"
+assert_count "$T/claude.calls" "called" 1 "a pass runs and the developer is dispatched"
+assert_grep "$T/claude.args" '"number":40' "for this task"
+assert_grep "$T/gh.log" 'issue comment 40 .*queued' "the acknowledgement says queued, not that the developer already started"
+echo "coordinator: a task with no saved wip branch is still restarted (#183)"
+stalled; rm -f "$T/branches.json"
+STUB_ITEM_ID=I40 PROJECT_NUMBER=1 bash "$SCRIPT" --revise task 40 > "$T/out" 2>&1
+assert_grep "$T/gh.log" 'project item-edit --id I40 .*o_ready' "the card still moves to Ready"
+assert_grep "$T/gh.log" 'issue comment 40 .*Picked up' "and is acknowledged without a branch name"
+echo "coordinator: the hourly pass restarts it the same way (#183)"
+stalled
+STUB_ITEM_ID=I40 PROJECT_NUMBER=1 bash "$SCRIPT" --once > "$T/out" 2>&1
+assert_grep "$T/gh.log" 'project item-edit --id I40 .*o_ready' "a pending /revise on a Blocked task sets it Ready"
+echo "coordinator: /revise on a task that is not Blocked does nothing (#183)"
+for st in Implementation Ready "In Review"; do
+  stalled; sed -i "s/\"status\":\"Blocked\"/\"status\":\"$st\"/" "$T/items.json"
+  STUB_ITEM_ID=I40 PROJECT_NUMBER=1 bash "$SCRIPT" --revise task 40 > "$T/out" 2>&1
+  assert_no_grep "$T/gh.log" 'item-edit' "a $st task: the card is not moved"
+  assert_no_grep "$T/gh.log" 'issue comment 40 ' "a $st task: no comment"
+done
+echo "coordinator: an untrusted or already answered /revise on a Blocked task does nothing (#183)"
+stalled; echo '[{"id":1,"created_at":"2026-12-31T10:00:00Z","body":"/revise","author_association":"NONE"}]' > "$T/issue_comments_40.json"
+STUB_ITEM_ID=I40 PROJECT_NUMBER=1 bash "$SCRIPT" --revise task 40 > "$T/out" 2>&1
+assert_no_grep "$T/gh.log" 'item-edit' "untrusted: the card is not moved"
+stalled; echo '[{"id":1,"created_at":"2026-12-31T10:00:00Z","body":"/revise","author_association":"OWNER"},{"id":2,"created_at":"2026-12-31T10:01:00Z","body":"Picked up. <!-- agent:ack -->","author_association":"OWNER"}]' > "$T/issue_comments_40.json"
+STUB_ITEM_ID=I40 PROJECT_NUMBER=1 bash "$SCRIPT" --revise task 40 > "$T/out" 2>&1
+assert_no_grep "$T/gh.log" 'item-edit' "answered: the card is not moved"
+echo "coordinator: a /revise on a task with an open PR still revises the PR (#183)"
+stalled; echo '[{"number":50,"headRefName":"issue-40-stalled"}]' > "$T/prs.json"
+STUB_ITEM_ID=I40 PROJECT_NUMBER=1 bash "$SCRIPT" --revise task 40 > "$T/out" 2>&1
+assert_no_grep "$T/gh.log" 'item-edit' "the task is not restarted"
+PROJECT_NUMBER=1 bash "$SCRIPT" --revise task x > "$T/out" 2>&1; rc=$?
+if [ "$rc" -ne 0 ]; then ok "a non-numeric task number is a usage error"; else bad "a non-numeric task number is a usage error"; fi
+PROJECT_NUMBER=1 bash "$SCRIPT" --revise task 40 --source reviewer > "$T/out" 2>&1; rc=$?
+if [ "$rc" -ne 0 ]; then ok "kind task takes only the human source"; else bad "kind task takes only the human source"; fi
+
 echo "coordinator: developer revises its own PR"
 new_sandbox; echo '[{"number":30,"headRefName":"issue-16-scaffold"}]' > "$T/prs.json"
 echo '[{"id":3,"submitted_at":"2026-10-26T10:00:00Z","state":"CHANGES_REQUESTED","body":"","author_association":"OWNER"}]' > "$T/pr_reviews_30.json"
