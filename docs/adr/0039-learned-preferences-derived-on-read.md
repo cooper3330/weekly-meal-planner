@@ -12,7 +12,7 @@ Issue #11, FR-3 to FR-9 and AC-2 to AC-7. ADR 0009 keeps learned preferences as 
 - A confirmed week with no ratings adds no evidence, so it creates or changes nothing (AC-2).
 
 **Evidence.** Each item has `(kind, key, label, direction, recorded_at, source)`.
-- A rating of `like` or `dislike` gives `kind = dish` and `key = meal_key(meal name)` (ADR 0018), so the same dish aggregates across weeks. `label` is the meal name, `direction` is likes or dislikes, and `recorded_at` is the feedback's `updated_at`. `indifferent` and no rating give no evidence.
+- A rating of `like` or `dislike` gives `kind = dish` and `key = meal_key(meal name)` (ADR 0018), so the same dish aggregates across weeks. `label` is the meal name, `direction` is likes or dislikes, and `recorded_at` is the feedback's `rated_at` (ADR 0038): the time the rating last changed value, not the time of the last save. So a note edit or a same-rating re-save after a Remove does not bring the old rating back. `indifferent` and no rating give no evidence.
 - Each note tag gives its own `kind`, `key = meal_key(subject)`, `label = subject`, its `direction` and its `recorded_at`.
 - `source` names the meal and its week, and for a tag also "from your note", so the page can show "You liked Teriyaki chicken bowl, week of 29 December" or "From your note on Teriyaki chicken bowl, week of 29 December".
 
@@ -35,7 +35,7 @@ CREATE TABLE learned_overrides (
 );
 ```
 - **Edit** ("Change to dislikes" or "Change to likes") sets `pinned_direction`. The record then has that direction whatever the counts say, so later feedback never overwrites a user edit (ADR 0009). The counts stay visible.
-- **Delete** ("Remove") sets `forgotten_before = now` and clears the pin. Every evidence item up to then stops counting, so the record disappears and stops influencing generation at once (AC-4). Feedback recorded after the deletion counts again and can bring the record back with fresh evidence only. The page says this beside the button. The underlying ratings, notes and tags are not deleted; they belong to their weeks, and the user manages them there (ADR 0038).
+- **Delete** ("Remove") sets `forgotten_before = now` and clears the pin. Every evidence item up to then stops counting, so the record disappears and stops influencing generation at once (AC-4). Feedback recorded after the deletion counts again and can bring the record back with fresh evidence only: a rating changed after it, a tag extracted or edited after it. Re-saving a meal's note with the same rating is not fresh evidence for the dish. The page says this beside the button. The underlying ratings, notes and tags are not deleted; they belong to their weeks, and the user manages them there (ADR 0038).
 - **Tag edits (FR-1b) and preference edits (FR-5)** act on different things. A tag edit changes one evidence item (its `recorded_at` becomes the edit time). A preference edit or delete acts on the whole `(kind, key)` group. Removing a tag removes that one item.
 - `POST /profile/learned/{kind}/{subject_key}/pin` with a `direction` field, and `POST /profile/learned/{kind}/{subject_key}/delete`. An unknown kind, or a key with no record, gives 404.
 

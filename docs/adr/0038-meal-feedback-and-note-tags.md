@@ -35,6 +35,7 @@ CREATE TABLE meal_feedback (
   rating          TEXT CHECK (rating IN ('dislike', 'indifferent', 'like')),  -- NULL: a note with no rating
   note            TEXT NOT NULL DEFAULT '',          -- trimmed, '\n' line endings, at most 500 characters
   note_status     TEXT NOT NULL CHECK (note_status IN ('no_note', 'summarized', 'not_summarized')),
+  rated_at        TEXT,                              -- when the rating last changed value; NULL with no rating
   updated_at      TEXT NOT NULL,                     -- UTC ISO 8601, injected clock
   UNIQUE (user_id, slate_option_id),
   CHECK (rating IS NOT NULL OR note <> '')
@@ -59,6 +60,7 @@ CREATE TABLE note_tags (
 **Saving feedback** (`save_feedback(conn, llm, user_id, week_start, option_id, rating, note, *, now)` in `src/mealplanner/learning/feedback.py`):
 1. The note is validated (trimmed, line endings normalized, at most 500 characters) and so is the rating. A bad value re-renders the page with the message beside that meal's form (400) and saves nothing.
 2. **Transaction 1** writes the rating and the note.
+   - `rated_at` is set to `now` only when the rating's value changes (including from none to a rating). It becomes NULL when the rating is cleared. A note-only save, or a save with the same rating, leaves it unchanged. The rating's evidence time is therefore `rated_at`, not `updated_at` (ADR 0039), so editing a note never makes an old rating count again after the user removed a learned preference.
    - When the note is empty, `note_status` is `no_note` and any old tags are deleted.
    - When the note is **unchanged** from the stored one, the status and the tags are kept (including the user's tag edits), and no model call is made. A rating change alone never calls the model.
    - When the note is **new or changed**, the old tags are deleted and `note_status` is `not_summarized`.
