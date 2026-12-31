@@ -860,3 +860,117 @@ def test_icons_are_solid() -> None:
     assert rule_for(".icon", "fill") == "currentColor"
     assert rule_for(".icon", "stroke") == "none"
     assert rule_for(".icon", "stroke-width") is None
+
+
+# --- guards for rules the app already keeps (#271, ADR 0035 Decision 15) -------------------
+
+PATTERN_FUNCTIONS = ("url(", "image-set(", "gradient(", "repeating-")
+FONT_URL = re.compile(r'url\("/static/fonts/[\w.-]+\.woff2"\)')
+
+
+def font_face_bodies(css: str) -> list[str]:
+    return re.findall(r"@font-face\s*\{([^{}]*)\}", css)
+
+
+def pattern_problems(css: str) -> list[str]:
+    """A background that draws a picture, pattern or gradient, or a ``url(`` that is not a font."""
+    problems = []
+    for prop, value in declarations(css):
+        low = value.lower()
+        if prop == "background-image" and low != "none":
+            problems.append(f"background-image: {value}")
+        elif prop == "background" and any(f in low for f in PATTERN_FUNCTIONS):
+            problems.append(f"background: {value}")
+    rest = css
+    for body in font_face_bodies(css):
+        for src in re.findall(r"src\s*:\s*([^;]+)", body):
+            urls = re.findall(r"url\([^)]*\)", src)
+            if not all(FONT_URL.fullmatch(u) for u in urls):
+                problems.append(f"@font-face src outside /static/fonts/: {src.strip()}")
+        rest = rest.replace(body, re.sub(r"src\s*:[^;]+;?", "", body))
+    if "url(" in rest.lower():
+        problems.append("url( outside the src of an @font-face rule")
+    return sorted(set(problems))
+
+
+def test_no_pattern_background() -> None:
+    assert pattern_problems(read_css()) == []
+
+
+FONT_FACE = (
+    '@font-face { font-family: "B"; font-weight: 400; '
+    'src: url("/static/fonts/bricolage-grotesque-400.woff2") format("woff2"); }'
+)
+
+
+@pytest.mark.parametrize(
+    "bad",
+    [
+        "body { background: url(/x.png) }",
+        ".a { background-image: url(/x.svg) }",
+        ".a { background-image: linear-gradient(red, blue); }",
+        ".a { background: repeating-linear-gradient(red, blue); }",
+        ".a { background: image-set(url(a.png) 1x); }",
+        ".a { content: url(/x.png); }",
+        '@font-face { src: url("/elsewhere/a.woff2") format("woff2"); }',
+        '@font-face { src: url("https://example.com/a.woff2"); }',
+        FONT_FACE + ".a { mask: url(/static/fonts/x.woff2); }",
+    ],
+)
+def test_pattern_checker_refuses(bad: str) -> None:
+    assert pattern_problems(bad)
+
+
+@pytest.mark.parametrize(
+    "good",
+    [
+        ".a { background: var(--card); }",
+        ".a { background-image: none; }",
+        "@media print { body { background: none; } }",
+        FONT_FACE,
+        FONT_FACE + FONT_FACE.replace("400", "700"),
+    ],
+)
+def test_pattern_checker_allows(good: str) -> None:
+    assert pattern_problems(good) == []
+
+
+def motion_problems(css: str) -> list[str]:
+    problems = ["@keyframes" for _ in re.findall(r"@(?:-\w+-)?keyframes", css, re.I)]
+    for prop, value in declarations(css):
+        moving = re.match(r"(-\w+-)?(animation|transition)(-|$)", prop)
+        if moving or (prop == "scroll-behavior" and value.lower() == "smooth"):
+            problems.append(f"{prop}: {value}")
+    return problems
+
+
+def test_no_motion() -> None:
+    assert motion_problems(read_css()) == []
+
+
+@pytest.mark.parametrize(
+    "bad",
+    [
+        "@keyframes spin { from { opacity: 0; } to { opacity: 1; } }",
+        ".a { animation: spin 1s; }",
+        ".a { animation-duration: 1s; }",
+        ".a { transition: opacity 0.2s; }",
+        ".a { transition-property: color; }",
+        "html { scroll-behavior: smooth; }",
+        ".placeholder { -webkit-animation: pulse 1s; }",
+    ],
+)
+def test_motion_checker_refuses(bad: str) -> None:
+    assert motion_problems(bad)
+
+
+@pytest.mark.parametrize(
+    "good",
+    [
+        ".a { color: var(--ink); }",
+        "html { scroll-behavior: auto; }",
+        ".a { background: var(--tint); }",
+    ],
+)
+def test_motion_checker_allows(good: str) -> None:
+    assert motion_problems(good) == []
