@@ -2,6 +2,7 @@
 # Publishes the screenshots of CI's e2e run on the pull request (#175, ADR 0030, #131).
 #
 # Usage: scripts/publish-evidence.sh            publish (or mark out of date) for one CI workflow_run
+#        scripts/publish-evidence.sh cleanup    delete expired evidence branches (#176), see below
 # Env (all passed through `env:` by .github/workflows/e2e-evidence.yml, never interpolated into a shell):
 #   EVIDENCE_RUN_ID      the CI run's id
 #   EVIDENCE_HEAD_SHA    its head commit (40 hex digits)
@@ -23,6 +24,14 @@
 #             `evidence/pr-<N>` (one orphan commit, one force-push naming only that ref) and write the
 #             one comment, edited in place.
 #
+# cleanup (daily, from the schedule and workflow_dispatch triggers; no pull request input reaches it):
+#   deletes `evidence/pr-<N>` for every pull request closed more than RETENTION_DAYS (14) days ago, and
+#   edits that PR's evidence comment to `Evidence expired on <date>; the CI artifact (kept 14 days) is gone
+#   too.` An open PR, or one closed 14 days ago or less, is kept. A branch whose name is not exactly
+#   `evidence/pr-<digits>` is left alone and logged. A failure on one branch is logged and the others are
+#   still handled; the exit status is then non-zero. Env: REPO, GH_TOKEN, and for tests EVIDENCE_NOW
+#   (a UTC time like 2026-12-31T00:00:00Z; default: now).
+#
 # The artifact was written by the PR's own e2e run, so it is untrusted. Nothing in it is executed,
 # sourced or interpolated into a command line; only validated file paths are used as paths. If anything
 # fails validation, nothing is pushed and the comment says `Evidence rejected for <sha>:` and why (all
@@ -41,6 +50,7 @@ FILE_RE='^([0-9]{2}-[a-z_]+(--AC-[0-9]+)?|final-full)\.png$'     # screenshot fi
 MAX_SUMMARY_BYTES=5242880    # summary.json is read by jq only; a bigger one is rejected
 FREE_TEXT_MAX=300            # free text shown in the comment is cut here
 COMMENT_MAX=60000            # GitHub refuses comments of 65,536 characters
+RETENTION_DAYS=14            # evidence branches live this long after their pull request closes (#176)
 MARKER='<!-- agent:e2e-evidence -->'
 BOT='github-actions[bot]'
 
@@ -52,7 +62,49 @@ REPO="${REPO:-${GITHUB_REPOSITORY:-$(gh repo view --json nameWithOwner -q .nameW
 case "$REPO" in */*) ;; *) echo "publish-evidence: REPO must be owner/name" >&2; exit 2 ;; esac
 REMOTE="${EVIDENCE_REMOTE:-https://github.com/$REPO.git}"
 
-usage() { echo "usage: scripts/publish-evidence.sh (env: EVIDENCE_RUN_ID, EVIDENCE_HEAD_SHA, EVIDENCE_EVENT, EVIDENCE_HEAD_REPO, EVIDENCE_ACTION)" >&2; exit 2; }
+usage() { echo "usage: scripts/publish-evidence.sh [cleanup]  (publish needs env: EVIDENCE_RUN_ID, EVIDENCE_HEAD_SHA, EVIDENCE_EVENT, EVIDENCE_HEAD_REPO, EVIDENCE_ACTION)" >&2; exit 2; }
+api_list() { gh api "$1" --paginate | jq -s 'add // []'; }
+
+# --- cleanup (#176) -------------------------------------------------------------------------------------
+if [ "${1:-}" = cleanup ]; then
+  [ $# -eq 1 ] || usage
+  now_iso="${EVIDENCE_NOW:-$(date -u +%Y-%m-%dT%H:%M:%SZ)}"
+  now=$(jq -nr --arg t "$now_iso" '$t | fromdateiso8601' 2>/dev/null) || { echo "publish-evidence: bad EVIDENCE_NOW '$now_iso'" >&2; exit 2; }
+  today=${now_iso%%T*}
+  limit=$((RETENTION_DAYS * 86400))
+  refs=$(gh api "repos/$REPO/git/matching-refs/heads/evidence/" --paginate --jq '.[].ref' 2>/dev/null) \
+    || { log "could not list the evidence branches"; exit 1; }
+  failed=0
+  while IFS= read -r ref; do
+    [ -n "$ref" ] || continue
+    name=${ref#refs/heads/}
+    if ! printf '%s' "$name" | grep -Eq '^evidence/pr-[0-9]+$'; then
+      log "leaving '$name' alone: not an evidence/pr-<N> branch"; continue
+    fi
+    n=${name#evidence/pr-}
+    if ! info=$(gh api "repos/$REPO/pulls/$n" --jq '[.state, (.closed_at // "")] | @tsv' 2>/dev/null); then
+      log "$name: could not read pull request #$n; keeping it"; failed=1; continue
+    fi
+    state=${info%%$'\t'*}; closed_at=${info#*$'\t'}
+    if [ "$state" != closed ] || [ -z "$closed_at" ]; then log "$name: #$n is $state; keeping it"; continue; fi
+    closed=$(jq -nr --arg t "$closed_at" '$t | fromdateiso8601' 2>/dev/null) || { log "$name: unreadable closed_at; keeping it"; failed=1; continue; }
+    if [ $((now - closed)) -le "$limit" ]; then log "$name: #$n closed within $RETENTION_DAYS days; keeping it"; continue; fi
+    if ! gh api -X DELETE "repos/$REPO/git/refs/heads/$name" >/dev/null 2>&1; then
+      log "$name: could not delete the branch"; failed=1; continue
+    fi
+    log "$name: deleted (#$n closed $closed_at)"
+    cid_body=$(api_list "repos/$REPO/issues/$n/comments?per_page=100" 2>/dev/null) || { log "$name: could not read the comments of #$n"; failed=1; continue; }
+    cid=$(jq -r --arg m "$MARKER" --arg bot "$BOT" '[.[]? | objects | select(.user.login == $bot and ((.body // "") | contains($m)))] | last | .id // empty' <<<"$cid_body" 2>/dev/null) || cid=""
+    [ -n "$cid" ] || continue
+    old=$(jq -r --argjson id "$cid" '[.[] | select(.id == $id)] | first | .body // ""' <<<"$cid_body")
+    cleanup_tmp=$(mktemp)
+    { printf 'Evidence expired on %s; the CI artifact (kept %s days) is gone too.\n' "$today" "$RETENTION_DAYS"; printf '%s\n' "$old" | sed '1d'; } > "$cleanup_tmp"
+    if ! gh api -X PATCH "repos/$REPO/issues/comments/$cid" -F "body=@$cleanup_tmp" >/dev/null 2>&1; then log "$name: could not edit the evidence comment"; failed=1; fi
+    rm -f "$cleanup_tmp"
+  done <<<"$refs"
+  exit "$failed"
+fi
+
 RUN="${EVIDENCE_RUN_ID:-}"; SHA="${EVIDENCE_HEAD_SHA:-}"; EVENT="${EVIDENCE_EVENT:-}"
 HEAD_REPO="${EVIDENCE_HEAD_REPO:-}"; ACTION="${EVIDENCE_ACTION:-}"
 case "$RUN" in ''|*[!0-9]*) usage ;; esac
@@ -66,8 +118,6 @@ RUN_URL="https://github.com/$REPO/actions/runs/$RUN"
 # --- verify ---------------------------------------------------------------------------------------
 [ "$EVENT" = pull_request ] || skip "the run's event is '$EVENT', not pull_request"
 [ "$HEAD_REPO" = "$REPO" ] || skip "the head repository '$HEAD_REPO' is not $REPO (no evidence for forks)"
-
-api_list() { gh api "$1" --paginate | jq -s 'add // []'; }
 
 open=$(api_list "repos/$REPO/pulls?state=open&base=main&per_page=100") || skip "could not list the open pull requests"
 matches=$(jq -c --arg s "$SHA" '[.[]? | objects | select(.head.sha == $s) | {number, repo: (.head.repo.full_name // "")}]' <<<"$open" 2>/dev/null) \
