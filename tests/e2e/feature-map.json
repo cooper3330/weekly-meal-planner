@@ -1,7 +1,8 @@
 {
   "internal": [
     {"route": "GET /healthz", "why": "supervisor health check, not a page"},
-    {"route": "MOUNT /static", "why": "stylesheet and other static files"}
+    {"route": "MOUNT /static", "why": "stylesheet and other static files"},
+    {"route": "GET /photos/{option_id}", "why": "photo bytes for option cards, not a page"}
   ],
   "features": [
     {
@@ -22,9 +23,10 @@
         {"control": {"role": "link", "name": "Profile"}, "result": "the profile page (tab bar)"}
       ],
       "implements": [],
-      "flows": ["home", "home-week", "tab-bar", "frame-edges", "font-and-icons"],
+      "flows": ["home", "home-week", "home-photo", "tab-bar", "frame-edges", "font-and-icons"],
       "sources": [
         "src/mealplanner/web/templates/home.html",
+        "src/mealplanner/web/templates/_card_media.html",
         "src/mealplanner/web/home.py"
       ],
       "phone_notes": ""
@@ -70,10 +72,12 @@
       "implements": [{"issue": 7, "criteria": ["AC-1", "AC-2", "AC-3", "AC-6", "AC-7", "AC-8", "AC-9"]},
         {"issue": 8, "criteria": ["AC-1", "AC-2", "AC-3", "AC-4", "AC-5", "AC-6", "AC-7", "AC-8", "AC-9", "AC-10"]}
       ],
-      "flows": ["wired-slate", "plan-cards", "plan-pick-states", "plan-pick-bar", "plan-last-card", "plan-generate-form", "plan-one-primary", "plan-change-limit", "plan-switch-url", "plan-numbers", "plan-error-beside-source", "plan-remove-pick"],
+      "flows": ["wired-slate", "plan-cards", "plan-pick-states", "plan-pick-bar", "plan-last-card", "plan-generate-form", "plan-one-primary", "plan-change-limit", "plan-switch-url", "plan-numbers", "plan-error-beside-source", "plan-remove-pick", "plan-photos", "plan-photo-fallback"],
       "sources": [
         "src/mealplanner/web/templates/plan.html",
         "src/mealplanner/web/templates/_option_card.html",
+        "src/mealplanner/web/templates/_card_media.html",
+        "src/mealplanner/web/templates/recipe_preview.html",
         "src/mealplanner/web/templates/_selection_summary.html",
         "src/mealplanner/web/templates/_pick_bar.html",
         "src/mealplanner/web/templates/_strip.html",

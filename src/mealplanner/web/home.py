@@ -18,7 +18,7 @@ from mealplanner.planning.week import week_start_for
 from mealplanner.profile.store import get_current_profile
 from mealplanner.web.auth import current_user_id
 from mealplanner.web.deps import get_catalog, get_db, get_now
-from mealplanner.web.plan import _cards, _nutrition, _today
+from mealplanner.web.plan import _cards, _nutrition, _today, _view_photos, media_of
 from mealplanner.web.routes import templates
 
 router = APIRouter()
@@ -46,15 +46,15 @@ async def home(
         "picks": [],
         "count": 0,
         "average": None,
-        "tile": 0,
-        "tile_name": "this week's meals",
+        "media": {"id": 0, "tile": 0, "name": "this week's meals", "photo": None},
     }
     if view is not None:
+        photos = _view_photos(conn, user_id, view)
         picks: list[dict[str, Any]] = []
         for meal_type in (MealType.lunch, MealType.dinner):  # lunch first, then dinner
             picks.extend(
                 {**card, "meal_type": LABELS[meal_type]}
-                for card in _cards(view, catalog, meal_type)
+                for card in _cards(view, catalog, meal_type, photos)
                 if card["picked"]
             )
         context["confirmed"] = view.confirmed
@@ -65,6 +65,5 @@ async def home(
         # The one image is the first pick that still fits; with none it is the plain tile.
         first = next((p for p in picks if p["available"]), None)
         if first is not None:
-            context["tile"] = first["tile"]
-            context["tile_name"] = first["name"]
+            context["media"] = media_of(first)
     return templates.TemplateResponse(request, "home.html", context)

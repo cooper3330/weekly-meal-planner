@@ -1,0 +1,2 @@
+{# The 8:5 media box of an option: its stored photo, or the plate tile when it has none. Expects `media` with id, tile, name and photo (width and height, or none). #}
+<div class="card-media tile-{{ media.tile }}">{% if media.photo %}<img src="/photos/{{ media.id }}" width="{{ media.photo.width }}" height="{{ media.photo.height }}" alt="Photo of {{ media.name }}" loading="lazy" decoding="async">{% else %}{% with card={"name": media.name} %}{% include "_plate.html" %}{% endwith %}{% endif %}</div>

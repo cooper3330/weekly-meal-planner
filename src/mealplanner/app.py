@@ -21,6 +21,7 @@ from mealplanner.photos.source import CommonsPhotoSource, PhotoSource
 from mealplanner.web.auth import cross_site_protection, make_identity_middleware
 from mealplanner.web.grocery import router as grocery_router
 from mealplanner.web.home import router as home_router
+from mealplanner.web.photos import router as photos_router
 from mealplanner.web.plan import router as plan_router
 from mealplanner.web.profile import router as profile_router
 from mealplanner.web.recipes import router as recipes_router
@@ -183,4 +184,5 @@ def create_app(
     app.include_router(plan_router)
     app.include_router(grocery_router)
     app.include_router(recipes_router)
+    app.include_router(photos_router)
     return app
