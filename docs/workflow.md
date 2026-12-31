@@ -120,6 +120,7 @@ The agents run on Actions by default, using the pinned `claude` CLI and the same
 |---|---|---|
 | `ci.yml` | PRs into `main`, pushes to `main` | two jobs, neither with secrets: `check` (`make check`) and `e2e` (every browser flow and the feature walk with the phone checks, ADR 0028; it skips itself in seconds when a PR changes no runtime path, and uploads its evidence as `e2e-evidence`) |
 | `risk-label.yml` | `pull_request_target` into `main`, and `labeled` | adds `risk:high`; on that label, turns auto-merge off |
+| `e2e-evidence.yml` | `workflow_run` of `CI` (`requested`, `completed`) | `scripts/publish-evidence.sh`: on a UI pull request from this repository, publishes the screenshots of CI's e2e run to the branch `evidence/pr-<N>` and keeps one comment on the PR up to date (see "Visual evidence on pull requests"). Base-branch code only; `contents: write`, `pull-requests: write`, `actions: read`, no secrets |
 | `coordinator.yml` | hourly (minute 17), "Run workflow", the `ready` label, a closed task or merged `issue-*` PR | `scripts/coordinator.sh --once`: dispatches the architect and developer |
 | `review.yml` | PRs into `main` from `issue-*` and `arch-*` branches of this repository | the reviewer agent, then `scripts/after-review.sh` (auto-merge or a revision) |
 | `revise.yml` | trusted comments and reviews, "Run workflow" | `scripts/coordinator.sh --revise`: one revision run |
@@ -142,6 +143,16 @@ The agents run on Actions by default, using the pinned `claude` CLI and the same
   Job timeouts are 55 minutes for the agents, 30 for the reviewer and 10 for CI.
 - **Revision budget.** At `REVISION_BUDGET` the PR gets the `needs-human` label (see "Review and revision loop").
 - **Local mode is the fallback.** `scripts/coordinator.sh` still runs on your machine (loop mode, or `--once`) when Actions is paused, out of quota or unavailable. Local mode does not run the reviewer or CI-fix workflows, so you review and merge by hand.
+
+## Visual evidence on pull requests
+For a UI pull request (one that changes a path in `.github/ui-paths`) from this repository, `e2e-evidence.yml` puts the screenshots of CI's `e2e` run on the PR (#131, ADR 0030, #175). One comment, marked `<!-- agent:e2e-evidence -->` and edited in place, shows for the current head commit: the CI run, the honest-limits line (demo data and the fake model, headless Chromium at the run's viewport, not a real phone), a table with one row per flow and walk feature, the criterion coverage of the linked task (`scripts/ui-coverage.sh`), the screenshots by commit-SHA URL (the steps that `show` a criterion and a failing flow's last screenshot inline, the rest in a collapsed section) and the cut-off line if the run was cut off.
+
+The screenshots live for 14 days after the pull request closes: `evidence/pr-<N>` is then deleted and the comment says the evidence expired (the daily cleanup, task #176; the CI artifact has the same 14-day retention).
+
+- **What it proves, and what not.** It publishes exactly the screenshots the job held, byte for byte, or none: if anything in the bundle fails validation (a symlink, a bad name or signature, a PNG over 1 MB, more than 400 PNGs or 60 MB, a `summary.json` field that breaks its pattern) nothing is pushed and the comment says `Evidence rejected for <sha>:` with each path and reason. It checks the bundle's shape only. The PR's own code runs in the `e2e` job, so a forged bundle can show false pictures; the reviewer rule against app or test code writing into the bundle is the guard (ADR 0030, Consequences).
+- **Where the images live.** One orphan commit on `evidence/pr-<N>`, replaced on every publish and force-pushed by the workflow token; the only push names that one ref. The comment embeds each image by the commit's SHA, so a later push cannot swap an image under an old comment. A comment too long for GitHub links the evidence tree instead of embedding the images. Branch names `evidence/*` start no workflow.
+- **Out of date and unavailable.** When a new head commit starts CI, the comment's first line says it is out of date. A non-UI change gets `Not re-run for <sha>: no UI change` on an existing comment (nothing on a PR with none). No artifact, a skipped or cancelled `e2e`, or no `summary.json` says `unavailable: <reason>` for that commit. Fork pull requests get nothing.
+- **Owners.** To keep `git fetch` from downloading evidence branches in your clone: `git config --add remote.origin.fetch '^refs/heads/evidence/*'`.
 
 ## Human gates
 - Spec approval: moving a spec to Ready.

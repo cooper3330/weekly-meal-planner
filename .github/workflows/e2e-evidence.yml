@@ -1,0 +1,55 @@
+name: E2E evidence
+
+# Publishes CI's e2e screenshots on the pull request (#175, #131, docs/adr/0030). It runs from this file
+# on the default branch (that is how `workflow_run` works) and checks out only the default branch, so no
+# pull request code runs here. The artifact it downloads was written by the PR's own e2e run, so
+# scripts/publish-evidence.sh trusts nothing in it: it validates the whole bundle, and publishes either
+# every screenshot or none. It holds `contents: write` only for one force-push, whose refspec names
+# nothing but refs/heads/evidence/pr-<N>. It uses no repository secret.
+#
+# `requested`: a new head commit started CI, so an existing evidence comment is marked out of date.
+# `completed`: the screenshots are published (UI pull requests only).
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [requested, completed]
+
+# One publish at a time per head branch; a run in progress is never cancelled (it may be mid-push).
+concurrency:
+  group: e2e-evidence-${{ github.event.workflow_run.head_branch }}
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+  pull-requests: write
+  actions: read
+
+jobs:
+  publish:
+    # Pull request runs only. The script checks the event, the head repository and the head commit again.
+    if: github.event.workflow_run.event == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      # The default branch, never the pull request: this job has a token that can push.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: false
+
+      # Lets `git push` use the workflow token. Nothing else in the job pushes.
+      - name: Let git use the workflow token
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh auth setup-git
+
+      - name: Publish the evidence
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          EVIDENCE_RUN_ID: ${{ github.event.workflow_run.id }}
+          EVIDENCE_HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+          EVIDENCE_EVENT: ${{ github.event.workflow_run.event }}
+          EVIDENCE_HEAD_REPO: ${{ github.event.workflow_run.head_repository.full_name }}
+          EVIDENCE_ACTION: ${{ github.event.action }}
+        run: bash scripts/publish-evidence.sh

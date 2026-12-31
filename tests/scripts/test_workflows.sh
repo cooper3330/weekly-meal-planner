@@ -740,4 +740,33 @@ else
   ok "no run: block interpolates event data"
 fi
 
+# --- e2e-evidence.yml: publishes CI's screenshots on the PR (#175, ADR 0030) -----------------------
+EE=.github/workflows/e2e-evidence.yml
+echo "workflows: e2e-evidence.yml"
+if [ -f "$EE" ]; then ok "e2e-evidence.yml exists"; else bad "e2e-evidence.yml exists"; fi
+ee_on=$(sed -n '/^on:/,/^[a-z]/p' "$EE" | sed '$d')
+if grep -Eq 'workflow_run:' <<<"$ee_on" && grep -Eq 'workflows:[[:space:]]*\[CI\]' <<<"$ee_on" && grep -Eq 'types:[[:space:]]*\[requested,[[:space:]]*completed\]' <<<"$ee_on"; then ok "e2e-evidence.yml triggers on workflow_run for CI, requested and completed"; else bad "e2e-evidence.yml triggers on workflow_run for CI, requested and completed"; fi
+if [ "$(grep -Ec '^  [a-z_]+:' <<<"$ee_on")" = 1 ]; then ok "and on nothing else (no pull_request, schedule or dispatch trigger on this path)"; else bad "and on nothing else"; fi
+ee_perm=$(sed -n '/^permissions:/,/^[a-z]/p' "$EE" | sed '1d;$d' | sed 's/^ *//' | grep . | sort | tr '\n' ' ')
+assert_eq "$ee_perm" "actions: read contents: write pull-requests: write " "e2e-evidence.yml has exactly contents: write, pull-requests: write and actions: read"
+assert_grep "$EE" 'ref:[[:space:]]*\$\{\{[[:space:]]*github\.event\.repository\.default_branch' "e2e-evidence.yml checks out the default branch"
+assert_eq "$(grep -c 'actions/checkout@' "$EE")" "1" "and only once"
+assert_grep "$EE" 'persist-credentials:[[:space:]]*false' "with persist-credentials: false"
+assert_no_grep "$EE" 'secrets\.' "e2e-evidence.yml uses no secrets"
+if awk '/^[[:space:]]+run:/{r=1; next} r && /^[[:space:]]+[a-z-]+:/ && !/^[[:space:]]{10,}/{r=0} r' "$EE" | grep -q 'github\.event'; then bad "no \${{ github.event.* }} inside a run: block"; else ok "no \${{ github.event.* }} inside a run: block"; fi
+if grep -E '^[[:space:]]+run:' "$EE" | grep -q '\${{'; then bad "no expression on a run: line"; else ok "no expression on a run: line"; fi
+for v in EVIDENCE_RUN_ID EVIDENCE_HEAD_SHA EVIDENCE_EVENT EVIDENCE_HEAD_REPO EVIDENCE_ACTION; do
+  assert_grep "$EE" "^[[:space:]]+$v:[[:space:]]*\\$\\{\\{[[:space:]]*github\\.event\\." "the event's $v goes in through env:"
+done
+assert_grep "$EE" 'concurrency:' "e2e-evidence.yml has a concurrency group"
+assert_grep "$EE" 'e2e-evidence-\$\{\{[[:space:]]*github\.event\.workflow_run\.head_branch' "per head branch"
+assert_grep "$EE" 'cancel-in-progress:[[:space:]]*false' "that does not cancel a run in progress"
+assert_no_grep "$EE" 'uses:[[:space:]]*[^@[:space:]]+@[^0-9a-f[:space:]]' "e2e-evidence.yml: every action is pinned to a commit SHA"
+assert_grep "$EE" 'run: bash scripts/publish-evidence\.sh$' "it runs scripts/publish-evidence.sh from the base-branch checkout"
+if grep -q 'publish-evidence\.sh' "$ROOT/scripts/publish-evidence.sh" && [ -x "$ROOT/scripts/publish-evidence.sh" ]; then ok "scripts/publish-evidence.sh exists and is executable"; else bad "scripts/publish-evidence.sh exists and is executable"; fi
+# The only push the publisher makes names one ref, and no other script force-pushes (ADR 0030).
+assert_eq "$(grep -cE 'git .*push' "$ROOT/scripts/publish-evidence.sh")" "1" "publish-evidence.sh pushes in one place"
+assert_grep "$ROOT/scripts/publish-evidence.sh" 'push -q --force "\$REMOTE" "\$EV_SHA:refs/heads/\$BRANCH"' "and that push names only refs/heads/evidence/pr-<N>"
+if grep -rlE 'push (--force|-f)|--force-with-lease' "$ROOT/.github/workflows" "$ROOT/scripts" | grep -v 'publish-evidence\.sh' | grep -q .; then bad "no other workflow or script force-pushes"; else ok "no other workflow or script force-pushes"; fi
+
 finish
