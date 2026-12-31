@@ -60,7 +60,9 @@ def decoration(page: Page, name: str) -> str:
 
 
 def test_tap_row_text_toggles(app: str, browser: Browser) -> None:
-    page = context(browser).new_page()
+    # The plain form post (JavaScript off) goes back to the row; with the script on, a tap
+    # does not navigate (tests/e2e/test_grocery_background.py).
+    page = context(browser, js=False).new_page()
     page.goto(app + "/grocery")
     before = row_of(page, ITEM)
     page.get_by_text(ITEM, exact=True).click()
@@ -82,7 +84,9 @@ def test_tap_row_text_toggles(app: str, browser: Browser) -> None:
 def test_tick_survives_reload_and_second_device(app: str, browser: Browser) -> None:
     page = context(browser).new_page()
     page.goto(app + "/grocery")
-    page.get_by_role("checkbox", name=f"Check off {ITEM}").click()
+    # The save runs in the background: wait for its answer before reloading.
+    with page.expect_response(lambda r: r.request.method == "POST" and r.status == 204):
+        page.get_by_role("checkbox", name=f"Check off {ITEM}").click()
     page.get_by_role("checkbox", name=f"Uncheck {ITEM}").wait_for()
     page.reload()
     page.get_by_role("checkbox", name=f"Uncheck {ITEM}").wait_for()
