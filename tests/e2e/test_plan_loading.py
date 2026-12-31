@@ -23,8 +23,13 @@ import pytest
 import uvicorn
 from playwright.sync_api import Browser, Page, ViewportSize, sync_playwright
 
-from agentbrowser import lifecycle
-from mealplanner.demo import DEMO_OWNER, build
+from agentbrowser import lifecycle, stub_cli
+from mealplanner.app import create_app
+from mealplanner.config import Settings
+from mealplanner.demo import DEMO_OWNER, FIXED_NOW, build
+from mealplanner.demo.client import DEFAULT_LLM_DIR, DemoLLMClient
+from mealplanner.demo.photos import DemoPhotoSource
+from mealplanner.llm.client import Message, T
 from tests.e2e import layout_shift
 
 VIEWPORT: ViewportSize = {"width": 360, "height": 640}
@@ -61,6 +66,7 @@ SNAPSHOT = """
         after: {form: rect(forms()), second: rect(cs[1]), thirdTop: rect(cs[2]) && rect(cs[2])[1]},
         sections,
         busy: box && box.getAttribute('aria-busy'),
+        cards: Array.from(document.querySelectorAll('.is-placeholder')).map(rect),
         media: Array.from(document.querySelectorAll('.is-placeholder .card-media')).map(rect),
         loadingClass: cs[1] ? cs[1].className : null,
         cardBusy: cs[1] ? cs[1].getAttribute('aria-busy') : null,
@@ -103,6 +109,20 @@ class Gate:
         return gated
 
 
+class FittingDemoClient(DemoLLMClient):
+    """The demo client, answering a slate call as the wired stub does: the options of the meal
+    type asked for, as many as the form asks (the canned file holds two of each)."""
+
+    def generate(
+        self, *, system: str, messages: list[Message], output: type[T], max_tokens: int
+    ) -> T:
+        prompt = "\n".join(str(m["content"]) for m in messages)
+        canned = json.loads((DEFAULT_LLM_DIR / f"{output.__name__}.json").read_text("utf-8"))
+        schema = output.model_json_schema()
+        fitted = stub_cli._fit(canned, prompt, schema)
+        return output.model_validate(fitted)
+
+
 @pytest.fixture
 def gate() -> Gate:
     return Gate()
@@ -117,7 +137,21 @@ def gated_url(tmp_path: Path, gate: Gate) -> Iterator[Callable[[str], str]]:
         with socket.socket() as sock:
             sock.bind(("127.0.0.1", 0))
             port = sock.getsockname()[1]
-        app = build.build_demo_app(tmp_path / f"data{len(servers)}", scenario, port=port)
+        data_dir = tmp_path / f"data{len(servers)}"
+        build.seed_data_dir(data_dir, scenario)
+        settings = Settings(
+            host="127.0.0.1",
+            port=port,
+            data_dir=data_dir,
+            allowed_hosts=(),
+            owner_login=DEMO_OWNER,
+        )
+        app = create_app(
+            settings,
+            llm_client=FittingDemoClient(),
+            clock=lambda: FIXED_NOW,
+            photo_source=DemoPhotoSource(),
+        )
         config = uvicorn.Config(gate.wrap(app), host="127.0.0.1", port=port, log_level="warning")
         server = uvicorn.Server(config)
         thread = threading.Thread(target=server.run, daemon=True)
@@ -224,6 +258,15 @@ def test_generate_shows_placeholders(gated_url: Callable[[str], str], gate: Gate
         assert seen["after"]["form"] == seen["before"]["form"]  # the form did not move
         assert seen["hint"]
         assert seen["shift"] == 0
+        see_the_slate(page)  # the navigation finishes and the real cards replace the blocks
+        real = page.evaluate(
+            "Array.from(document.querySelectorAll('article.option')).map("
+            "e => e.getBoundingClientRect().height)"
+        )
+        assert len(real) == 4
+        # The placeholder is the finished card's size: within a text line or two of every card.
+        for _x, _y, _width, height in seen["cards"]:
+            assert min(abs(height - r) for r in real) <= 24, (height, real)
 
 
 def test_placeholder_count_follows_form(gated_url: Callable[[str], str], gate: Gate) -> None:

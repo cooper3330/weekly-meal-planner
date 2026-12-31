@@ -72,8 +72,10 @@ def test_placeholder_has_no_digits_or_text(fresh: TestClient) -> None:
 def test_placeholder_has_the_card_s_rows(fresh: TestClient) -> None:
     body = placeholder(fresh.get("/plan").text)
     # The same rows as an option card: media box, name, description, meta, the strip, actions.
-    for hook in ("card-media", "line-name", "line-text", "meta", "strip", "actions"):
+    for hook in ("card-media", "line-name", "line-text", "strip", "line-details", "actions"):
         assert hook in body, hook
+    assert '<dl class="meta">' in body  # the card's own meta cells, so the shared rules size it
+    assert "<div><dt" in body
     assert len(re.findall(r'class="strip[ "]', body)) == 1
     assert len(re.findall(r"<div><span", body)) >= 4  # four strip cells
 
@@ -84,6 +86,12 @@ def test_script_only_on_plan(fresh: TestClient, make: Make, tmp_path: Path) -> N
     pages["/plan (open)"] = client.get("/plan").text
     for path in ("/", "/grocery", "/recipes", "/profile"):
         assert "app.js" not in client.get(path).text, path
+    option_id = re.search(r'id="option-(\d+)"', pages["/plan (open)"])
+    assert option_id is not None
+    preview = client.get(f"/plan/options/{option_id.group(1)}/recipe")
+    assert preview.status_code == 200
+    assert "app.js" not in preview.text
+    assert "<script" not in preview.text
     pick_some(client, tmp_path)
     assert confirm(client).status_code == 303
     pages["/plan (confirmed)"] = client.get("/plan").text
@@ -113,6 +121,9 @@ def test_placeholder_css_is_static() -> None:
         for body in parts:
             assert not re.search(r"animation|transition|shadow|gradient", body), (selector, body)
     assert "visibility: hidden" in rule(css, ".option.is-loading > *")
+    # A card being replaced is filled like the placeholder blocks: --line, from the tokens.
+    assert "background: var(--line)" in rule(css, ".option.is-loading")
+    assert "--tint" not in rule(css, ".option.is-loading")
 
 
 def test_app_js_only_adds_classes_and_nodes() -> None:
