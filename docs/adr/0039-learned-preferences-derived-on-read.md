@@ -9,7 +9,7 @@ Issue #11, FR-3 to FR-9 and AC-2 to AC-7. ADR 0009 keeps learned preferences as 
 ## Decision
 **Derived on read, by a pure function.** `derive_learned(evidence, overrides, exclusions) -> list[LearnedPreference]` in `src/mealplanner/learning/derive.py`. `load_learned(conn, user_id)` gathers the inputs and calls it. There is no stored table of derived records.
 - "Right away" (FR-3) holds by construction: the next read sees the saved feedback.
-- A confirmed week with no ratings adds no evidence, so it creates or changes nothing (AC-2).
+- A confirmed week with no feedback rows (no ratings and no notes) adds no evidence, so it creates or changes nothing (AC-2). Picks and skips add no evidence either. A note without a rating still counts: its tags are evidence.
 
 **Evidence.** Each item has `(kind, key, label, direction, recorded_at, source)`.
 - A rating of `like` or `dislike` gives `kind = dish` and `key = meal_key(meal name)` (ADR 0018), so the same dish aggregates across weeks. `label` is the meal name, `direction` is likes or dislikes, and `recorded_at` is the feedback's `rated_at` (ADR 0038): the time the rating last changed value, not the time of the last save. So a note edit or a same-rating re-save after a Remove does not bring the old rating back. `indifferent` and no rating give no evidence.
@@ -78,7 +78,7 @@ The empty state reads "Nothing learned yet. Rate meals on a confirmed week to te
 - Learning is plain unit tests over lists: given this evidence and these overrides, expect these records.
 - The generation prompt grows by at most 40 short lines. The cached system prompt does not change.
 - A deleted preference can come back only through new feedback, and the page says so.
-- `docs/product-spec.md` still says picks and skips feed preferences. The last task updates it.
+- `docs/product-spec.md` now says ratings and note tags feed learning, and picks and skips do not yet.
 
 ## Constitution check
 - P1 Local first: no new outbound call. Derivation is local code.
