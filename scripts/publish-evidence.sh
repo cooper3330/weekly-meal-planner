@@ -348,7 +348,7 @@ build_body() {
         --arg ev_sha "$EV_SHA" --arg coverage "$coverage" --arg marker "$MARKER" --argjson max "$FREE_TEXT_MAX" \
         --rawfile list "$tmp/pngs.txt" '
     def clean: tostring | gsub("[`<>\r\u0000-\u0008\u000b\u000c\u000e-\u001f]"; "") | .[0:$max];
-    def cell: clean | gsub("[|\n@]"; " ") | .[0:80];
+    def cell: clean | gsub("[|\n@\\[\\]()!]"; " ") | .[0:80];
     ($list | split("\n") | map(select(length > 0))) as $pngs
     | ([(.flows // [])[] | . + {kind: "flow", label: .name}] + [(.walk // [])[] | . + {kind: "walk", label: .feature}]) as $entries
     | def failures_of: ((.failures // []) | map(tostring));
