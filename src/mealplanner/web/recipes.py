@@ -17,6 +17,7 @@ from fastapi.responses import HTMLResponse, PlainTextResponse, RedirectResponse,
 from mealplanner.llm.client import LLMClient
 from mealplanner.llm.errors import LLMConfigError, LLMOutputError, LLMUnavailableError
 from mealplanner.nutrition.catalog import Catalog
+from mealplanner.photos.store import get_photo
 from mealplanner.planning.errors import OptionUnavailableError, ProfileRequiredError
 from mealplanner.planning.week import week_start_for
 from mealplanner.recipes.errors import (
@@ -47,7 +48,7 @@ from mealplanner.web import messages
 from mealplanner.web.auth import current_user_id
 from mealplanner.web.deps import get_catalog, get_db, get_llm_client, get_now
 from mealplanner.web.messages import Problem
-from mealplanner.web.plan import _nutrition, _today
+from mealplanner.web.plan import TILE_COUNT, _nutrition, _today
 from mealplanner.web.routes import templates
 
 router = APIRouter()
@@ -311,6 +312,13 @@ def _render_preview(
         context["unavailable"] = True
         return templates.TemplateResponse(request, "recipe_preview.html", context, status_code=409)
     context["item"] = _item_view(item)
+    stored = get_photo(conn, user_id, option_id)
+    context["media"] = {
+        "id": option_id,
+        "tile": option_id % TILE_COUNT,
+        "name": context["item"]["name"],
+        "photo": {"width": stored.width, "height": stored.height} if stored else None,
+    }
     return templates.TemplateResponse(
         request, "recipe_preview.html", context, status_code=status_code
     )

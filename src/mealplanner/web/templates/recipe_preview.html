@@ -16,6 +16,7 @@
 </div>
 {% else %}
 <section class="recipe-item card">
+  {% include "_card_media.html" %}
   {% if item.kind == "recipe" %}
   {% with recipe=item.recipe %}{% include "_recipe.html" %}{% endwith %}
   {% else %}

@@ -11,7 +11,7 @@ from mealplanner.app import MIGRATIONS_DIR
 from mealplanner.db import apply_migrations, connect
 from mealplanner.photos.fake import make_sample_image
 from mealplanner.photos.image import PreparedPhoto, prepare_photo
-from mealplanner.photos.store import get_photo, photo_ids, save_photo
+from mealplanner.photos.store import get_photo, photo_ids, photo_sizes, save_photo
 
 NOW = datetime(2026, 11, 1, 12, 0, tzinfo=UTC)
 
@@ -104,3 +104,12 @@ def test_photo_ids_scoped_by_user(conn: sqlite3.Connection, tmp_path: Path) -> N
     assert photo_ids(conn, 1, [10, 11, 20]) == {10}
     assert photo_ids(conn, 2, [10, 11, 20]) == {20}
     assert photo_ids(conn, 1, []) == set()
+
+
+def test_photo_sizes_scoped_by_user(conn: sqlite3.Connection, tmp_path: Path) -> None:
+    p = prepared()
+    save_photo(conn, tmp_path, 1, 10, p, "u", now=NOW)
+    save_photo(conn, tmp_path, 2, 20, p, "u", now=NOW)
+    assert photo_sizes(conn, 1, [10, 11, 20]) == {10: (p.width, p.height)}
+    assert photo_sizes(conn, 2, [10, 11, 20]) == {20: (p.width, p.height)}
+    assert photo_sizes(conn, 1, []) == {}

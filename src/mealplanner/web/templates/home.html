@@ -5,7 +5,7 @@
 {% from "_title.html" import title_block %}
 {% from "_strip.html" import strip %}
 {{ title_block("This week", week_start|week) }}
-<div class="card-media tile-{{ tile }}">{% with card={"name": tile_name} %}{% include "_plate.html" %}{% endwith %}</div>
+{% include "_card_media.html" %}
 {% if not has_profile %}
 <p>Set up your profile first, so the options fit your needs.</p>
 {% elif not has_slate %}

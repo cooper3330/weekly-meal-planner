@@ -1,0 +1,10 @@
+{
+  "proves": [{"issue": 234, "criteria": ["AC-17"]}],
+  "mode": "demo",
+  "scenario": "open_week",
+  "viewport": "360x640",
+  "steps": [
+    {"goto": "/plan"},
+    {"expect": {"role": "img", "name": "No photo of Lemon chicken and rice"}, "shows": "AC-17"}
+  ]
+}

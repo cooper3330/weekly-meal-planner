@@ -3,7 +3,7 @@
 {% from "_problem.html" import problem -%}
 {% if card.available %}
 <article class="option{% if card.picked %} picked{% endif %}" id="option-{{ card.id }}">
-  <div class="card-media tile-{{ card.tile }}">{% include "_plate.html" %}</div>
+  {% with media = card.media %}{% include "_card_media.html" %}{% endwith %}
   <h3>{{ card.name }}</h3>
   <p class="description">{{ card.description }}</p>
   <dl class="meta">

@@ -102,7 +102,11 @@ def test_real_map_has_the_expected_pages(real_map: dict[str, Any]) -> None:
         "profile-history",
         "profile-version",
     }
-    assert {i["route"] for i in real_map["internal"]} == {"GET /healthz", "MOUNT /static"}
+    assert {i["route"] for i in real_map["internal"]} == {
+        "GET /healthz",
+        "GET /photos/{option_id}",
+        "MOUNT /static",
+    }
     assert entry(real_map, "home")["reach"] == [{"goto": "/"}]
 
 
@@ -289,6 +293,9 @@ def test_existing_flow_file_is_accepted(
         "plan-numbers",
         "plan-error-beside-source",
         "plan-remove-pick",
+        "plan-photos",
+        "plan-photo-fallback",
+        "home-photo",
     )
     for listed in listed_flows:  # entries of the real map list their flows
         (tmp_path / f"{listed}.json").write_text("{}", encoding="utf-8")

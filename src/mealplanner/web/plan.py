@@ -8,6 +8,7 @@ import json
 import logging
 import re
 import sqlite3
+from collections.abc import Mapping
 from datetime import date, datetime
 from typing import Annotated, Any
 
@@ -21,6 +22,7 @@ from mealplanner.nutrition.compute import Nutrition
 from mealplanner.photos.fetch import attach_photos
 from mealplanner.photos.prune import prune_unpicked_photos
 from mealplanner.photos.source import PhotoSource
+from mealplanner.photos.store import photo_sizes
 from mealplanner.planning.errors import (
     OptionNotFoundError,
     OptionPickedError,
@@ -88,7 +90,33 @@ def _nutrition(n: Nutrition) -> dict[str, Any]:
     return {"kcal": n.kcal, "protein": n.protein_g, "carbs": n.carbs_g, "fat": n.fat_g}
 
 
-def _cards(view: SelectionView, catalog: Catalog, meal_type: MealType) -> list[dict[str, Any]]:
+def media_of(card: Mapping[str, Any]) -> dict[str, Any]:
+    """What ``_card_media.html`` draws for an option: its photo when it has one, else the tile."""
+    photo = (
+        {"width": card["photo_width"], "height": card["photo_height"]} if card["photo"] else None
+    )
+    return {"id": card["id"], "tile": card["tile"], "name": card["name"], "photo": photo}
+
+
+def _view_photos(
+    conn: sqlite3.Connection, user_id: int, view: SelectionView
+) -> dict[int, tuple[int, int]]:
+    """The stored photos (width, height) of the user's options in ``view``, in one query."""
+    ids = [
+        item.slot.option_id
+        for group in view.items.values()
+        for item in group
+        if item.slot.option_id is not None
+    ]
+    return photo_sizes(conn, user_id, ids)
+
+
+def _cards(
+    view: SelectionView,
+    catalog: Catalog,
+    meal_type: MealType,
+    photos: Mapping[int, tuple[int, int]],
+) -> list[dict[str, Any]]:
     cards: list[dict[str, Any]] = []
     full = view.pick_counts[meal_type] >= view.limit(meal_type)
     for item in view.items[meal_type]:
@@ -105,29 +133,32 @@ def _cards(view: SelectionView, catalog: Catalog, meal_type: MealType) -> list[d
             continue
         assert isinstance(slot, MealOption)
         assert slot.option_id is not None  # a stored option always has its id
-        cards.append(
-            {
-                "available": True,
-                "picked": item.picked,
-                "full": full,
-                "id": slot.option_id,
-                "tile": slot.option_id % TILE_COUNT,
-                "name": slot.draft.name,
-                "description": slot.draft.description,
-                "cook_minutes": slot.draft.cook_minutes,
-                "tags": slot.draft.tags,
-                "servings": slot.servings,
-                "ingredients": [
-                    {
-                        "quantity": i.quantity,
-                        "unit": i.unit.value,
-                        "name": catalog.get(i.ingredient_id).name,
-                    }
-                    for i in slot.draft.ingredients
-                ],
-                "nutrition": _nutrition(slot.nutrition),
-            }
-        )
+        card: dict[str, Any] = {
+            "available": True,
+            "picked": item.picked,
+            "full": full,
+            "id": slot.option_id,
+            "tile": slot.option_id % TILE_COUNT,
+            "photo": slot.option_id in photos,
+            "photo_width": photos[slot.option_id][0] if slot.option_id in photos else 0,
+            "photo_height": photos[slot.option_id][1] if slot.option_id in photos else 0,
+            "name": slot.draft.name,
+            "description": slot.draft.description,
+            "cook_minutes": slot.draft.cook_minutes,
+            "tags": slot.draft.tags,
+            "servings": slot.servings,
+            "ingredients": [
+                {
+                    "quantity": i.quantity,
+                    "unit": i.unit.value,
+                    "name": catalog.get(i.ingredient_id).name,
+                }
+                for i in slot.draft.ingredients
+            ],
+            "nutrition": _nutrition(slot.nutrition),
+        }
+        card["media"] = media_of(card)
+        cards.append(card)
     return cards
 
 
@@ -196,6 +227,7 @@ def _render(
         values = limits or (str(view.lunch_limit), str(view.dinner_limit))
         context["servings"] = _servings(conn, user_id)
         sections: list[dict[str, Any]] = []
+        photos = _view_photos(conn, user_id, view)
         for index, (meal_type, heading, noun) in enumerate(
             (
                 (MealType.lunch, "Lunches", "lunches"),
@@ -203,7 +235,7 @@ def _render(
             )
         ):
             other_type = MealType.dinner if meal_type is MealType.lunch else MealType.lunch
-            section_cards = _cards(view, catalog, meal_type)
+            section_cards = _cards(view, catalog, meal_type, photos)
             if view.confirmed:
                 # A confirmed week lists only the chosen meals.
                 section_cards = [c for c in section_cards if c["picked"]]

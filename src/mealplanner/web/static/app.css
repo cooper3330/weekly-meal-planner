@@ -617,6 +617,15 @@ details > * + * {
   border-radius: var(--radius-inner);
 }
 
+/* A photo fills the box and is cropped, never stretched. The box clips its corners, so the
+   image sets no radius and no border of its own. */
+.card-media img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
 .card-media .plate {
   display: block;
   width: 100%;

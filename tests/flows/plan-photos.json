@@ -1,0 +1,10 @@
+{
+  "proves": [{"issue": 234, "criteria": ["AC-16"]}],
+  "mode": "demo",
+  "scenario": "photos_week",
+  "viewport": "360x640",
+  "steps": [
+    {"goto": "/plan"},
+    {"expect": {"role": "img", "name": "Photo of Lemon chicken and rice"}, "shows": "AC-16"}
+  ]
+}

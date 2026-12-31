@@ -1,0 +1,10 @@
+{
+  "proves": [{"issue": 234, "criteria": ["AC-32"]}],
+  "mode": "demo",
+  "scenario": "photos_week",
+  "viewport": "360x640",
+  "steps": [
+    {"goto": "/"},
+    {"expect": {"role": "img", "name": "Photo of Lemon chicken and rice"}, "shows": "AC-32"}
+  ]
+}

@@ -92,3 +92,19 @@ def photo_ids(conn: sqlite3.Connection, user_id: int, option_ids: Collection[int
         (user_id, *ids),
     ).fetchall()
     return {int(r["slate_option_id"]) for r in rows}
+
+
+def photo_sizes(
+    conn: sqlite3.Connection, user_id: int, option_ids: Collection[int]
+) -> dict[int, tuple[int, int]]:
+    """``{option id: (width, height)}`` for the ids among ``option_ids`` that have a photo."""
+    ids = list(option_ids)
+    if not ids:
+        return {}
+    marks = ",".join("?" * len(ids))
+    rows = conn.execute(
+        "SELECT slate_option_id, width, height FROM option_photos WHERE user_id = ? "
+        f"AND slate_option_id IN ({marks})",
+        (user_id, *ids),
+    ).fetchall()
+    return {int(r["slate_option_id"]): (int(r["width"]), int(r["height"])) for r in rows}
