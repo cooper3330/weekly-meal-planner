@@ -24,6 +24,7 @@ assert_eq()      { if [ "$1" = "$2" ]; then ok "$3"; else bad "$3 (expected '$2'
 #   prs.json issues.json                                                (gh pr list / gh issue list)
 #   issue_comments_<N>.json pr_comments_<N>.json pr_reviews_<N>.json    (REST comment endpoints)
 #   run_<id>.json run_jobs_<id>.json main_runs.json                     (Actions: a run, its jobs, CI runs on main)
+#   branches.json                                                       (repos/.../branches: [{name}])
 #   pr_view_<N>.json                                                   (gh pr view N --json ...; default: open, no branch)
 #   release_latest.json ref_<tag>.json gittag_<sha>.json                (scripts/pin-action.sh lookups)
 new_sandbox() {
@@ -86,6 +87,7 @@ if [ "$1" = "api" ]; then
   path="${2%%\?*}"
   case "$path" in
     repos/*/milestones)        emit "$STUB_DIR/milestones.json" ;;
+    repos/*/branches)          emit "$STUB_DIR/branches.json" ;;   # [{name}]: the repository's branches (wip-* lookups, #183)
     repos/*/issues/*/comments) n="${path#repos/*/issues/}"; emit "$STUB_DIR/issue_comments_${n%%/*}.json" ;;
     repos/*/pulls/*/comments)  n="${path#repos/*/pulls/}";  emit "$STUB_DIR/pr_comments_${n%%/*}.json" ;;
     repos/*/pulls/*/reviews)   n="${path#repos/*/pulls/}";  emit "$STUB_DIR/pr_reviews_${n%%/*}.json" ;;
@@ -125,7 +127,7 @@ case "$1 $2" in
     fi ;;
   "project create")     echo '{"number":7}' > "$STUB_DIR/created.json"; emit "$STUB_DIR/created.json" ;;
   "project link")        if [ -n "${STUB_LINK_FAIL:-}" ]; then echo "has different owner from '@me'" >&2; exit 1; fi ;;
-  "pr list")             emit "$STUB_DIR/prs.json" ;;
+  "pr list")             [ -n "${STUB_PR_LIST_FAIL:-}" ] && { echo "gh: HTTP 502" >&2; exit 1; }; emit "$STUB_DIR/prs.json" ;;
   "pr view")             f="$STUB_DIR/pr_view_$3.json"; [ -f "$f" ] || echo '{"state":"OPEN","headRefName":"","headRefOid":""}' > "$f"; emit "$f" ;;
   "issue list")          emit "$STUB_DIR/issues.json" ;;
   "run list")            emit "$STUB_DIR/run_list.json" ;;   # [{workflowName, conclusion, status, createdAt}]
