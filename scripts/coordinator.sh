@@ -3,7 +3,7 @@
 # hands each to the coordinator agent (which dispatches the architect/developer).
 #
 # Usage: PROJECT_NUMBER=1 ./scripts/coordinator.sh [--once | --ready-label <issue-number>]
-#        PROJECT_NUMBER=1 ./scripts/coordinator.sh --revise <pr|issue> <number> [--source human|reviewer]
+#        PROJECT_NUMBER=1 ./scripts/coordinator.sh --revise <pr|issue|task> <number> [--source human|reviewer]
 #   --revise runs one revision for one item and exits (event-driven, from .github/workflows/revise.yml).
 #   With --source human (default) the item must be pending according to scripts/pending-revisions.sh;
 #   with --source reviewer it must be an open issue-* PR (the developer revises it) or arch-* PR (the
@@ -11,6 +11,8 @@
 #   --source ci --run <run-id> (from .github/workflows/ci-fix.yml) revises an issue-* PR whose `check` job
 #   failed in that run, on the PR's current head, while main is green and the revision budget (shared with
 #   the reviewer source) is not spent. An arch-* PR gets the needs-human label instead.
+#   --revise task N (human source only, #183) restarts a stalled task: when a trusted /revise is pending on
+#   task or bug issue N, it has no open PR and its card is Blocked, the card moves to Ready and a pass runs.
 #        --ready-label N handles one `ready` label event on issue N (sets its card to Ready if it is not
 #        yet moving, removes the label), then runs one pass like --once.
 # Env:   PROJECT_NUMBER       (required) the GitHub Project number
@@ -35,7 +37,7 @@
 set -euo pipefail
 
 usage() {
-  echo "usage: scripts/coordinator.sh [--once | --ready-label <issue-number> | --revise <pr|issue> <number> [--source human|reviewer | --source ci --run <run-id>]]" >&2
+  echo "usage: scripts/coordinator.sh [--once | --ready-label <issue-number> | --revise <pr|issue|task> <number> [--source human|reviewer | --source ci --run <run-id>]]" >&2
   exit 2
 }
 
@@ -56,7 +58,7 @@ case "${1:-}" in
   --revise)
     [ $# -ge 3 ] || usage
     REV_KIND="$2"; REV_NUMBER="$3"; shift 3
-    case "$REV_KIND" in pr|issue) ;; *) usage ;; esac
+    case "$REV_KIND" in pr|issue|task) ;; *) usage ;; esac
     case "$REV_NUMBER" in ''|*[!0-9]*) usage ;; esac
     while [ $# -gt 0 ]; do
       [ $# -ge 2 ] || usage
@@ -222,12 +224,44 @@ post_comment() { # kind number body
 # as handled so a persistent failure is not retried every pass; the reviewer comments /revise
 # again after fixing it.
 #
+# A trusted /revise on a task issue with no open PR (#183). If the task is stalled (its card is Blocked:
+# a stopped run was salvaged to a wip branch, or the owner parked it), the card moves to Ready, the
+# acknowledgement names the saved branch, and a pass dispatches the developer again. A card in any other
+# state is a task that is in progress, so the comment is left alone and nothing happens.
+restart_stalled_task() { # issue-number
+  local n="$1" rc=0 status wip note
+  status=$(bash ./scripts/board.sh current "$n" 2>/dev/null) || rc=$?
+  if [ "$rc" -ne 0 ]; then
+    echo "$(ts) could not read the card for #$n (exit $rc); not restarting it" >&2
+    return 0
+  fi
+  if [ "$status" != Blocked ]; then
+    echo "$(ts) #$n is ${status:-without a status}, not Blocked: not a stalled task; nothing to do"
+    return 0
+  fi
+  # The newest saved branch. The name ends in a timestamp and the slug is fixed per task, so a plain sort
+  # puts the latest last. A failed lookup only means the acknowledgement names no branch.
+  wip=$( { gh api "repos/$REPO/branches?per_page=100" --paginate --jq '.[].name' 2>/dev/null || true; } \
+    | { grep -E "^wip-issue-$n-" || true; } | sort | tail -n 1)
+  bash ./scripts/board.sh status "$n" Ready || { echo "$(ts) could not set #$n to Ready; comment /revise again to retry" >&2; return 1; }
+  note="it is queued for the developer, who is started by the pass that follows if the daily cap and the usage limit allow."
+  if [ -n "$wip" ]; then
+    note="$note Unfinished work from the stopped run is on the branch \`$wip\`: the developer starts from it instead of from scratch."
+  fi
+  post_comment issue "$n" "Picked up: this task was stalled with no PR, so it is back in Ready; $note If this run fails too, comment /revise again. <!-- agent:ack -->"
+  ready_pass
+}
+
 # revise_item runs one revision for one item ({kind, number, agent, branch?, linked_issue?}). With source
 # "reviewer" the feedback is the reviewer agent's CHANGES_REQUESTED review (the developer is told so in
 # its prompt), and the acknowledgement carries source=reviewer, which is how scripts/after-review.sh
 # counts rounds against REVISION_BUDGET.
 revise_item() { # item-json [source] [ci-run-id] [failed CI jobs, e.g. "check e2e"]
   local item="$1" source="${2:-human}" run="${3:-}" jobs="${4:-check}" jobs_s="" kind number agent branch linked ack prompt wt fail turns marker
+    if [ "$(jq -r .kind <<<"$item")" = task ]; then
+      restart_stalled_task "$(jq -r .number <<<"$item")"
+      return $?
+    fi
     if [[ "$jobs" == *" "* ]]; then jobs_s="s"; fi
     kind=$(jq -r .kind <<<"$item")
     number=$(jq -r .number <<<"$item")
@@ -524,7 +558,7 @@ hold_for_interactive() {
 # remote. They go to a NEW branch, wip-<branch>-<time>, never onto the agent's own branch (that may
 # have an open PR). Returns non-zero when they could not be saved, so the caller keeps the worktree.
 salvage_worktree() {
-  local wt="$1" dirty unpushed base wip n
+  local wt="$1" dirty unpushed base wip n open_prs has_pr
   dirty=$(git -C "$wt" status --porcelain 2>/dev/null || true)
   unpushed=$(git -C "$wt" rev-list --count HEAD --not --remotes 2>/dev/null || echo 0)
   if [ -z "$dirty" ] && [ "${unpushed:-0}" -eq 0 ]; then return 0; fi
@@ -542,7 +576,21 @@ salvage_worktree() {
   echo "$(ts) unfinished agent work saved to branch $wip"
   n=$(sed -nE 's/^issue-([0-9]+)-.*/\1/p' <<<"$base")
   if [ -n "$n" ]; then
-    post_comment issue "$n" "A headless run stopped with unfinished work. It was saved to branch \`$wip\` (not the PR branch). Continue from it, or restart the task. <!-- agent:coordinator -->"
+    # Only a lookup that worked and found no open PR on this branch means "no PR". A failed lookup is
+    # unknown, and then the old behaviour stands: the comment, and the card is left where it is.
+    has_pr=unknown
+    if open_prs=$(gh pr list --repo "$REPO" --state open --limit 100 --json headRefName 2>/dev/null) \
+       && jq -e 'type == "array"' >/dev/null 2>&1 <<<"$open_prs"; then
+      if jq -e --arg b "$base" 'any(.[]; .headRefName == $b)' >/dev/null 2>&1 <<<"$open_prs"; then has_pr=yes; else has_pr=no; fi
+    fi
+    if [ "$has_pr" != no ]; then
+      post_comment issue "$n" "A headless run stopped with unfinished work. It was saved to branch \`$wip\` (not the PR branch). Continue from it, or restart the task. <!-- agent:coordinator -->"
+    else
+      # No PR, so nothing shows that the task needs attention and nothing would dispatch it again (#183):
+      # make the stall visible, and say how to restart it.
+      post_comment issue "$n" "A headless run stopped with unfinished work and opened no PR. It was saved to branch \`$wip\`. The task is now Blocked so the stall is visible; comment /revise to put it back in Ready and start the developer again from that branch. <!-- agent:coordinator -->"
+      bash ./scripts/board.sh status "$n" Blocked || echo "$(ts) could not move #$n to Blocked" >&2
+    fi
   fi
   return 0
 }
@@ -622,7 +670,7 @@ ready_pass() {
   if [ "$(jq length <<<"$ready")" -eq 1 ]; then
     guard_kind=issue; guard_number=(--number "$(jq -r '.[0].number' <<<"$ready")")
   fi
-  out=$(cd "$wt" && bash "$GUARD" run --kind "$guard_kind" ${guard_number[@]+"${guard_number[@]}"} -- claude -p "Project $PROJECT_NUMBER (owner $OWNER), MAX_PARALLEL=$MAX_PARALLEL. Items in Ready (item_id is the board item ID): $ready. Only tasks whose Blocked by: blockers are done are listed. Run one coordination pass per docs/workflow.md and report what you dispatched. You are in a fresh git worktree at origin/main; the agents you start work in it too. To change an item's Status, run: scripts/board.sh status <issue-number> <Status name>; it is the only way to touch the board. When you dispatch the architect, tell it the project number and owner and to use scripts/board.sh (add <issue-url>, status <issue-number> <Status name>) to put the task issues it creates on the board: in Ready, or in Plan Review if it has open questions for the owner. Turn caps: when you start the architect, pass --max-turns $ARCHITECT_MAX_TURNS; when you start the developer, pass --max-turns $DEVELOPER_MAX_TURNS." \
+  out=$(cd "$wt" && bash "$GUARD" run --kind "$guard_kind" ${guard_number[@]+"${guard_number[@]}"} -- claude -p "Project $PROJECT_NUMBER (owner $OWNER), MAX_PARALLEL=$MAX_PARALLEL. Items in Ready (item_id is the board item ID): $ready. Only tasks whose Blocked by: blockers are done are listed. If a branch named wip-issue-<number>-* exists on origin for a task you dispatch, an earlier run of that task stopped and saved its unfinished work there: tell the developer to start from that branch (git fetch origin, then check it out) instead of from scratch. Run one coordination pass per docs/workflow.md and report what you dispatched. You are in a fresh git worktree at origin/main; the agents you start work in it too. To change an item's Status, run: scripts/board.sh status <issue-number> <Status name>; it is the only way to touch the board. When you dispatch the architect, tell it the project number and owner and to use scripts/board.sh (add <issue-url>, status <issue-number> <Status name>) to put the task issues it creates on the board: in Ready, or in Plan Review if it has open questions for the owner. Turn caps: when you start the architect, pass --max-turns $ARCHITECT_MAX_TURNS; when you start the developer, pass --max-turns $DEVELOPER_MAX_TURNS." \
     --agent coordinator --permission-mode acceptEdits --output-format json --max-turns "$COORDINATOR_MAX_TURNS" \
     --allowedTools "${ALLOWED_TOOLS[@]}") || rc=$?
   report_run "$out"

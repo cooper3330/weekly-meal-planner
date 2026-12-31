@@ -46,6 +46,42 @@ assert_grep "$T/gh.log" 'issue comment 32 ' "the issue is told where the work is
 assert_grep "$T/out" 'wip-issue-32-ci-' "and the output names the branch"
 assert_grep "$T/git.log" 'worktree remove --force' "the worktree is removed once the work is safe"
 
+echo "dispatch: a stopped run with no PR leaves the card Blocked, once (#183)"
+sandbox "$ITEMS32"; issue_body 32 "$SAFE"
+STUB_GIT_DIRTY=1 STUB_GIT_BRANCH=issue-32-ci run
+assert_grep "$T/gh.log" 'project item-edit .*o_blocked' "the card moves to Blocked"
+assert_count "$T/gh.log" 'issue comment 32 ' 1 "one comment"
+assert_grep "$T/gh.log" 'issue comment 32 .*wip-issue-32-ci-' "that names the saved branch"
+assert_grep "$T/gh.log" 'issue comment 32 .*/revise' "and says /revise restarts the task"
+echo "dispatch: the next pass does not repeat the comment or the move (#183)"
+sandbox "$ITEMS32"; issue_body 32 "$SAFE"
+STUB_ITEM_ID=I32 STUB_GIT_DIRTY=1 STUB_GIT_BRANCH=issue-32-ci run
+assert_grep "$T/items.json" '"status": *"Blocked"' "the first pass left the card Blocked"
+c1=$(grep -c 'issue comment 32 ' "$T/gh.log"); e1=$(grep -c 'item-edit' "$T/gh.log"); k1=$(wc -l < "$T/claude.calls" | tr -d ' ')
+STUB_ITEM_ID=I32 STUB_GIT_DIRTY=1 STUB_GIT_BRANCH=issue-32-ci run
+assert_eq "$(grep -c 'issue comment 32 ' "$T/gh.log")" "$c1" "a second pass posts no second comment"
+assert_eq "$(grep -c 'item-edit' "$T/gh.log")" "$e1" "and makes no second card move"
+assert_eq "$(wc -l < "$T/claude.calls" | tr -d ' ')" "$k1" "and dispatches nothing (a Blocked card is not Ready)"
+echo "dispatch: the open-PR lookup lists up to 100 PRs, and a failed lookup changes nothing (#183)"
+sandbox "$ITEMS32"; issue_body 32 "$SAFE"
+STUB_GIT_DIRTY=1 STUB_GIT_BRANCH=issue-32-ci run
+assert_grep "$T/gh.log" 'pr list .*--state open .*--limit 100' "the lookup asks for 100, not gh's default of 30"
+sandbox "$ITEMS32"; issue_body 32 "$SAFE"
+STUB_PR_LIST_FAIL=1 STUB_GIT_DIRTY=1 STUB_GIT_BRANCH=issue-32-ci run
+assert_grep "$T/gh.log" 'issue comment 32 .*wip-issue-32-ci-' "a failed lookup: the comment still names the saved branch"
+assert_no_grep "$T/gh.log" 'item-edit .*o_blocked' "but the card is not moved to Blocked"
+assert_no_grep "$T/gh.log" 'issue comment 32 .*/revise' "and /revise is not offered as a restart"
+echo "dispatch: a stopped run that has an open PR is not moved to Blocked (#183)"
+sandbox "$ITEMS32"; issue_body 32 "$SAFE"; echo '[{"number":60,"headRefName":"issue-32-ci"}]' > "$T/prs.json"
+STUB_GIT_DIRTY=1 STUB_GIT_BRANCH=issue-32-ci run
+assert_grep "$T/gh.log" 'issue comment 32 .*wip-issue-32-ci-' "the comment still names the saved branch"
+assert_no_grep "$T/gh.log" 'item-edit .*o_blocked' "but the card is left alone"
+assert_no_grep "$T/gh.log" 'issue comment 32 .*/revise' "and /revise is not offered as a restart"
+echo "dispatch: the dispatch prompt points the developer at a saved wip branch (#183)"
+sandbox "$ITEMS32"; issue_body 32 "$SAFE"
+run
+assert_grep "$T/claude.args" 'wip-issue-' "the coordinator is told to look for wip-issue-<N>-* branches"
+
 echo "dispatch: commits that were never pushed are saved too"
 sandbox "$ITEMS32"; issue_body 32 "$SAFE"
 STUB_GIT_UNPUSHED=2 STUB_GIT_BRANCH=issue-32-ci run

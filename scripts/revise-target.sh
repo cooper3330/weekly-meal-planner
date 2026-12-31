@@ -6,7 +6,8 @@
 # The rules (the same scoping as scripts/pending-revisions.sh):
 #   - a comment on a PR: kind=pr, the PR, for issue-* and arch-* branches of this repository only;
 #   - a comment on a task or bug issue: kind=pr, the open PR on the branch issue-<N>-* (the task's
-#     linked PR); none open means nothing;
+#     linked PR); with none open, kind=task: a stalled task to restart (#183). coordinator.sh
+#     --revise task checks that the card is Blocked and the /revise is trusted and unanswered;
 #   - a comment on a feature or architecture issue: kind=issue, the issue (plan feedback);
 #   - a review or a review comment: kind=pr, the PR (issue-* and arch-* branches of this repository);
 #   - workflow_dispatch: the kind, number and source inputs, passed through after validation.
@@ -62,7 +63,7 @@ case "$GITHUB_EVENT_NAME" in
         # The task's PR is the open one on issue-<N>-*. Several would be unusual; take the lowest number.
         pr_number=$(gh pr list --repo "$REPO" --state open --limit 100 --json number,headRefName,isCrossRepository \
           | jq -r --arg p "issue-$number-" '[.[] | select((.isCrossRepository // false | not) and (.headRefName | startswith($p))) | .number] | sort | first // empty')
-        if [ -n "$pr_number" ]; then emit pr "$pr_number"; fi
+        if [ -n "$pr_number" ]; then emit pr "$pr_number"; else emit task "$number"; fi
         ;;
       *" type:feature "*|*" type:architecture "*)
         emit issue "$number"
