@@ -233,4 +233,21 @@ run
 assert_eq "$(count)" "1" "an issue-* branch with no issue number still works from the PR's own comments"
 assert_eq "$(field '.[0].linked_issue')" "null" "and has no linked issue"
 
+BIGF=$(mktemp)
+echo "pending: a long comment history does not overflow the command line (#275)"
+# A single command-line argument is capped at 128 KiB on Linux; a busy PR's comments exceed it.
+head -c 200000 /dev/zero | tr '\0' 'x' > "$BIGF"
+bigcomment() { jq -c --rawfile b "$BIGF" '{id: 1, created_at: "2026-10-28T01:20:00Z", body: $b, author_association: "NONE", user: {login: "someone"}}' <<<'{}'; }
+new_sandbox; echo '[{"number":47,"headRefName":"issue-x-no-number"}]' > "$T/prs.json"
+echo "[$(bigcomment),$(comment 2026-10-28T01:22:58Z '/revise' OWNER)]" > "$T/issue_comments_47.json"
+run
+assert_eq "$(cat "$T/rc")" "0" "exits 0 with 200 KB of comments"
+assert_eq "$(count)" "1" "and still finds the pending /revise"
+new_sandbox; echo '[{"number":15,"headRefName":"arch-5-x"}]' > "$T/prs.json"
+echo '[{"number":5,"labels":[{"name":"type:feature"}]}]' > "$T/issues.json"
+echo "[$(bigcomment),$(comment 2026-10-28T01:22:58Z '/revise' OWNER)]" > "$T/issue_comments_5.json"
+run
+assert_eq "$(cat "$T/rc")" "0" "plan issues: exits 0 with 200 KB of comments"
+assert_eq "$(field '[.[]|select(.kind=="issue")]|length')" "1" "plan issues: still finds the pending /revise"
+
 finish

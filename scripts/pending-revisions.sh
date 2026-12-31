@@ -50,6 +50,8 @@ PENDING_JQ='
 api_list() { gh api "$1" --paginate | jq -s 'add // []'; }
 
 results=""
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
 
 # --- agent pull requests -------------------------------------------------------------------
 prs=$(gh pr list --state open --limit 100 --json number,headRefName)
@@ -69,9 +71,14 @@ while IFS=$'\t' read -r number branch; do
   linked=$(sed -nE 's/^issue-([0-9]+)-.*/\1/p' <<<"$branch")
   li="[]"
   if [ -n "$linked" ]; then li=$(api_list "repos/$REPO/issues/$linked/comments?per_page=100"); fi
-  verdict=$(jq -n --argjson ic "$ic" --argjson rc "$rc" --argjson rv "$rv" --argjson li "$li" --argjson trusted "$TRUSTED" \
-    "[(\$ic + \$rc + \$li)[] | {t: .created_at, body: .body, assoc: .author_association, state: null}]
-     + [\$rv[] | {t: .submitted_at, body: .body, assoc: .author_association, state: .state}]
+  # The comment lists go in as files, not --argjson: a long history exceeds the 128 KiB limit on a
+  # single command-line argument ("Argument list too long", #275).
+  printf '%s' "$ic" > "$work/ic.json"; printf '%s' "$rc" > "$work/rc.json"
+  printf '%s' "$rv" > "$work/rv.json"; printf '%s' "$li" > "$work/li.json"
+  verdict=$(jq -n --slurpfile ic "$work/ic.json" --slurpfile rc "$work/rc.json" --slurpfile rv "$work/rv.json" \
+    --slurpfile li "$work/li.json" --argjson trusted "$TRUSTED" \
+    "[(\$ic[0] + \$rc[0] + \$li[0])[] | {t: .created_at, body: .body, assoc: .author_association, state: null}]
+     + [\$rv[0][] | {t: .submitted_at, body: .body, assoc: .author_association, state: .state}]
      | $PENDING_JQ")
   if [ "$(jq -r .pending <<<"$verdict")" = "true" ]; then
     obj=$(jq -nc --argjson n "$number" --arg agent "$agent" --arg branch "$branch" \
@@ -87,8 +94,9 @@ issues=$(gh issue list --state open --limit 200 --json number,labels)
 while IFS= read -r number; do
   [ -n "$number" ] || continue
   ic=$(api_list "repos/$REPO/issues/$number/comments?per_page=100")
-  verdict=$(jq -n --argjson ic "$ic" --argjson trusted "$TRUSTED" \
-    "[\$ic[] | {t: .created_at, body: .body, assoc: .author_association, state: null}] | $PENDING_JQ")
+  printf '%s' "$ic" > "$work/ic.json"
+  verdict=$(jq -n --slurpfile ic "$work/ic.json" --argjson trusted "$TRUSTED" \
+    "[\$ic[0][] | {t: .created_at, body: .body, assoc: .author_association, state: null}] | $PENDING_JQ")
   if [ "$(jq -r .pending <<<"$verdict")" = "true" ]; then
     obj=$(jq -nc --argjson n "$number" --arg t "$(jq -r .trigger_time <<<"$verdict")" \
             '{kind: "issue", number: $n, agent: "architect", trigger_time: $t}')
