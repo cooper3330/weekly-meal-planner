@@ -1,0 +1,14 @@
+{
+  "proves": [{"issue": 234, "criteria": ["AC-12"]}],
+  "mode": "wired",
+  "scenario": "profile",
+  "viewport": "360x640",
+  "steps": [
+    {"goto": "/plan"},
+    {"fill": {"label": "Lunches", "value": "2"}},
+    {"fill": {"label": "Dinners", "value": "2"}},
+    {"click": {"role": "button", "name": "Find meals"}},
+    {"expect_text": "Lemon chicken and rice"},
+    {"expect_text": "Roasted salmon and broccoli", "shows": "AC-12"}
+  ]
+}

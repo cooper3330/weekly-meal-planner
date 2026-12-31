@@ -1001,3 +1001,61 @@ button.show-recipe {
     break-inside: auto;
   }
 }
+
+/* Loading placeholders on /plan (#248, AC-12). Static fills: no animation, shadow or gradient.
+   A placeholder is the finished card with every text slot an empty block; a card being
+   replaced keeps its box and hides its content. */
+.is-placeholder .card-media {
+  background: var(--line);
+}
+
+.is-placeholder .line {
+  display: block;
+  background: var(--line);
+  border-radius: var(--radius-inner);
+}
+
+.is-placeholder .line-name {
+  height: var(--space-6);
+  width: 60%;
+}
+
+.is-placeholder .line-text {
+  height: calc(2 * var(--space-6));
+}
+
+.is-placeholder .line-cell {
+  height: var(--space-6);
+  width: 5rem;
+}
+
+.is-placeholder .strip .line {
+  height: calc(var(--space-6) - var(--space-1));
+}
+
+.is-placeholder .strip .line + .line {
+  margin-top: var(--space-1);
+}
+
+.is-placeholder .line-details {
+  height: var(--tap);
+  width: 50%;
+}
+
+.is-placeholder .actions {
+  display: flex;
+  flex-wrap: wrap;
+}
+
+.is-placeholder .line-button {
+  height: var(--tap);
+  width: 8rem;
+}
+
+.option.is-loading {
+  background: var(--line);
+}
+
+.option.is-loading > * {
+  visibility: hidden;
+}

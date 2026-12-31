@@ -293,6 +293,7 @@ def test_existing_flow_file_is_accepted(
         "plan-numbers",
         "plan-error-beside-source",
         "plan-remove-pick",
+        "plan-loading",
         "plan-photos",
         "plan-photo-fallback",
         "home-photo",
