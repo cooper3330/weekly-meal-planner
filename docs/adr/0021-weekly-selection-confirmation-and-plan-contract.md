@@ -117,7 +117,7 @@ Confirming makes no model call and generates nothing. #9 and #10 own whether the
 ## Alternatives considered
 - **Picks held in the browser (form state or JavaScript) until confirm.** Fewer writes, but the summary would need JavaScript to update. ADR 0005 requires every flow to work without it, and a draft would be lost on reload.
 - **A stored status column on `selections`.** That is a second copy of what the latest confirmation already says, and the two could disagree.
-- **Overwriting a single snapshot on reconfirm.** Simpler, but it loses the skip and pick signals of the earlier confirmation, which #11 uses (constitution P3).
+- **Overwriting a single snapshot on reconfirm.** Simpler, but it loses the skip and pick signals of the earlier confirmation, which are kept so #11 or a later issue can use them (constitution P3); ADR 0039 does not read them yet.
 - **Limits as exact quotas, with confirm blocked until they are met.** AC-3 says the user may confirm any selection, and P4 says the user decides.
 - **Dropping picks silently when a limit is lowered, an option becomes unavailable, or a picked option is rerolled.** The user would lose choices without being told. Refusing with a message is explicit and costs one tap.
 - **Summing the rounded card values.** It matches what the eye adds up, but drifts from the computed values that AC-8 names, and it compounds rounding error with every meal.
