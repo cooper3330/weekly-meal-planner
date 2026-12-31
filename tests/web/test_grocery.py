@@ -697,6 +697,13 @@ def test_grocery_script_tag(make: Make, tmp_path: Path) -> None:
     assert "grocery.js" not in client.get("/plan").text
 
 
+def test_grocery_script_tag_no_profile(make: Make) -> None:
+    body = make(profile=False).get("/grocery").text
+    scripts = re.findall(r"<script\b[^>]*>.*?</script>", body, re.S)
+    assert scripts == [GROCERY_JS_TAG]
+    assert "app.js" not in body
+
+
 def test_grocery_js_served(make: Make) -> None:
     client = make()
     r = client.get("/static/grocery.js")

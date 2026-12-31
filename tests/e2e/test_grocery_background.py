@@ -342,6 +342,21 @@ def test_sign_fits_short_and_tall_rows(app: str, browser: Browser, status: int) 
         assert sign
         assert sign["y"] >= li["y"] - 0.5
         assert sign["y"] + sign["height"] <= li["y"] + li["height"] + 0.5
+        for part in (".save-text", "a.reload, button.retry"):
+            inner = row(page, item).locator(f".save-failed {part}").first.bounding_box()
+            assert inner
+            assert inner["y"] >= sign["y"] - 0.5
+            assert inner["y"] + inner["height"] <= sign["y"] + sign["height"] + 0.5
+            assert inner["y"] >= li["y"] - 0.5
+            assert inner["x"] + inner["width"] <= li["x"] + li["width"] + 0.5
+        control = row(page, item).locator("a.reload, button.retry").first.bounding_box()
+        assert control
+        assert control["height"] >= 44 - 0.5
+        assert (
+            row(page, item)
+            .locator(".save-failed")
+            .evaluate("e => e.scrollHeight <= e.clientHeight")
+        )
         covered = page.evaluate(
             """id => {
                 const b = document.getElementById('check-' + id).getBoundingClientRect();

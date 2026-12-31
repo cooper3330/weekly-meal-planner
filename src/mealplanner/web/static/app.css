@@ -857,13 +857,12 @@ a.row:focus-visible,
   z-index: 2;
   bottom: 0;
   right: 0;
-  left: calc(var(--space-2) + var(--tap) + var(--space-3));
+  left: calc(var(--space-2) + var(--tap));
   display: flex;
   align-items: center;
   flex-wrap: wrap;
   gap: 0 var(--space-2);
-  height: 44px;
-  overflow: hidden;
+  min-height: 44px;
   background: var(--card);
   color: var(--danger);
   font-size: var(--fs-small);
