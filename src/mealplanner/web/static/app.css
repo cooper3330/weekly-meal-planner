@@ -847,6 +847,49 @@ a.row:focus-visible,
   font-weight: 700;
 }
 
+/* The sign of a check-off that was not saved (grocery.js, AC-25, AC-42). It is laid over the
+   bottom of the row, to the right of the check box, so it never adds height and nothing moves.
+   Its z-index puts it above .check (1) and the row-wide label overlay, so a tap on it never
+   ticks the row; the check box itself stays uncovered. The words carry the meaning: bold, in
+   --danger, and no outline on the row. */
+.save-failed {
+  position: absolute;
+  z-index: 2;
+  bottom: 0;
+  right: 0;
+  left: calc(var(--space-2) + var(--tap) + var(--space-3));
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0 var(--space-2);
+  height: 44px;
+  overflow: hidden;
+  background: var(--card);
+  color: var(--danger);
+  font-size: var(--fs-small);
+  font-weight: 700;
+}
+
+.save-failed .save-text {
+  min-width: 0;
+}
+
+.save-failed .retry,
+.save-failed .reload {
+  min-height: 44px;
+  padding: 0 var(--space-2);
+  font-size: var(--fs-small);
+  text-align: left;
+}
+
+.save-failed .retry {
+  color: var(--danger); /* tonal fill, border-free (AC-37) */
+}
+
+.save-failed .reload {
+  flex: none;
+}
+
 /* Recipes (ADR 0025): one column, every control at least 44 px. Each recipe is a .card (the
    section.recipe-item), so a page of recipes is cards on the ground with space between them. */
 .recipe-item > * + *,
@@ -960,7 +1003,8 @@ button.show-recipe {
   }
 
   /* No check boxes, and every item in black with no strike-through, whatever its state. */
-  .item form {
+  .item form,
+  .save-failed {
     display: none;
   }
 

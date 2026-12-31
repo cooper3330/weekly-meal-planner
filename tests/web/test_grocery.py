@@ -1,3 +1,4 @@
+import html as html_lib
 import re
 from collections.abc import Callable, Iterator
 from datetime import UTC, datetime, timedelta
@@ -291,7 +292,8 @@ def test_print_css_present(make: Make, tmp_path: Path) -> None:
     pick_confirm(client, tmp_path, MEAL_1)
     body = client.get("/grocery").text
     assert '<link rel="stylesheet" href="/static/app.css">' in body
-    assert "<script" not in body
+    # The one script is the page's own file (#249); nothing inline.
+    assert re.findall(r"<script\b[^>]*>", body) == ['<script src="/static/grocery.js" defer>']
     assert not re.search(r'(src|href)="https?://', body)
     css = CSS.read_text()
     assert "@media print" in css
@@ -413,7 +415,6 @@ def test_row_has_check_form(make: Make, tmp_path: Path) -> None:
     assert "<svg" in button[0]  # the check icon is always in the markup
     assert "item-name" not in button[0]  # the button does not wrap the item text
     assert '<li class="item" id="item-chicken" data-item="chicken" data-checked="false">' in body
-    assert "<script" not in body
 
 
 def test_check_saves_and_redirects(make: Make, tmp_path: Path) -> None:
@@ -635,3 +636,135 @@ def test_print_hides_checks_and_strike() -> None:
     checked = " ".join(css_rules('.item[data-checked="true"]', block))
     assert "text-decoration: none" in checked
     assert "color: #000" in checked
+
+
+# --- background saving (#249, ADR 0032 Decision 7) -------------------------------------------
+
+BACKGROUND = {"X-Background-Save": "1"}
+GROCERY_JS_TAG = '<script src="/static/grocery.js" defer></script>'
+RETRY_SENTENCE = "Not saved. Check your connection, then tap to try again."
+CHANGED_SENTENCE = "Not saved. This week's list changed."
+
+
+def test_background_post_returns_204(make: Make, tmp_path: Path) -> None:
+    client = make()
+    pick_confirm(client, tmp_path, MEAL_1)
+    r = tick(client, "chicken", headers=BACKGROUND)
+    assert r.status_code == 204
+    assert r.content == b""
+    assert "location" not in r.headers
+    assert 'data-checked="true"' in item_tag(client.get("/grocery").text, "chicken")
+    r = tick(client, "chicken", "0", headers=BACKGROUND)
+    assert r.status_code == 204
+    assert 'data-checked="false"' in item_tag(client.get("/grocery").text, "chicken")
+
+
+def test_background_post_refusals_keep_codes(make: Make, tmp_path: Path) -> None:
+    client = make()
+    # An open week: nothing to tick.
+    assert tick(client, "chicken", headers=BACKGROUND).status_code == 409
+    pick_confirm(client, tmp_path, MEAL_1)
+    assert tick(client, "no-such-item", headers=BACKGROUND).status_code == 409
+    assert tick(client, "chicken", "2", headers=BACKGROUND).status_code == 422
+    assert tick(client, "chicken", "", headers=BACKGROUND).status_code == 422
+    assert check_rows(tmp_path) == 0
+
+
+def test_background_post_cross_site_refused(make: Make, tmp_path: Path) -> None:
+    client = make()
+    pick_confirm(client, tmp_path, MEAL_1)
+    r = tick(client, "chicken", headers={**BACKGROUND, "Sec-Fetch-Site": "cross-site"})
+    assert r.status_code == 403
+    assert check_rows(tmp_path) == 0
+
+
+@pytest.mark.parametrize("value", ["0", "true", "", "1 x"])
+def test_plain_post_still_redirects(make: Make, tmp_path: Path, value: str) -> None:
+    client = make()
+    pick_confirm(client, tmp_path, MEAL_1)
+    r = tick(client, "chicken", headers={"X-Background-Save": value})
+    assert r.status_code == 303
+    assert r.headers["location"] == "/grocery#item-chicken"
+    assert check_rows(tmp_path) == 1
+
+
+def test_grocery_script_tag(make: Make, tmp_path: Path) -> None:
+    client = make()
+    pick_confirm(client, tmp_path, MEAL_1)
+    body = client.get("/grocery").text
+    assert re.findall(r"<script\b[^>]*>.*?</script>", body, re.S) == [GROCERY_JS_TAG]
+    assert "app.js" not in body
+    assert "grocery.js" not in client.get("/plan").text
+
+
+def test_grocery_js_served(make: Make) -> None:
+    client = make()
+    r = client.get("/static/grocery.js")
+    assert r.status_code == 200
+    assert r.headers["content-type"].split(";")[0] in ("text/javascript", "application/javascript")
+    assert r.headers["x-content-type-options"] == "nosniff"
+    assert "content-security-policy" in r.headers
+
+
+def template_html(body: str, template_id: str) -> str:
+    found = re.findall(rf'<template id="{template_id}">(.*?)</template>', body, re.S)
+    assert len(found) == 1, template_id
+    return str(found[0])
+
+
+def test_save_failed_templates(make: Make, tmp_path: Path) -> None:
+    client = make()
+    pick_confirm(client, tmp_path, MEAL_1)
+    body = client.get("/grocery").text
+    assert str(messages.GROCERY_NOT_SAVED_OFFLINE) == RETRY_SENTENCE
+    assert messages.GROCERY_NOT_SAVED_CHANGED.text == CHANGED_SENTENCE
+    retry = template_html(body, "save-failed-retry")
+    buttons = re.findall(r"<button\b[^>]*>", retry)
+    assert len(buttons) == 1
+    assert 'type="button"' in buttons[0]
+    assert "retry" in buttons[0]
+    assert text(retry).strip() == RETRY_SENTENCE
+    reload_ = template_html(body, "save-failed-reload")
+    assert "<button" not in reload_
+    links = re.findall(r"<a\b([^>]*)>(.*?)</a>", reload_, re.S)
+    assert len(links) == 1
+    assert "reload" in links[0][0]
+    assert text(links[0][1]).strip() == "Reload the page"
+    assert CHANGED_SENTENCE in html_lib.unescape(text(reload_))
+    for html in (retry, reload_):
+        assert not re.search(r"\d", html_lib.unescape(html))
+        assert "Chicken" not in html
+    assert body.count('id="save-status"') == 1
+    status = re.findall(r'<p\b[^>]*\bid="save-status"[^>]*>(.*?)</p>', body, re.S)
+    assert status == [""]
+    assert 'role="status"' in re.findall(r'<p\b[^>]*\bid="save-status"[^>]*>', body)[0]
+
+
+def test_no_save_templates_without_a_list(make: Make) -> None:
+    body = make().get("/grocery").text
+    assert "save-failed" not in body
+    assert "save-status" not in body
+    # The page carries its script in every state; with no rows it has nothing to bind.
+    assert re.findall(r"<script\b[^>]*>", body) == ['<script src="/static/grocery.js" defer>']
+
+
+def test_save_failed_css() -> None:
+    css = re.sub(r"/\*.*?\*/", "", CSS.read_text(), flags=re.S)
+    for body in css_rules('.item[data-save="failed"]'):
+        assert not re.search(r"(?<![\w-])(outline|border)", body), body
+    box = " ".join(css_rules(".save-failed"))
+    assert "position: absolute" in box
+    assert "height: 44px" in box
+    assert "background: var(--card)" in box
+    assert "bottom: 0" in box
+    assert "right: 0" in box
+    z = re.search(r"z-index:\s*(\d+)", box)
+    assert z
+    assert int(z[1]) >= 2  # above .check (1), whose ::after-label overlay covers the row
+    for selector in (".retry", ".reload"):
+        assert re.search(r"min-height:\s*44px", " ".join(css_rules(selector))), selector
+    print_block = css[css.index("@media print") :]
+    assert "display: none" in " ".join(css_rules(".save-failed", print_block))
+    assert "color: var(--danger)" in " ".join(css_rules(".save-failed"))
+    for selector in (".save-failed", ".retry", ".reload", '.item[data-save="failed"]'):
+        assert not re.search(r"animation|transition", " ".join(css_rules(selector))), selector

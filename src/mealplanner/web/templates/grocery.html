@@ -31,6 +31,13 @@
 </div>
 {% else %}
 <p class="hint no-print">Use your browser's Print or Share to print or save this list.</p>
+<p class="visually-hidden" role="status" id="save-status"></p>
+<template id="save-failed-retry">
+  <div class="save-failed"><button type="button" class="retry button tonal"><span class="save-text">{{ not_saved_offline }}</span></button></div>
+</template>
+<template id="save-failed-reload">
+  <div class="save-failed"><span class="save-text">{{ not_saved_changed.text }}</span> <a class="reload button text" href="/grocery">{{ not_saved_changed.fix.rstrip(".") }}</a></div>
+</template>
 {% for section in sections %}
 <section class="aisle card">
   <h2>{{ section.label }}</h2>
@@ -65,3 +72,4 @@
 {% endif %}
 {% endif %}
 {% endblock %}
+{% block scripts %}<script src="/static/grocery.js" defer></script>{% endblock %}
