@@ -382,4 +382,9 @@ assert_eq "$(rc)" "2" "a bad EVIDENCE_NOW is a usage error"
 cleanup_sandbox; ( export REPO="$REPO_NAME"; bash "$SCRIPT" cleanup extra ) > "$T/out" 2>&1; assert_eq "$?" "2" "extra arguments are a usage error"
 
 
+echo "stub safety: gh was only asked for what the script needs"
+if grep -E '^gh .*(pulls/7/merge|pr merge|--admin)' "$T/gh.log" >/dev/null; then bad "no merge calls"; else ok "no merge calls"; fi
+cleanup_sandbox; cleanup
+if grep -E '^gh .*(pulls/[0-9]+/merge|pr merge|--admin)' "$T/gh.log" >/dev/null; then bad "no merge calls (cleanup run)"; else ok "no merge calls (cleanup run)"; fi
+
 finish
