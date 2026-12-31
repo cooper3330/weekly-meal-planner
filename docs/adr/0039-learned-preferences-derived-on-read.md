@@ -1,7 +1,7 @@
 # ADR 0039: Learned preferences are derived on read from ratings and note tags, with user overrides, and reach generation as one code-built block
 - Status: Proposed
 - Date: 2026-12-31
-- Amends: ADR 0009 (derived records are computed on read, not stored; ratings and note tags are the only signals for now). Extends: ADR 0019 (the generation request gains a learned-preferences block).
+- Amends: ADR 0009 (derived records are computed on read, not stored; ratings and note tags are the only signals for now) and ADR 0021 (its Consequence that #11 reads picked, skipped and replaced options as signals does not hold for now). Extends: ADR 0019 (the generation request gains a learned-preferences block).
 
 ## Context
 Issue #11, FR-3 to FR-9 and AC-2 to AC-7. ADR 0009 keeps learned preferences as explicit, viewable, editable records with evidence, derived by code, with user edits pinned. It also requires that stated exclusions always win and that the prompt input is assembled in code. ADR 0038 defines the inputs: one rating per meal (dislike, indifferent, like) and the structured tags of each note. The owner decided that feedback applies right away, and that picks and skips are not signals for now. FR-8 asks that poorly rated meals are not re-proposed within the profile's repeat tolerance (`repeat_after_weeks`, ADR 0017).

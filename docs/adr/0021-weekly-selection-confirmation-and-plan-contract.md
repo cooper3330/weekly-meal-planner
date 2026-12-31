@@ -3,6 +3,7 @@
 - Date: 2026-10-30
 - Amended by: ADR 0024 (#9's grocery list is derived on read from `get_confirmed_plan`, so it stores no `confirmation_id` column and does not call `plan_output_status`; the Consequences below still apply to #10 unless its own ADR decides otherwise)
 - Amended by: ADR 0027 (`plan_output_status` and `PlanOutputStatus` are removed, along with the rule that downstream features store a `confirmation_id`; downstream output is derived on read from `get_confirmed_plan`, and stored per-option artifacts are re-checked on read)
+- Amended by: ADR 0039 (#11 does not read picked, skipped or replaced options as learning signals for now, by the owner's 2026-12-31 decision; the rows are still stored as below, so using them later is an extension)
 
 ## Context
 Issue #8, FR-1 to FR-9 and AC-1 to AC-10. Selection sits on top of #7's slate (ADR 0019): one slate per user per week, active `slate_options` rows that carry no nutrition, and nutrition and exclusions re-checked on every read through `check_option` (ADR 0018). The spec asks for:
@@ -127,7 +128,7 @@ Confirming makes no model call and generates nothing. #9 and #10 own whether the
 
 ## Consequences
 - #9 and #10 each add one column holding the `confirmation_id` they were built from. They call `plan_output_status` before *showing* any stored output, and withhold it when the result is `UNSAFE`. They call `get_confirmed_plan` before *building*, and build nothing when it is `None`, when `unavailable` is non-empty, or when `meals` is empty.
-- #11 reads `confirmation_options` for picked and skipped signals, and `slate_options` for replaced ones.
+- `confirmation_options` holds the picked and skipped signals, and `slate_options` the replaced ones, for #11. ADR 0039 does not read them for learning yet.
 - The selection page gains a POST and a page load per tap. On a local server this is fast, and it keeps the flow working without JavaScript.
 - #7's reroll gains two refusals (picked option, confirmed week). Task C makes that change after #93 lands.
 
