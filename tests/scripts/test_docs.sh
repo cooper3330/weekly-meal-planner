@@ -87,4 +87,10 @@ for t in browser-install app-up app-down browse e2e; do
   assert_grep docs/agent-browser.md "make $t" "agent-browser.md covers make $t"
 done
 
+echo "docs: the visual evidence section (#175)"
+ev=$(awk '/^## Visual evidence on pull requests/{on=1;next} on && /^## /{exit} on' "$DOC")
+for pat in 'evidence/pr-' 'commit-SHA|SHA' 'Evidence rejected' 'unavailable' 'Out of date|out of date' 'Not re-run' '14 days' 'git config --add remote\.origin\.fetch' 'not a real phone' 'exactly the screenshots'; do
+  if grep -Eq "$pat" <<<"$ev"; then ok "the section covers: $pat"; else bad "the section covers: $pat"; fi
+done
+
 finish

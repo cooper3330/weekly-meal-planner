@@ -315,6 +315,11 @@ run EVIDENCE_HEAD_SHA=$SHA
 assert_grep "$T/writes.log" '^PATCH repos/.*/issues/comments/99' "a second run edits the same comment"
 assert_eq "$(grep -c '^POST' "$T/writes.log")" "1" "and never posts a second one"
 
+echo "comment: markup characters in an external request never reach a table cell"
+sandbox; good_bundle; sum_edit '.flows[0].failures = ["external request (aborted): GET [x](http://evil.example/a)!"]'; run
+row=$(grep '^| plan ' "$(last_written)")
+if grep -qE '\[|\]|\(|\)|!' <<<"$row"; then bad "no [ ] ( ) ! in the flow row"; else ok "no [ ] ( ) ! in the flow row"; fi
+
 echo "comment: walk screenshots and a failing flow's last screenshot are inline"
 sandbox; good_bundle; png walk/home/01-goto.png; png plan/03-expect_text.png
 sum_edit '.flows[0].status = "failed" | .flows[0].steps += [{kind: "expect_text", status: "failed", shows: null, screenshot: "plan/03-expect_text.png", ok: false, error: "x", offered: null}] | .walk = [{feature: "home", status: "passed", viewport: "360x640", neighbours: [], steps: [{kind: "goto", status: "passed", shows: null, screenshot: "walk/home/01-goto.png", ok: true, error: null, offered: null}], failures: [], checks: [], reproduce: null}]'
