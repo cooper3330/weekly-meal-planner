@@ -122,10 +122,34 @@ echo '[{"number":5,"labels":[{"name":"type:architecture"}]},{"number":16,"labels
 echo "[$(comment 2026-10-26T10:00:00Z 'The plan needs a task for X /revise' OWNER)]" > "$T/issue_comments_5.json"
 echo "[$(comment 2026-10-26T10:00:00Z '/revise' OWNER)]" > "$T/issue_comments_16.json"
 run
-assert_eq "$(count)" "1" "only the architecture/feature issue is considered"
-assert_eq "$(field '.[0].kind')" "issue" "it is an issue"
-assert_eq "$(field '.[0].number')" "5" "issue number"
-assert_eq "$(field '.[0].agent')" "architect" "plan feedback goes to the architect"
+assert_eq "$(field '[.[]|select(.kind=="issue")]|length')" "1" "only the architecture/feature issue is plan feedback"
+assert_eq "$(field '[.[]|select(.kind=="issue")][0].number')" "5" "issue number"
+assert_eq "$(field '[.[]|select(.kind=="issue")][0].agent')" "architect" "plan feedback goes to the architect"
+assert_eq "$(field '[.[]|select(.kind=="task")]|map(.number)|join(",")')" "16" "the /revise on the task issue (no PR) is a stalled-task restart, not plan feedback (#183)"
+
+echo "pending: a /revise on a stalled task issue with no open PR (#183)"
+TASKISS='[{"number":40,"labels":[{"name":"type:task"}]},{"number":41,"labels":[{"name":"type:bug"}]},{"number":4,"labels":[{"name":"type:feature"}]}]'
+new_sandbox; echo '[]' > "$T/prs.json"; echo "$TASKISS" > "$T/issues.json"
+echo "[$(comment 2026-12-31T10:00:00Z '/revise' OWNER)]" > "$T/issue_comments_40.json"
+echo "[$(comment 2026-12-31T10:00:00Z 'please /revise' COLLABORATOR)]" > "$T/issue_comments_41.json"
+run
+assert_eq "$(field '[.[]|select(.kind=="task")]|length')" "2" "a task and a bug with a trusted /revise and no PR are listed as kind task"
+assert_eq "$(field '[.[]|select(.kind=="task" and .number==40)][0].agent')" "developer" "for the developer"
+new_sandbox; echo '[{"number":50,"headRefName":"issue-40-the-task"}]' > "$T/prs.json"; echo "$TASKISS" > "$T/issues.json"
+echo "[$(comment 2026-12-31T10:00:00Z '/revise' OWNER)]" > "$T/issue_comments_40.json"
+run
+assert_eq "$(field '[.[]|select(.kind=="task")]|length')" "0" "an open issue-40-* PR means the PR is revised, not the task restarted"
+assert_eq "$(field '[.[]|select(.kind=="pr" and .number==50)]|length')" "1" "and the PR is the pending item"
+new_sandbox; echo '[]' > "$T/prs.json"; echo "$TASKISS" > "$T/issues.json"
+echo "[$(comment 2026-12-31T10:00:00Z '/revise' NONE)]" > "$T/issue_comments_40.json"
+echo "[$(comment 2026-12-31T10:00:00Z '/revise' OWNER),$(comment 2026-12-31T10:01:00Z 'Picked up. <!-- agent:ack -->' OWNER)]" > "$T/issue_comments_41.json"
+run
+assert_eq "$(field '[.[]|select(.kind=="task")]|length')" "0" "an untrusted /revise, or one already acknowledged, is not pending"
+new_sandbox; echo '[]' > "$T/prs.json"; echo "$TASKISS" > "$T/issues.json"
+echo "[$(comment 2026-12-31T10:00:00Z '/revise' OWNER)]" > "$T/issue_comments_4.json"
+run
+assert_eq "$(field '[.[]|select(.kind=="issue")]|length')" "1" "a feature issue is still plan feedback (kind issue)"
+assert_eq "$(field '[.[]|select(.kind=="task")]|length')" "0" "and never kind task"
 
 echo "pending: agents post as a GitHub App bot (docs/adr/0014)"
 BOT_PRS='[{"number":30,"headRefName":"issue-16-scaffold","author":{"login":"meal-planner-agents[bot]","is_bot":true}}]'

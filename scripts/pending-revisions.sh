@@ -15,7 +15,9 @@
 # Scope: open PRs on branches named arch-* (architect) or issue-* (developer), and open
 # type:feature / type:architecture issues (plan feedback, architect). Other PRs are ignored.
 # A /revise on a task issue counts for the open PR on that task's issue-<N>-* branch
-# ("linked_issue" in the output names the issue).
+# ("linked_issue" in the output names the issue). With no such PR open, a /revise on an open type:task
+# or type:bug issue is a request to restart a stalled task: {"kind":"task","number":N,"agent":"developer"}.
+# coordinator.sh decides whether the task is really stalled (its card is Blocked), see #183.
 #
 # Env: REPO owner/name (default: the current repository)
 # Requires: gh, jq. Works with macOS (BSD) tools and bash 3.2.
@@ -101,5 +103,24 @@ while IFS= read -r number; do
     results="$results$obj"$'\n'
   fi
 done < <(jq -r '.[] | select([.labels[].name] | any(. == "type:feature" or . == "type:architecture")) | .number' <<<"$issues")
+
+# --- stalled tasks: /revise on a task or bug issue with no open PR (#183) --------------------------
+while IFS= read -r number; do
+  [ -n "$number" ] || continue
+  # An open PR on issue-<number>-* takes the /revise (the PR section above handles it).
+  if jq -e --arg p "issue-$number-" 'any(.[]; .headRefName | startswith($p))' <<<"$prs" >/dev/null; then continue; fi
+  # The comments go to jq as a file, not as an argument: a long history exceeds the 128 KiB limit on
+  # a single command-line argument.
+  ic_file=$(mktemp)
+  api_list "repos/$REPO/issues/$number/comments?per_page=100" > "$ic_file"
+  verdict=$(jq -n --slurpfile ic "$ic_file" --argjson trusted "$TRUSTED" \
+    "[\$ic[0][] | {t: .created_at, body: .body, assoc: .author_association, state: null}] | $PENDING_JQ")
+  rm -f "$ic_file"
+  if [ "$(jq -r .pending <<<"$verdict")" = "true" ]; then
+    obj=$(jq -nc --argjson n "$number" --arg t "$(jq -r .trigger_time <<<"$verdict")" \
+            '{kind: "task", number: $n, agent: "developer", trigger_time: $t}')
+    results="$results$obj"$'\n'
+  fi
+done < <(jq -r '.[] | select([.labels[].name] | any(. == "type:task" or . == "type:bug")) | .number' <<<"$issues")
 
 printf '%s' "$results" | jq -s '.'
