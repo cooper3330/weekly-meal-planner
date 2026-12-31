@@ -63,6 +63,8 @@ async def view_grocery(
     context: dict[str, object] = {
         "week_start": week_start,
         "no_fit_problem": messages.PLANNED_MEAL_NO_LONGER_FITS,
+        "not_saved_offline": messages.GROCERY_NOT_SAVED_OFFLINE,
+        "not_saved_changed": messages.GROCERY_NOT_SAVED_CHANGED,
         "state": "ready",
         "sections": [],
     }
@@ -111,6 +113,9 @@ async def check_grocery_item(
 ) -> Response:
     """Save one item's target state (``checked`` is 1 or 0, not a toggle), back to its row.
 
+    A plain form post answers ``303`` to the row; a background post (``X-Background-Save: 1``,
+    from grocery.js) answers ``204``. Same checks, same write, same refusals.
+
     The confirmation comes from the derived page, never from the form, and nothing is written
     unless the week is confirmed and the item is on the current list.
     """
@@ -127,4 +132,6 @@ async def check_grocery_item(
     if ingredient_id not in listed:
         return PlainTextResponse("That item is not on this week's list.", status_code=409)
     set_checked(conn, user_id, page.confirmation_id, ingredient_id, raw == "1", now=now)
+    if request.headers.get("x-background-save") == "1":
+        return Response(status_code=204)  # grocery.js saved it in the background: no redirect
     return RedirectResponse(f"/grocery#item-{ingredient_id}", status_code=303)
