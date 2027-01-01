@@ -15,7 +15,7 @@ from agentbrowser.evidence import NAME_PATTERN
 
 MAX_STEPS = 40
 RESERVED_NAME = "walk"  # the evidence bundle keeps the feature walk in walk/
-CRITERION = r"^AC-[0-9]+$"
+CRITERION = r"^AC-[0-9]+[a-z]?$"
 VIEWPORT = r"^[0-9]{2,4}x[0-9]{2,4}$"  # the same string as ADR 0030's evidence publisher
 STEP_KINDS = (
     "goto",

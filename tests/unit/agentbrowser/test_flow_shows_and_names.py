@@ -49,6 +49,21 @@ def test_shows_must_match_the_criterion_pattern(tmp_path: Path, shows: str) -> N
     _fails(tmp_path, _flow(**PROVES, steps=[{"goto": "/", "shows": shows}]), "shows")
 
 
+@pytest.mark.parametrize("shows", ["AC-1a", "AC-1b"])
+def test_shows_accepts_a_lettered_criterion(tmp_path: Path, shows: str) -> None:
+    data = _flow(
+        proves=[{"issue": 1, "criteria": ["AC-1a", "AC-1b"]}],
+        steps=[{"goto": "/", "shows": shows}],
+    )
+    assert flow.load(_write(tmp_path, data)).steps[0].shows == shows
+
+
+@pytest.mark.parametrize("shows", ["AC-1A", "AC-1ab", "AC-a", "AC-", "AC-1 ", "AC-1a\n"])
+def test_shows_rejects_a_bad_letter_suffix(tmp_path: Path, shows: str) -> None:
+    data = _flow(proves=[{"issue": 1, "criteria": ["AC-1"]}], steps=[{"goto": "/", "shows": shows}])
+    _fails(tmp_path, data, "shows")
+
+
 @pytest.mark.parametrize("name", ["plan-week.json", "a.json", "a" * 64 + ".json", "0.json"])
 def test_flow_file_names_that_match_load(tmp_path: Path, name: str) -> None:
     assert flow.load(_write(tmp_path, _flow(), name)).steps

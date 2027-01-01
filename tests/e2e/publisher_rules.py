@@ -12,9 +12,9 @@ from pathlib import Path
 from typing import Any
 
 NAME = re.compile(r"^[a-z0-9][a-z0-9-]{0,63}$")
-PNG_FILE = re.compile(r"^([0-9]{2}-[a-z_]+(--AC-[0-9]+)?|final-full)\.png$")
+PNG_FILE = re.compile(r"^([0-9]{2}-[a-z_]+(--AC-[0-9]+[a-z]?)?|final-full)\.png$")
 KIND = re.compile(r"^[a-z_]+$")
-CRITERION = re.compile(r"^AC-[0-9]+$")
+CRITERION = re.compile(r"^AC-[0-9]+[a-z]?$")
 VIEWPORT = re.compile(r"^[0-9]{2,4}x[0-9]{2,4}$")
 CHECK_NAME = re.compile(r"^[a-z0-9_]{1,64}$")
 STATUS = ("passed", "failed")

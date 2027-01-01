@@ -77,6 +77,18 @@ def test_load_reports_bad_json(tmp_path: Path) -> None:
         fm.load(path)
 
 
+def test_implements_accepts_a_lettered_criterion() -> None:
+    data = build(feature("home", HOME, implements=[{"issue": 11, "criteria": ["AC-1a", "AC-2"]}]))
+    assert by_name("home", data).implements[0].criteria == ["AC-1a", "AC-2"]
+
+
+@pytest.mark.parametrize("criterion", ["AC-1A", "AC-1ab", "AC-a", "AC-", "ac-1"])
+def test_implements_rejects_a_bad_criterion(criterion: str) -> None:
+    data = build(feature("home", HOME, implements=[{"issue": 11, "criteria": [criterion]}]))
+    with pytest.raises(fm.FeatureMapError, match="implements"):
+        fm.parse(data)
+
+
 def test_load_reads_a_file(tmp_path: Path) -> None:
     path = tmp_path / "m.json"
     path.write_text(json.dumps(build(feature("home", HOME))))

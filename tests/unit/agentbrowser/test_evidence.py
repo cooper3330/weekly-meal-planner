@@ -1,7 +1,20 @@
 import json
+import re
 from pathlib import Path
 
-from agentbrowser.evidence import FlowResult, StepResult, write_summary
+from agentbrowser.evidence import SCREENSHOT_NAME_PATTERN, FlowResult, StepResult, write_summary
+
+
+def test_screenshot_names_accept_a_lettered_criterion() -> None:
+    for ok in ["03-click--AC-1a.png", "03-click--AC-1.png", "03-click.png", "final-full.png"]:
+        assert re.match(SCREENSHOT_NAME_PATTERN, ok), ok
+    for bad in [
+        "03-click--AC-1ab.png",
+        "03-click--AC-1A.png",
+        "03-click--AC-a.png",
+        "03-click--AC-.png",
+    ]:
+        assert not re.match(SCREENSHOT_NAME_PATTERN, bad), bad
 
 
 def test_summary_files_for_pass_and_fail(tmp_path: Path) -> None:

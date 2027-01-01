@@ -249,6 +249,20 @@ sandbox; good_bundle; sum_edit '.flows[0].steps[0].kind = "Go To"'; run
 expect_rejected "a step kind that breaks its pattern" 'step kind'
 sandbox; good_bundle; sum_edit '.flows[0].steps[1].shows = "AC-2; rm"'; run
 expect_rejected "a shows that breaks its pattern" 'step shows'
+sandbox; good_bundle; png plan/03-click--AC-1A.png; run
+expect_rejected "a file named with an uppercase criterion suffix" 'plan/03-click--AC-1A\.png'
+sandbox; good_bundle; png plan/03-click--AC-1ab.png; run
+expect_rejected "a file named with a two-letter criterion suffix" 'plan/03-click--AC-1ab\.png'
+sandbox; good_bundle; sum_edit '.flows[0].steps[1].shows = "AC-1ab"'; run
+expect_rejected "a shows with a two-letter suffix" 'step shows'
+sandbox; good_bundle; sum_edit '.flows[0].steps[1].shows = "AC-1A"'; run
+expect_rejected "a shows with an uppercase suffix" 'step shows'
+sandbox; good_bundle; sum_edit '.flows[0].proves[0].criteria = ["AC-a"]'; run
+expect_rejected "a proves criterion with no digits" 'proves criterion'
+sandbox; png plan/01-goto.png; png plan/02-click--AC-1a.png; png plan/final-full.png; good_summary
+sum_edit '.flows[0].proves[0].criteria = ["AC-1a"] | .flows[0].steps[1].shows = "AC-1a" | .flows[0].steps[1].screenshot = "plan/02-click--AC-1a.png"'; run
+assert_eq "$(published | grep -c 'AC-1a')" "1" "a lettered shows screenshot is published"
+assert_grep "$(last_written)" "raw\\.githubusercontent\\.com/$REPO_NAME/[0-9a-f]{40}/plan/02-click--AC-1a\\.png" "a lettered shows screenshot is embedded inline"
 sandbox; good_bundle; sum_edit '.flows[0].status = "ok"'; run
 expect_rejected "a status that is not passed or failed" 'status'
 sandbox; good_bundle; sum_edit '.viewport = "wide"'; run

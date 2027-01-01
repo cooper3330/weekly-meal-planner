@@ -14,7 +14,7 @@ import pytest
 from agentbrowser import __main__ as cli
 from agentbrowser import evidence, lifecycle, runner
 from tests.e2e.fixture_server import Server as _Server
-from tests.e2e.publisher_rules import problems
+from tests.e2e.publisher_rules import CRITERION, png_path_problem, problems
 
 PROVES = {"proves": [{"issue": 1, "criteria": ["AC-2"]}]}
 HOME = lifecycle.REPO_ROOT / "tests" / "flows" / "home.json"
@@ -133,3 +133,25 @@ def test_a_run_cut_off_by_a_lowered_budget_is_still_accepted(
     assert "cut off: screenshots reached after 1 flows" in (out / "summary.md").read_text()
     assert "cut off: screenshots reached after 1 flows" in capsys.readouterr().err
     assert problems(out) == []
+
+
+@pytest.mark.parametrize("file", ["02-click--AC-1a.png", "02-click--AC-1.png", "final-full.png"])
+def test_the_publisher_rules_accept_a_lettered_criterion_in_a_file_name(file: str) -> None:
+    assert png_path_problem(f"plan/{file}") is None
+
+
+@pytest.mark.parametrize(
+    "file", ["02-click--AC-1A.png", "02-click--AC-1ab.png", "02-click--AC-a.png"]
+)
+def test_the_publisher_rules_reject_a_bad_letter_suffix_in_a_file_name(file: str) -> None:
+    assert png_path_problem(f"plan/{file}") == f"plan/{file}: bad file name"
+
+
+@pytest.mark.parametrize("criterion", ["AC-1", "AC-1a", "AC-12z"])
+def test_the_publisher_rules_accept_a_lettered_criterion(criterion: str) -> None:
+    assert CRITERION.fullmatch(criterion)
+
+
+@pytest.mark.parametrize("criterion", ["AC-1A", "AC-1ab", "AC-a", "AC-", "ac-1a"])
+def test_the_publisher_rules_reject_a_bad_criterion(criterion: str) -> None:
+    assert not CRITERION.fullmatch(criterion)
