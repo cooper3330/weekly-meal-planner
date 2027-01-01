@@ -4,7 +4,7 @@
 - Amends: ADR 0009 (derived records are computed on read, not stored; ratings and note tags are the only signals for now) and ADR 0021 (its Consequence that #11 reads picked, skipped and replaced options as signals does not hold for now). Extends: ADR 0019 (the generation request gains a learned-preferences block).
 
 ## Context
-Issue #11, FR-3 to FR-9 and AC-2 to AC-7. ADR 0009 keeps learned preferences as explicit, viewable, editable records with evidence, derived by code, with user edits pinned. It also requires that stated exclusions always win and that the prompt input is assembled in code. ADR 0038 defines the inputs: one rating per meal (dislike, indifferent, like) and the structured tags of each note. The owner decided that feedback applies right away, and that picks and skips are not signals for now. FR-8 asks that poorly rated meals are not re-proposed within the profile's repeat tolerance (`repeat_after_weeks`, ADR 0017).
+Issue #11, FR-3 to FR-9 and AC-2 to AC-7. ADR 0009 keeps learned preferences as explicit, viewable, editable records with evidence, derived by code, with user edits pinned. It also requires that stated exclusions always win and that the prompt input is assembled in code. ADR 0038 defines the inputs: at most one rating per meal (dislike or like) and the structured tags of each note. The owner decided that feedback applies right away, and that picks and skips are not signals for now. FR-8 asks that poorly rated meals are not re-proposed within the profile's repeat tolerance (`repeat_after_weeks`, ADR 0017).
 
 ## Decision
 **Derived on read, by a pure function.** `derive_learned(evidence, overrides, exclusions) -> list[LearnedPreference]` in `src/mealplanner/learning/derive.py`. `load_learned(conn, user_id)` gathers the inputs and calls it. There is no stored table of derived records.
@@ -12,7 +12,7 @@ Issue #11, FR-3 to FR-9 and AC-2 to AC-7. ADR 0009 keeps learned preferences as 
 - A confirmed week with no feedback rows (no ratings and no notes) adds no evidence, so it creates or changes nothing (AC-2). Picks and skips add no evidence either. A note without a rating still counts: its tags are evidence.
 
 **Evidence.** Each item has `(kind, key, label, direction, recorded_at, source)`.
-- A rating of `like` or `dislike` gives `kind = dish` and `key = meal_key(meal name)` (ADR 0018), so the same dish aggregates across weeks. `label` is the meal name, `direction` is likes or dislikes, and `recorded_at` is the feedback's `rated_at` (ADR 0038): the time the rating last changed value, not the time of the last save. So a note edit or a same-rating re-save after a Remove does not bring the old rating back. `indifferent` and no rating give no evidence.
+- A rating of `like` or `dislike` gives `kind = dish` and `key = meal_key(meal name)` (ADR 0018), so the same dish aggregates across weeks. `label` is the meal name, `direction` is likes or dislikes, and `recorded_at` is the feedback's `rated_at` (ADR 0038): the time the rating last changed value, not the time of the last save. So a note edit or a same-rating re-save after a Remove does not bring the old rating back. No rating gives no evidence.
 - Each note tag gives its own `kind`, `key = meal_key(subject)`, `label = subject`, its `direction` and its `recorded_at`.
 - `source` names the meal and its week, and for a tag also "from your note", so the page can show "You liked Teriyaki chicken bowl, week of 29 December" or "From your note on Teriyaki chicken bowl, week of 29 December".
 

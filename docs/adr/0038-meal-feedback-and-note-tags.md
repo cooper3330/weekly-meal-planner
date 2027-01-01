@@ -5,7 +5,7 @@
 
 ## Context
 Issue #11, FR-1, FR-1a, FR-1b, FR-2 and FR-9, AC-1, AC-1a, AC-1b and AC-7. The owner decided on 2026-12-31:
-- a 3-tier rating (dislike, indifferent, like) with an optional free-text note;
+- a 2-tier rating (dislike or like) with an optional free-text note. This changed on 2027-01-01 from the 3 tiers decided on 2026-12-31 (dislike, indifferent, like): rating is optional, so no rating already means no opinion and a middle tier adds nothing;
 - rating happens on the confirmed week's page, any time after confirming;
 - one model call per saved note extracts its key points as tags, and the tags, not the note, feed generation;
 - picks and skips are not learning signals for now.
@@ -18,7 +18,7 @@ The week being cooked has no page today. `week_start_for` returns the Monday on 
 **Pages (ADR 0005: server-rendered, every action a form POST with a 303 redirect, no JavaScript needed).**
 - `GET /weeks` ("Your weeks"): every week of this user that is confirmed now (its latest confirmation has `reopened_at IS NULL`, ADR 0021), newest first. Each row links to its week page. It is reached from the home page, through a "Your weeks" link.
 - `GET /weeks/{week_start}` ("Week of <date>"): the week's planned meals, taken from `get_confirmed_plan`'s `meals` and `unavailable`. This includes a meal that no longer fits the profile: it can still be rated, because it may already have been cooked. Each meal has a feedback form with:
-  - a fieldset of three radio buttons (Dislike, Indifferent, Like) named after the meal;
+  - a fieldset of two radio buttons (Dislike and Like) named after the meal, with none selected by default;
   - a note box (at most 500 characters);
   - one Save button.
 
@@ -32,7 +32,7 @@ CREATE TABLE meal_feedback (
   id              INTEGER PRIMARY KEY,
   user_id         INTEGER NOT NULL REFERENCES users(id),
   slate_option_id INTEGER NOT NULL REFERENCES slate_options(id),
-  rating          TEXT CHECK (rating IN ('dislike', 'indifferent', 'like')),  -- NULL: a note with no rating
+  rating          TEXT CHECK (rating IN ('dislike', 'like')),  -- NULL: a note with no rating
   note            TEXT NOT NULL DEFAULT '',          -- trimmed, '\n' line endings, at most 500 characters
   note_status     TEXT NOT NULL CHECK (note_status IN ('no_note', 'summarized', 'not_summarized')),
   rated_at        TEXT,                              -- when the rating last changed value; NULL with no rating
@@ -55,7 +55,7 @@ CREATE TABLE note_tags (
 - **The week of a feedback row** is its option's slate's `week_start`, so AC-1's "stored with the week" needs no extra column.
 - **One row per meal.** Saving again overwrites the rating and the note.
 - Saving with no rating and an empty note deletes the row and its tags, so feedback can be cleared.
-- Most meals have no row. That is the normal case, not "indifferent".
+- Most meals have no row. That is the normal case: no rating means no opinion, and there is no middle tier.
 
 **Saving feedback** (`save_feedback(conn, llm, user_id, week_start, option_id, rating, note, *, now)` in `src/mealplanner/learning/feedback.py`):
 1. The note is validated (trimmed, line endings normalized, at most 500 characters) and so is the rating. A bad value re-renders the page with the message beside that meal's form (400) and saves nothing.
@@ -97,7 +97,8 @@ CREATE TABLE note_tags (
 - **Fail the save when extraction fails.** The user would lose the rating because of the model. AC-1b requires the rating and the note to be kept.
 - **Sending the note text to generation.** That is simpler, but the owner asked for the tags, not the note, to feed generation. Free text is also harder to show and edit than tags (ADR 0009).
 - **Free-form tag subjects.** A subject with markup or a sentence would reach every later generation prompt. The character rule and the 40-character cap keep tags as data.
-- **A 5-star scale.** The owner chose three tiers.
+- **A 5-star scale.** The owner chose two tiers.
+- **Three tiers (dislike, indifferent, like).** Decided on 2026-12-31 and dropped by the owner on 2027-01-01: rating is optional, so "indifferent" says no more than leaving the meal unrated.
 - **Keyword extraction in code with no model.** It cannot turn "really liked the teriyaki chicken in a larger meal" into likes teriyaki and likes chicken without a taste vocabulary that we would have to maintain.
 
 ## Consequences
