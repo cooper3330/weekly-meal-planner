@@ -255,9 +255,16 @@ def site(make_with_fake: MakeWithFake, tmp_path: Path) -> dict[str, str]:
         conn.close()
     grab("/weeks/{week_start} (editing)", f"/weeks/{week}?edit={tag_id}")
     refused = {"direction": "likes", "kind": "dish", "subject": "a<b"}
-    keep("/weeks/{week_start} (key point error)", client.post(f"/feedback/tags/{tag_id}", data=refused), 400)
+    keep(
+        "/weeks/{week_start} (key point error)",
+        client.post(f"/feedback/tags/{tag_id}", data=refused),
+        400,
+    )
     other_meal = f"/weeks/{week}/meals/{planned(tmp_path)[1].option_id}/feedback"
-    assert client.post(other_meal, data={"rating": "dislike"}, follow_redirects=False).status_code == 303
+    assert (
+        client.post(other_meal, data={"rating": "dislike"}, follow_redirects=False).status_code
+        == 303
+    )
     set_llm(client, [LLMUnavailableError("down")])
     failed = {"rating": "dislike", "note": "Too bland."}
     assert client.post(other_meal, data=failed, follow_redirects=False).status_code == 303

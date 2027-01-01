@@ -1204,6 +1204,8 @@ button.show-recipe {
   align-items: center;
   justify-content: center;
   min-height: 44px;
+  padding-block: 0;
+  line-height: 1.2;
 }
 
 .feedback .key-point form {

@@ -54,7 +54,7 @@ def noted(
 def page(client: TestClient, query: str = "") -> str:
     response = client.get(f"/weeks/{WEEK}{query}")
     assert response.status_code == 200
-    return response.text
+    return str(response.text)
 
 
 def test_the_key_points_appear_under_the_note(make_with_fake: MakeWithFake, tmp_path: Path) -> None:
@@ -62,7 +62,7 @@ def test_the_key_points_appear_under_the_note(make_with_fake: MakeWithFake, tmp_
     block = meal_block(page(client), option_id)
     assert "Key points from your note" in block
     assert block.index("</textarea>") < block.index("Key points from your note")
-    for _, direction, kind, subject, _ in tags:
+    for _, _direction, kind, subject, _ in tags:
         assert f">{subject}</span>" in block
         assert kind in block
     assert "Likes" in block

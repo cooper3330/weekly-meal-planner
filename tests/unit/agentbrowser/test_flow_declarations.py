@@ -115,7 +115,7 @@ def test_coverage_orders_lettered_criteria_after_their_number(tmp_path: Path) ->
 def test_the_summary_fallback_orders_lettered_criteria_too() -> None:
     from agentbrowser.evidence import _coverage
 
-    result = FlowResult(name="week", proves=list(LETTERED))  # type: ignore[arg-type]
+    result = FlowResult(name="week", proves=list(LETTERED))
     assert [e["criterion"] for e in _coverage([result])] == LETTERED_ORDER
 
 

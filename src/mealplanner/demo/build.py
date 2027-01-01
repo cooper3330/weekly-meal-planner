@@ -150,7 +150,9 @@ class _NoteClient:
         return output.model_validate({"tags": self._tags})
 
 
-def _seed_feedback(conn: sqlite3.Connection, catalog: Catalog, feedback: list[dict[str, Any]]) -> None:
+def _seed_feedback(
+    conn: sqlite3.Connection, catalog: Catalog, feedback: list[dict[str, Any]]
+) -> None:
     """Rate meals of confirmed weeks through ``save_feedback``, as the week page does.
 
     Each entry names a week, a planned meal, a rating and a note. Its ``tags`` are the canned

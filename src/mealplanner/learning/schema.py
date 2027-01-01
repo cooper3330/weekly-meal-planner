@@ -40,7 +40,7 @@ class NoteTag(BaseModel):
 
 
 class NoteTags(BaseModel):
-    """The taste points a note states: likes and dislikes of ingredients, cuisines, dishes, styles."""
+    """The taste points a note states: likes and dislikes of foods, cuisines, dishes, styles."""
 
     model_config = ConfigDict(extra="forbid")
 

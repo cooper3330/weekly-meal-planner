@@ -14,9 +14,10 @@
     {"click": {"role": "button", "name": "Save key point chicken"}},
     {"expect_text": "Dislikes", "shows": "AC-1a"},
     {"expect_no_text": "Editing a key point"},
-    {"expect_text": "Edit teriyaki"},
+    {"expect": {"role": "link", "name": "Edit teriyaki"}},
+    {"expect_text": "cuisine"},
     {"click": {"role": "button", "name": "Remove teriyaki"}},
-    {"expect_no_text": "Edit teriyaki"},
-    {"expect_text": "Edit chicken"}
+    {"expect_no_text": "cuisine"},
+    {"expect": {"role": "link", "name": "Edit chicken"}}
   ]
 }
