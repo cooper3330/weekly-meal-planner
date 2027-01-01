@@ -48,7 +48,7 @@ Every screen matches the approved mockup, the Fresh Market design system (ADR 00
 **Storage.** One migration, using the next free number at implementation time. Every row carries `user_id` (ADR 0006, FR-9).
 ```sql
 CREATE TABLE meal_feedback (
-  id              INTEGER PRIMARY KEY,
+  id              INTEGER PRIMARY KEY AUTOINCREMENT, -- never reused, so the transaction 2 guard can trust it
   user_id         INTEGER NOT NULL REFERENCES users(id),
   slate_option_id INTEGER NOT NULL REFERENCES slate_options(id),
   rating          TEXT NOT NULL CHECK (rating IN ('dislike', 'like')),  -- a row exists only for a rated meal
@@ -86,7 +86,7 @@ CREATE TABLE note_tags (
 4. Only then, for a new or changed note, **one** `llm.generate` call (below) runs.
    - On success, **transaction 2** inserts the tags and sets `summarized`. Zero tags is a valid result: the note had no taste point.
    - On `LLMOutputError`, `LLMUnavailableError` or `LLMConfigError`, nothing more is written. The rating and the note stay saved, no tags exist, and the page says "This note was not summarized" with a "Summarize again" button (`POST /weeks/{week_start}/meals/{option_id}/summarize`, which repeats step 4 for the stored note, and gives 404 when the meal has no row). This is AC-1b.
-- Transaction 2 runs only if the same feedback row (by `id`) still exists and its stored note still equals the note that was summarized. A late answer can therefore never attach tags to a different note, or to a new row made by clearing and re-rating with the same text.
+- Transaction 2 runs only if the same feedback row (by `id`) still exists and its stored note still equals the note that was summarized. A late answer can therefore never attach tags to a different note, or to a new row made by clearing and re-rating with the same text. `meal_feedback.id` is `AUTOINCREMENT` for this reason: a plain `INTEGER PRIMARY KEY` gives a new row the largest id plus one, so deleting the newest row and rating again would reuse its id and fool the guard.
 
 **The extraction call (P5, ADR 0008 and ADR 0022).**
 - Output model, a fixed class `NoteTags` in `src/mealplanner/learning/schema.py` (a fixed name, so the demo client finds `demo/llm/NoteTags.json`, ADR 0028), with `extra="forbid"` at every level:
