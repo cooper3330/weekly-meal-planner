@@ -19,6 +19,7 @@ from mealplanner.config import load_settings
 from mealplanner.llm.errors import LLMUnavailableError
 from mealplanner.llm.fake import FakeLLMClient
 from mealplanner.nutrition.exclusions import ExclusionTerm
+from mealplanner.planning.week import week_start_for
 from mealplanner.profile.models import DEFAULT_PROFILE
 from mealplanner.profile.store import save_profile
 from mealplanner.web import format as fmt
@@ -77,6 +78,12 @@ CURRENT_TAB = {
     "/plan (reroll failed)": "This week",
     "/plan (limit below picks)": "This week",
     "/recipes/{id} (make failed)": "Recipes",
+    # The week pages (#297, ADR 0038).
+    "/weeks": "This week",
+    "/weeks/{week_start}": "This week",
+    "/weeks/{week_start} (rated)": "This week",
+    "/weeks/{week_start} (unavailable meals)": "This week",
+    "/weeks/{week_start} (note too long)": "This week",
 }
 ERROR_STATES = [
     "/profile/edit (field error)",
@@ -84,6 +91,7 @@ ERROR_STATES = [
     "/plan (reroll failed)",
     "/plan (limit below picks)",
     "/recipes/{id} (make failed)",
+    "/weeks/{week_start} (note too long)",
 ]
 
 
@@ -224,6 +232,17 @@ def site(make_with_fake: MakeWithFake, tmp_path: Path) -> dict[str, str]:
     assert confirm(client).status_code == 303
     grab("/plan (confirmed)", "/plan")
     grab("/ (confirmed)", "/")
+    week = week_start_for(THURSDAY.astimezone().date()).isoformat()
+    grab("/weeks", "/weeks")
+    grab("/weeks/{week_start}", f"/weeks/{week}")
+    meal_id = planned(tmp_path)[0].option_id
+    feedback = f"/weeks/{week}/meals/{meal_id}/feedback"
+    assert client.post(feedback, data={"rating": "like"}, follow_redirects=False).status_code == 303
+    note = {"rating": "like", "note": "Loved the sauce."}
+    assert client.post(feedback, data=note, follow_redirects=False).status_code == 303
+    grab("/weeks/{week_start} (rated)", f"/weeks/{week}")
+    too_long = {"rating": "like", "note": "x" * 501}
+    keep("/weeks/{week_start} (note too long)", client.post(feedback, data=too_long), 400)
     grab("/grocery", "/grocery")
     grab("/recipes (none yet)", "/recipes")
     set_llm(client, [steps_payload(m, "bravo") for m in planned(tmp_path)])
@@ -239,6 +258,7 @@ def site(make_with_fake: MakeWithFake, tmp_path: Path) -> dict[str, str]:
     hit_exclusion(tmp_path)
     grab("/recipes (unavailable)", "/recipes")
     grab("/ (confirmed unavailable)", "/")
+    grab("/weeks/{week_start} (unavailable meals)", f"/weeks/{week}")
     return pages
 
 
@@ -848,6 +868,11 @@ PRIMARY = {
     "/plan (reroll failed)": "Review picks",
     "/plan (limit below picks)": "Review picks",
     "/recipes/{id} (make failed)": "All recipes",
+    "/weeks": "Back to this week's plan",
+    "/weeks/{week_start}": "All weeks",
+    "/weeks/{week_start} (rated)": "All weeks",
+    "/weeks/{week_start} (unavailable meals)": "All weeks",
+    "/weeks/{week_start} (note too long)": "All weeks",
 }
 
 
@@ -993,12 +1018,12 @@ def test_switch_is_text_links(site: dict[str, str]) -> None:
 
 # --- the icon set (#270, ADR 0035 Decision 16) --------------------------------------------
 
-ICONS = ["home_plate", "basket", "pot", "sprout", "tick", "add", "chevron"]
+ICONS = ["home_plate", "basket", "pot", "sprout", "tick", "add", "chevron", "like", "dislike"]
 TAB_ICONS = ["home_plate", "basket", "pot", "sprout"]
 TEMPLATES = ROOT / "src" / "mealplanner" / "web" / "templates"
 
 
-def test_icon_set_is_the_seven() -> None:
+def test_icon_set_is_the_nine() -> None:
     from jinja2 import Environment, FileSystemLoader
 
     source = (TEMPLATES / "_icons.html").read_text(encoding="utf-8")

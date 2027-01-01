@@ -25,6 +25,7 @@
 <p class="status"><strong>This week's plan is confirmed</strong></p>
 <p><a class="button primary" href="/grocery">Grocery list</a></p>
 <p><a class="button tonal" href="/recipes">This week's recipes</a></p>
+<p><a class="button tonal" href="/weeks/{{ week_start }}">Rate these meals</a></p>
 {% if confirmed_unavailable %}
 <div class="card error-summary" role="alert">
   {{ problem(no_fit_problem) }}

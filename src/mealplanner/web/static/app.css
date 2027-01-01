@@ -1102,3 +1102,83 @@ button.show-recipe {
 .option.is-loading > * {
   visibility: hidden;
 }
+
+/* Week pages (ADR 0038). "Your weeks": one white row link per week, 56 px at least, with the
+   meal count and the rated count in cells of their own. No divider: the rows are cards. */
+.week-rows {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.week-rows > .row {
+  min-height: 56px;
+  padding: var(--space-2) var(--space-3);
+  background: var(--card);
+  border-radius: var(--radius-outer);
+}
+
+.week-rows > .row + .row {
+  border-top-width: 0;
+}
+
+.row-body {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.row-body > .row-name {
+  flex: none;
+}
+
+.row-cells {
+  display: flex;
+  gap: var(--space-4);
+}
+
+.row-count {
+  flex: none;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+/* One planned meal: its type and Calories in cells, then Like and Dislike side by side, each at
+   least 44 px. The chosen button is filled lime with one 2 px green ring and shows a tick, so
+   the state is not carried by colour alone. Dislike is never red: red means an error. */
+.cells {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-4);
+  color: var(--muted);
+}
+
+.cell {
+  font-variant-numeric: tabular-nums;
+}
+
+.feedback form > * + * {
+  margin-top: var(--space-2);
+}
+
+.feedback .rating {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-2);
+}
+
+.feedback button {
+  min-height: 44px;
+}
+
+.feedback button.save-note {
+  width: 100%;
+}
+
+.feedback button[aria-pressed="true"] {
+  background: var(--lime);
+  color: var(--green);
+  outline: 2px solid var(--green);
+}
