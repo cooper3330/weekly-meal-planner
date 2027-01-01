@@ -59,7 +59,7 @@ CREATE TABLE note_tags (
 - **Clear rating.** When the form arrives with `clear_rating`, the route ignores the radios and calls `save_feedback` with `rating=None` and the note as submitted, so an unsaved note edit in the box is kept too. The ordinary save rules then apply, with no special case:
   - with a non-empty note, the row stays, `rating` and `rated_at` become NULL, and the note's status and tags follow step 2 (an unchanged note keeps its tags and makes no model call);
   - with an empty note, the no-rating-and-empty-note rule applies: the row and its tags are deleted;
-  - with no stored row (possible only from a stale page), nothing is written.
+  - with no stored row (possible only from a stale page), it is an ordinary no-rating save: an empty note writes nothing, and a non-empty note stores a note-only row.
 - Most meals have no row. That is the normal case: no rating means no opinion, and there is no middle tier.
 
 **Saving feedback** (`save_feedback(conn, llm, user_id, week_start, option_id, rating, note, *, now)` in `src/mealplanner/learning/feedback.py`):
