@@ -49,11 +49,13 @@ def test_shows_must_match_the_criterion_pattern(tmp_path: Path, shows: str) -> N
     _fails(tmp_path, _flow(**PROVES, steps=[{"goto": "/", "shows": shows}]), "shows")
 
 
-def test_shows_accepts_a_lettered_criterion(tmp_path: Path) -> None:
+@pytest.mark.parametrize("shows", ["AC-1a", "AC-1b"])
+def test_shows_accepts_a_lettered_criterion(tmp_path: Path, shows: str) -> None:
     data = _flow(
-        proves=[{"issue": 1, "criteria": ["AC-1a"]}], steps=[{"goto": "/", "shows": "AC-1a"}]
+        proves=[{"issue": 1, "criteria": ["AC-1a", "AC-1b"]}],
+        steps=[{"goto": "/", "shows": shows}],
     )
-    assert flow.load(_write(tmp_path, data)).steps[0].shows == "AC-1a"
+    assert flow.load(_write(tmp_path, data)).steps[0].shows == shows
 
 
 @pytest.mark.parametrize("shows", ["AC-1A", "AC-1ab", "AC-a", "AC-", "AC-1 ", "AC-1a\n"])

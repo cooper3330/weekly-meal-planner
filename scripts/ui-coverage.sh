@@ -7,7 +7,7 @@
 # Prints one line per UI criterion: `#N AC-n: <flow> (passed|failed)[, ...]` or `#N AC-n: MISSING`.
 # Exit: 0 every UI criterion has a passing flow that declares it in `proves` (or the line says none),
 #       1 a gap or a failed flow, 2 unreadable input, 3 no `UI criteria:` line (a task planned before #131).
-# Pure: no network. Prints nothing from the files except issue numbers, criteria matching AC-[0-9]+[a-z]?and
+# Pure: no network. Prints nothing from the files except issue numbers, criteria matching AC-[0-9]+[a-z]? and
 # flow names matching ^[a-z0-9][a-z0-9-]{0,63}$. Works with macOS (BSD) tools and bash 3.2.
 set -uo pipefail
 export LC_ALL=C
