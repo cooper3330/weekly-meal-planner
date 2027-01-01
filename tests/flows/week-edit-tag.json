@@ -1,0 +1,22 @@
+{
+  "proves": [{"issue": 11, "criteria": ["AC-1a"]}],
+  "mode": "demo",
+  "scenario": "rated_week",
+  "viewport": "360x640",
+  "steps": [
+    {"goto": "/"},
+    {"click": {"text": "Your weeks"}},
+    {"click": {"text": "Week of Mon 29 Dec"}},
+    {"expect": {"role": "link", "name": "Edit chicken"}},
+    {"click": {"role": "link", "name": "Edit chicken"}},
+    {"expect_text": "Editing a key point"},
+    {"select": {"label": "Direction", "value": "dislikes"}},
+    {"click": {"role": "button", "name": "Save key point chicken"}},
+    {"expect_text": "Dislikes", "shows": "AC-1a"},
+    {"expect_no_text": "Editing a key point"},
+    {"expect_text": "Edit teriyaki"},
+    {"click": {"role": "button", "name": "Remove teriyaki"}},
+    {"expect_no_text": "Edit teriyaki"},
+    {"expect_text": "Edit chicken"}
+  ]
+}

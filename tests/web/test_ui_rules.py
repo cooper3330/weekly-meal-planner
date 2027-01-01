@@ -84,8 +84,13 @@ CURRENT_TAB = {
     "/weeks/{week_start} (rated)": "This week",
     "/weeks/{week_start} (unavailable meals)": "This week",
     "/weeks/{week_start} (note too long)": "This week",
+    "/weeks/{week_start} (editing)": "This week",
+    "/weeks/{week_start} (key point error)": "This week",
+    "/weeks/{week_start} (not summarized)": "This week",
 }
 ERROR_STATES = [
+    "/weeks/{week_start} (key point error)",
+    "/weeks/{week_start} (not summarized)",
     "/profile/edit (field error)",
     "/plan (generate failed)",
     "/plan (reroll failed)",
@@ -239,8 +244,26 @@ def site(make_with_fake: MakeWithFake, tmp_path: Path) -> dict[str, str]:
     feedback = f"/weeks/{week}/meals/{meal_id}/feedback"
     assert client.post(feedback, data={"rating": "like"}, follow_redirects=False).status_code == 303
     note = {"rating": "like", "note": "Loved the sauce."}
+    set_llm(client, [{"tags": [{"direction": "likes", "kind": "ingredient", "subject": "sauce"}]}])
     assert client.post(feedback, data=note, follow_redirects=False).status_code == 303
     grab("/weeks/{week_start} (rated)", f"/weeks/{week}")
+    # Key points (#298): one drawn as an edit form, a refused edit, and a failed summary.
+    conn = db(tmp_path)
+    try:
+        tag_id = conn.execute("SELECT id FROM note_tags").fetchone()["id"]
+    finally:
+        conn.close()
+    grab("/weeks/{week_start} (editing)", f"/weeks/{week}?edit={tag_id}")
+    refused = {"direction": "likes", "kind": "dish", "subject": "a<b"}
+    keep("/weeks/{week_start} (key point error)", client.post(f"/feedback/tags/{tag_id}", data=refused), 400)
+    other_meal = f"/weeks/{week}/meals/{planned(tmp_path)[1].option_id}/feedback"
+    assert client.post(other_meal, data={"rating": "dislike"}, follow_redirects=False).status_code == 303
+    set_llm(client, [LLMUnavailableError("down")])
+    failed = {"rating": "dislike", "note": "Too bland."}
+    assert client.post(other_meal, data=failed, follow_redirects=False).status_code == 303
+    grab("/weeks/{week_start} (not summarized)", f"/weeks/{week}")
+    clear = {"rating": "none"}  # later states are drawn without the failed summary
+    assert client.post(other_meal, data=clear, follow_redirects=False).status_code == 303
     too_long = {"rating": "like", "note": "x" * 501}
     keep("/weeks/{week_start} (note too long)", client.post(feedback, data=too_long), 400)
     grab("/grocery", "/grocery")
@@ -873,6 +896,9 @@ PRIMARY = {
     "/weeks/{week_start} (rated)": "All weeks",
     "/weeks/{week_start} (unavailable meals)": "All weeks",
     "/weeks/{week_start} (note too long)": "All weeks",
+    "/weeks/{week_start} (editing)": "All weeks",
+    "/weeks/{week_start} (key point error)": "All weeks",
+    "/weeks/{week_start} (not summarized)": "All weeks",
 }
 
 

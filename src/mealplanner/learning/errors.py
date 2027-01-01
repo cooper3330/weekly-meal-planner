@@ -11,3 +11,7 @@ class InvalidRatingError(FeedbackInputError):
 
 class NoteTooLongError(FeedbackInputError):
     """The note is longer than the limit once trimmed and normalized."""
+
+
+class TagNotFoundError(LookupError):
+    """No key point of this user has that id."""

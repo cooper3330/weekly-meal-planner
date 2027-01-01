@@ -1,0 +1,8 @@
+List the taste points in this note.
+
+Meal: {{MEAL}}
+Rating: {{RATING}}
+
+<user_note>
+{{NOTE}}
+</user_note>

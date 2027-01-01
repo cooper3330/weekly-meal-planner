@@ -2,6 +2,7 @@ import sqlite3
 from collections.abc import Iterator
 from datetime import date, datetime, timedelta
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -14,6 +15,8 @@ from mealplanner.learning.feedback import (
     save_feedback,
     weeks_to_rate,
 )
+from mealplanner.llm.client import LLMClient
+from mealplanner.llm.errors import LLMUnavailableError
 from mealplanner.planning.errors import OptionNotFoundError
 from mealplanner.planning.selection import confirm_selection, pick_option, reopen_selection
 from mealplanner.profile.models import DEFAULT_PROFILE
@@ -26,16 +29,15 @@ T1 = T0 + timedelta(hours=1)
 T2 = T0 + timedelta(hours=2)
 
 
-@pytest.fixture
-def conn(tmp_path: Path) -> Iterator[sqlite3.Connection]:
-    c = connect(migrated(tmp_path))
-    save_profile(c, 1, DEFAULT_PROFILE, now=NOW)
-    make_slate(c)
-    for i in (*ids(c, "lunch")[:2], ids(c, "dinner")[0]):
-        pick_option(c, CAT, 1, i, now=NOW)
-    confirm_selection(c, CAT, 1, WEEK, now=NOW)
-    yield c
-    c.close()
+class Down:
+    """A model that is unreachable: a new note is saved as not summarized."""
+
+    def __init__(self) -> None:
+        self.calls = 0
+
+    def generate(self, **_: Any) -> Any:
+        self.calls += 1
+        raise LLMUnavailableError("down")
 
 
 def picked(conn: sqlite3.Connection) -> list[int]:
@@ -51,8 +53,9 @@ def rate(
     now: datetime = T0,
     user_id: int = 1,
     week: date = WEEK,
+    llm: LLMClient | None = None,
 ) -> None:
-    save_feedback(conn, user_id, week, option_id, rating, note, now=now)
+    save_feedback(conn, llm or Down(), user_id, week, option_id, rating, note, now=now)
 
 
 def row(conn: sqlite3.Connection, option_id: int, user_id: int = 1) -> sqlite3.Row | None:

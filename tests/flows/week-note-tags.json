@@ -1,0 +1,20 @@
+{
+  "proves": [{"issue": 11, "criteria": ["AC-1a"]}],
+  "mode": "demo",
+  "scenario": "past_week",
+  "viewport": "360x640",
+  "steps": [
+    {"goto": "/"},
+    {"click": {"text": "Your weeks"}},
+    {"click": {"text": "Week of Mon 29 Dec"}},
+    {"click": {"role": "button", "name": "Like Teriyaki chicken bowl"}},
+    {"fill": {"label": "Note (optional)", "value": "really liked the teriyaki chicken in a larger meal"}},
+    {"click": {"role": "button", "name": "Save note Teriyaki chicken bowl"}},
+    {"expect_text": "Key points from your note"},
+    {"expect_text": "Likes"},
+    {"expect": {"role": "link", "name": "Edit teriyaki"}},
+    {"expect": {"role": "link", "name": "Edit chicken"}, "shows": "AC-1a"},
+    {"expect": {"role": "button", "name": "Remove chicken"}},
+    {"expect_no_text": "This note was not summarized"}
+  ]
+}

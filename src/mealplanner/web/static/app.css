@@ -1181,3 +1181,55 @@ button.show-recipe {
   color: var(--green);
   outline: 2px solid var(--green);
 }
+
+/* The key points of a note (#298): rows under the note, the divider between them is the shared
+   .row + .row line. Edit and Remove are text buttons, each at least 44 px tall. */
+.feedback .key-points > * + *,
+.feedback .not-summarized > * + * {
+  margin-top: var(--space-2);
+}
+
+.feedback .key-points ul {
+  list-style: none;
+  padding-left: 0;
+}
+
+.feedback .key-point {
+  gap: var(--space-2);
+}
+
+.feedback .key-point a.button,
+.feedback .key-point button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+}
+
+.feedback .key-point form {
+  flex: none;
+}
+
+/* Editing a key point: the row becomes a column of labelled fields, a full-width Save key point
+   button and a centred Cancel link. */
+.feedback .key-point-edit {
+  align-items: stretch;
+}
+
+.feedback .key-point-edit form {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+
+.feedback .key-point-edit .save-tag {
+  width: 100%;
+}
+
+.feedback .key-point-edit .cancel-tag {
+  align-self: center;
+}
+
+.feedback .summarize-again {
+  width: 100%;
+}

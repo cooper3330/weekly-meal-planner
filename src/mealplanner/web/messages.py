@@ -152,6 +152,15 @@ RATED_MEAL_NO_LONGER_FITS = Problem(
     "This meal no longer fits your profile.", "Tap Like or Dislike to rate it anyway."
 )
 BAD_RATING = Problem("That rating isn't Like or Dislike.", "Tap Like or Dislike.")
+# Under a saved note whose summary failed; the rating and the note are saved (AC-1b).
+NOT_SUMMARIZED = Problem(
+    "This note was not summarized.", "Check the bridge is running, then tap Summarize again."
+)
+# Beside an edited key point that failed the NoteTag checks.
+BAD_KEY_POINT = Problem(
+    "That key point isn't valid.",
+    "Type a subject of 1 to 40 letters, digits, spaces, hyphens or apostrophes.",
+)
 
 
 def note_too_long(limit: int) -> Problem:
@@ -189,5 +198,7 @@ def all_problems() -> list[Problem]:
         GROCERY_NOT_SAVED_CHANGED,
         RATED_MEAL_NO_LONGER_FITS,
         BAD_RATING,
+        NOT_SUMMARIZED,
+        BAD_KEY_POINT,
         note_too_long(500),
     ]

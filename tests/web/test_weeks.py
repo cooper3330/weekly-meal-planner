@@ -8,12 +8,24 @@ import pytest
 from fastapi.testclient import TestClient
 from httpx import Response
 
-from tests.web.plan_support import Make, db, without_tabbar
+from mealplanner.llm.errors import LLMUnavailableError
+from tests.web.plan_support import Make, MakeWithFake, db, without_tabbar
 from tests.web.test_plan_confirm import confirm, pick_some, reopen
 from tests.web.test_plan_selection import option_ids
 
 WEEK = "2026-11-02"
 STARTED = datetime(2026, 11, 3, 12, 0, 0, tzinfo=UTC)  # Tuesday: the week has started
+
+
+@pytest.fixture
+def make(make_with_fake: MakeWithFake) -> Make:
+    """A client whose model is unreachable, so a saved note stays not summarized (#298)."""
+
+    def factory() -> TestClient:
+        client, _ = make_with_fake([LLMUnavailableError("down")] * 30)
+        return client
+
+    return factory
 
 
 def prepared(make: Make, tmp_path: Path) -> tuple[TestClient, list[int]]:
@@ -288,8 +300,14 @@ def test_clearing_with_no_stored_row_still_redirects(make: Make, tmp_path: Path)
     assert stored(tmp_path) == []
 
 
-def test_a_too_long_note_is_400_beside_the_meal(make: Make, tmp_path: Path) -> None:
-    client, chosen = prepared(make, tmp_path)
+def test_a_too_long_note_is_400_beside_the_meal(
+    make_with_fake: MakeWithFake, tmp_path: Path
+) -> None:
+    # The saved note is summarized (no tags), so the too-long note is the page's one problem.
+    client, _ = make_with_fake([{"tags": []}])
+    chosen = pick_some(client, tmp_path)
+    assert confirm(client).status_code == 303
+    rate(client, chosen[0], "like")
     rate(client, chosen[0], "like", "fine")
     response = rate(client, chosen[0], "dislike", "x" * 501)
     assert response.status_code == 400

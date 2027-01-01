@@ -23,4 +23,5 @@
     {% endif %}
     {% if problem_meal == meal.option_id %}{{ problem(meal_problem) }}{% endif %}
   </form>
+  {% if fb and fb.note %}{% include "_note_tags.html" %}{% endif %}
 </section>
