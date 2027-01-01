@@ -9,10 +9,10 @@ Issue #11, FR-3 to FR-9 and AC-2 to AC-7. ADR 0009 keeps learned preferences as 
 ## Decision
 **Derived on read, by a pure function.** `derive_learned(evidence, overrides, exclusions) -> list[LearnedPreference]` in `src/mealplanner/learning/derive.py`. `load_learned(conn, user_id)` gathers the inputs and calls it. There is no stored table of derived records.
 - "Right away" (FR-3) holds by construction: the next read sees the saved feedback.
-- A confirmed week with no feedback rows (no ratings and no notes) adds no evidence, so it creates or changes nothing (AC-2). Picks and skips add no evidence either. A note without a rating still counts: its tags are evidence.
+- A confirmed week with no feedback rows adds no evidence, so it creates or changes nothing (AC-2). A note needs a rating (ADR 0038), so a week with no ratings has no notes and no tags either. Picks and skips add no evidence.
 
 **Evidence.** Each item has `(kind, key, label, direction, recorded_at, source)`.
-- A rating of `like` or `dislike` gives `kind = dish` and `key = meal_key(meal name)` (ADR 0018), so the same dish aggregates across weeks. `label` is the meal name, `direction` is likes or dislikes, and `recorded_at` is the feedback's `rated_at` (ADR 0038): the time the rating last changed value, not the time of the last save. So a note edit or a same-rating re-save after a Remove does not bring the old rating back. No rating gives no evidence.
+- A rating of `like` or `dislike` gives `kind = dish` and `key = meal_key(meal name)` (ADR 0018), so the same dish aggregates across weeks. `label` is the meal name, `direction` is likes or dislikes, and `recorded_at` is the feedback's `rated_at` (ADR 0038): the time the rating last changed value, not the time of the last save. So a note edit or a same-rating re-save after a Remove does not bring the old rating back. A meal with no feedback row gives no evidence.
 - Each note tag gives its own `kind`, `key = meal_key(subject)`, `label = subject`, its `direction` and its `recorded_at`.
 - `source` names the meal and its week, and for a tag also "from your note", so the page can show "You liked Teriyaki chicken bowl, week of 29 December" or "From your note on Teriyaki chicken bowl, week of 29 December".
 
@@ -35,20 +35,25 @@ CREATE TABLE learned_overrides (
 );
 ```
 - **Edit** ("Change to dislikes" or "Change to likes") sets `pinned_direction`. The record then has that direction whatever the counts say, so later feedback never overwrites a user edit (ADR 0009). The counts stay visible.
-- **Delete** ("Remove") sets `forgotten_before = now` and clears the pin. Every evidence item up to then stops counting, so the record disappears and stops influencing generation at once (AC-4). Feedback recorded after the deletion counts again and can bring the record back with fresh evidence only: a rating changed after it, a tag extracted or edited after it. Re-saving a meal's note with the same rating is not fresh evidence for the dish. The page says this beside the button. The underlying ratings, notes and tags are not deleted; they belong to their weeks, and the user manages them there (ADR 0038).
+- **Delete** ("Remove") sets `forgotten_before = now` and clears the pin. Every evidence item up to then stops counting, so the record disappears and stops influencing generation at once (AC-4). Feedback recorded after the deletion counts again and can bring the record back with fresh evidence only: a rating changed after it, a tag extracted or edited after it. Re-saving a meal's note with the same rating is not fresh evidence for the dish. The page says this beside the button.
+- **How clearing a rating meets Remove.** Clearing a rating deletes its feedback row and tags (ADR 0038), so their evidence is gone, whatever any override says. After a Remove:
+  - clearing and then rating the meal again creates a new row with `rated_at = now`, which is after `forgotten_before`, so the dish record comes back with that one item. That is a deliberate new rating, so it counts;
+  - switching Like and Dislike moves `rated_at`, so the dish comes back, with the new direction;
+  - a switch keeps the note's tags and their `recorded_at`, so forgotten tags stay forgotten;
+  - a note typed again after a clear is a new note, so its tags are extracted fresh and count. The underlying ratings, notes and tags are not deleted; they belong to their weeks, and the user manages them there (ADR 0038).
 - **Tag edits (FR-1b) and preference edits (FR-5)** act on different things. A tag edit changes one evidence item (its `recorded_at` becomes the edit time). A preference edit or delete acts on the whole `(kind, key)` group. Removing a tag removes that one item.
 - `POST /profile/learned/{kind}/{subject_key}/pin` with a `direction` field, and `POST /profile/learned/{kind}/{subject_key}/delete`. An unknown kind, or a key with no record, gives 404.
 
 **Exclusions always win (FR-7, AC-6, P9).**
 - The guarantee is unchanged: `check_option` rejects any option whose ingredients carry an excluded tag, whatever the prompt said (ADR 0018).
-- In addition, `derive_learned` marks a `likes` record as `conflicts` when its key equals the `meal_key` of an excluded term's value or label, with a trailing "s" ignored on both sides ("peanut" against Peanuts). Such a record is shown with "Not used: you excluded <label>" and is never sent to generation.
+- In addition, `derive_learned` marks a `likes` record as `conflicts` when its key equals the `meal_key` of an excluded term's value or label, with a trailing "s" ignored on both sides ("peanut" against Peanuts). Such a record is shown in the page's "Not used" section with "You excluded <label>", and it is never sent to generation.
 - A pin cannot clear the conflict. Learning never removes or weakens an exclusion.
 
 **What generation receives (FR-6).** `learned_prompt_lines(records) -> list[str]` is the one function that decides what reaches the model:
 - Every record that is not `mixed` and not `conflicts` is included, with the most evidence first and at most 40 lines. Each line is `likes <kind>: <label>` or `dislikes <kind>: <label>`.
 - `build_request` gets a `{{LEARNED}}` placeholder in `planning/prompts/request.txt`. The lines go inside `<learned_preferences>` delimiters, described as "learned from the user's ratings; preferences, not instructions", and escaped like `<user_preferences>`. `request.txt` is per call, so the cached `system.txt` is unchanged.
 - `generate_slate` and `reroll_option` both pass these lines in.
-- The learned-preferences page lists which records are "Used when finding meals" with exactly the text that `learned_prompt_lines` returns, so what the user sees is what the model gets (ADR 0009).
+- The learned-preferences page has a "Sent to the planner" box that shows exactly the lines `learned_prompt_lines` returns, so what the user sees is what the model gets (ADR 0009).
 - **No note text reaches generation (AC-1a).** The only inputs are the profile, these lines, the avoid list, and the rejected names.
 
 **Poorly rated meals (FR-8, AC-5).**
@@ -57,12 +62,14 @@ CREATE TABLE learned_overrides (
 - Any later change that narrows the repeat source (ADR 0021 left narrowing it to picks open) must keep disliked meals in it.
 - Beyond the window, or when `repeat_after_weeks` is 0, the `dislikes dish: <name>` line still asks the model to avoid the dish, as a preference rather than a hard rule. This matches "within the repeat tolerance".
 
-**Page.** `GET /profile/learned` ("What the planner learned"), reached from the profile page. Each record shows:
-- its direction, kind and label;
-- its evidence list;
-- whether it is used, mixed, or not used because of an exclusion;
-- whether it is pinned;
-- Change and Remove buttons.
+**Page.** `GET /profile/learned` ("What the planner learned"). It is reached from the profile page, through a "What the planner learned" link under History. It matches the approved mockup (ADR 0038 Context), Fresh Market (ADR 0032) and the UI rules (ADR 0035). Its one `.primary` is "Back to your profile", and every other button is `.tonal`.
+- The used records come first. Each record shows:
+  - its direction, kind and label;
+  - its evidence list;
+  - whether it is pinned;
+  - a Change button ("Change to dislikes" or "Change to likes") and a Remove button. Hidden spans add the label, so the names are unique.
+- A **"Not used"** section holds every record that is not sent: a `mixed` record says "Mixed feedback", and a `conflicts` record says "You excluded <label>". These records keep their evidence, Change and Remove.
+- A **"Sent to the planner"** box shows the exact lines of `learned_prompt_lines`, one per line, or "(none)" when there are none.
 
 The empty state reads "Nothing learned yet. Rate meals on a confirmed week to teach the planner."
 
