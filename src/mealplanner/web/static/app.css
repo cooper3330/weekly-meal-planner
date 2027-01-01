@@ -1146,8 +1146,8 @@ button.show-recipe {
 }
 
 /* One planned meal: its type and Calories in cells, then Like and Dislike side by side, each at
-   least 44 px. The chosen button is filled lime with one 2 px green ring and shows a tick, so
-   the state is not carried by colour alone. Dislike is never red: red means an error. */
+   least 44 px. The chosen button is tonal: a 2 px green ring, green text and a tick, so the
+   state is not carried by colour alone. Dislike is never red: red means an error. */
 .cells {
   display: flex;
   flex-wrap: wrap;
