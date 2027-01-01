@@ -4,6 +4,7 @@
 {% block content %}
 {% from "_title.html" import title_block %}
 {% from "_strip.html" import strip %}
+{% import "_icons.html" as icons %}
 {{ title_block("This week", week_start|week) }}
 {% include "_card_media.html" %}
 {% if not has_profile %}
@@ -31,4 +32,7 @@
   {% endfor %}
 </div>
 {% endif %}
+<div class="rows">
+  <a class="row weeks-link" href="/weeks"><span class="row-name">Your weeks</span>{% if weeks_to_rate %}<span class="row-type">{{ weeks_to_rate }} week{% if weeks_to_rate != 1 %}s{% endif %} to rate</span>{% endif %}{{ icons.chevron() }}</a>
+</div>
 {% endblock %}

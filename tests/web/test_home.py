@@ -247,7 +247,8 @@ def test_home_row_is_one_link_not_three(make: Make, tmp_path: Path) -> None:
     pick_two(client, tmp_path)
     body = main_of(client.get("/").text)
     assert body.count('class="row"') == 2
-    assert len(re.findall(r"<a\b", body)) == 3  # two rows and the primary
+    # Two pick rows, the primary, and the "Your weeks" link (#297), which is not a pick row.
+    assert len(re.findall(r"<a\b", body)) == 4
 
 
 def test_home_unavailable_pick_row(make: Make, tmp_path: Path) -> None:

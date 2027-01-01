@@ -516,6 +516,8 @@ BORDER_ALLOW: dict[str, set[str]] = {
     ".check": {"border"},
     ".option.picked": {"outline", "outline-style"},
     ".option.unavailable": {"outline", "outline-style"},
+    # The chosen Like or Dislike button's ring (ADR 0038 amends ADR 0035 Decision 3).
+    '.feedback button[aria-pressed="true"]': {"outline"},
 }
 
 

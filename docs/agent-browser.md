@@ -13,7 +13,7 @@ How to start the app, drive it in a phone-sized browser, check it and reproduce 
 
 Example: `make app-up APP_NAME=bug SCENARIO=confirmed_week`, then `make app-down APP_NAME=bug`. The instance's URL, port, pid, data directory and log are in `.agent-tmp/app/<name>.json`.
 
-Scenarios are the files in `src/mealplanner/demo/scenarios/`: `empty` (nothing saved), `profile` (a saved profile), `confirmed_week` (a confirmed week) and `open_week` (a slate with two picks, not confirmed; a scenario's week may set `"confirm": false`) and `week_with_recipes` (a confirmed week whose three meals each have a stored recipe; a scenario's optional `"recipes"` key maps a planned dish name to its steps, which are checked and stored through the recipes package, and an unknown dish raises `DemoError`).
+Scenarios are the files in `src/mealplanner/demo/scenarios/`: `empty` (nothing saved), `profile` (a saved profile), `confirmed_week` (a confirmed week) and `open_week` (a slate with two picks, not confirmed; a scenario's week may set `"confirm": false`) and `week_with_recipes` (a confirmed week whose three meals each have a stored recipe; a scenario's optional `"recipes"` key maps a planned dish name to its steps, which are checked and stored through the recipes package, and an unknown dish raises `DemoError`) and `past_week` (the `confirmed_week` data plus a confirmed past week, Mon 29 Dec 2025, with two picked meals and no feedback; a scenario's optional `"past_weeks"` list seeds earlier weeks as of their own Monday, before the current week, and their meals must differ from the current week's in name and ingredient set because of the "don't repeat" rule).
 
 ## Demo mode
 

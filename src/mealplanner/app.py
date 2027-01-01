@@ -26,6 +26,7 @@ from mealplanner.web.plan import router as plan_router
 from mealplanner.web.profile import router as profile_router
 from mealplanner.web.recipes import router as recipes_router
 from mealplanner.web.routes import router
+from mealplanner.web.weeks import router as weeks_router
 
 logger = logging.getLogger(__name__)
 
@@ -184,5 +185,6 @@ def create_app(
     app.include_router(plan_router)
     app.include_router(grocery_router)
     app.include_router(recipes_router)
+    app.include_router(weeks_router)
     app.include_router(photos_router)
     return app

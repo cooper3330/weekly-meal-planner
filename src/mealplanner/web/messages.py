@@ -145,6 +145,22 @@ GROCERY_NOT_SAVED_OFFLINE = Problem("Not saved.", "Check your connection, then t
 GROCERY_NOT_SAVED_CHANGED = Problem("Not saved. This week's list changed.", "Reload the page.")
 
 
+# --- feedback on a week's meals (ADR 0038) ---------------------------------------------------
+
+# Shown above a planned meal's buttons when it no longer fits the profile; it can still be rated.
+RATED_MEAL_NO_LONGER_FITS = Problem(
+    "This meal no longer fits your profile.", "Tap Like or Dislike to rate it anyway."
+)
+BAD_RATING = Problem("That rating isn't Like or Dislike.", "Tap Like or Dislike.")
+
+
+def note_too_long(limit: int) -> Problem:
+    return Problem(
+        f"A note can be at most {limit} characters.",
+        f"Remove some text to fit {limit} characters.",
+    )
+
+
 def all_problems() -> list[Problem]:
     """Every fixed problem and one sample of each builder, for the tests that scan them all."""
     return [
@@ -171,4 +187,7 @@ def all_problems() -> list[Problem]:
         preferences_too_long(2000),
         GROCERY_NOT_SAVED_OFFLINE,
         GROCERY_NOT_SAVED_CHANGED,
+        RATED_MEAL_NO_LONGER_FITS,
+        BAD_RATING,
+        note_too_long(500),
     ]

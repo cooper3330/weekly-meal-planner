@@ -11,6 +11,7 @@ from typing import Annotated, Any
 from fastapi import APIRouter, Depends, Request
 from fastapi.responses import HTMLResponse
 
+from mealplanner.learning.feedback import weeks_to_rate
 from mealplanner.nutrition.catalog import Catalog
 from mealplanner.planning.models import MealType
 from mealplanner.planning.selection import load_selection_view
@@ -42,6 +43,7 @@ async def home(
         "week_start": week_start,
         "has_profile": has_profile,
         "has_slate": view is not None,
+        "weeks_to_rate": weeks_to_rate(conn, user_id, today=_today(now)),
         "confirmed": False,
         "picks": [],
         "count": 0,

@@ -71,9 +71,12 @@ def visit(page: Page, base: str, steps: list[Any]) -> None:
         if kind == "goto":
             page.goto(base + arg)
         else:
-            assert arg.role, arg
-            assert arg.name, arg
-            page.get_by_role(arg.role, name=arg.name, exact=True).click()
+            if arg.text:  # a row whose accessible name holds its cells: found by its own text
+                page.get_by_text(arg.text, exact=True).click()
+            else:
+                assert arg.role, arg
+                assert arg.name, arg
+                page.get_by_role(arg.role, name=arg.name, exact=True).click()
             page.wait_for_load_state("load")
 
 

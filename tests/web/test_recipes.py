@@ -722,6 +722,7 @@ def test_confirmed_plan_cards_have_no_actions(make: Make, tmp_path: Path) -> Non
     assert links == [
         ("primary", "/grocery", "Grocery list"),
         ("tonal", "/recipes", "This week's recipes"),
+        ("tonal", "/weeks/2026-11-02", "Rate these meals"),
     ]
 
 

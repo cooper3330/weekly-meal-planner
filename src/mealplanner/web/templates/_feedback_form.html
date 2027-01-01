@@ -1,0 +1,26 @@
+{% import "_icons.html" as icons -%}
+{% from "_problem.html" import problem -%}
+{#- One planned meal: its name, type and Calories, then the Like and Dislike buttons (ADR 0038). The chosen button sends "none", so tapping it again clears the rating. -#}
+{% set fb = meal.feedback %}
+<section class="card feedback" id="meal-{{ meal.option_id }}">
+  <h2>{{ meal.name }}</h2>
+  <div class="cells">
+    <span class="cell">{{ type_labels[meal.meal_type] }}</span>
+    {% if meal.option %}<span class="cell">{{ meal.option.nutrition.kcal|calories }} Calories</span>{% endif %}
+  </div>
+  {% if not meal.option %}{{ problem(no_fit_problem) }}{% endif %}
+  <form method="post" action="/weeks/{{ week_start }}/meals/{{ meal.option_id }}/feedback">
+    <div class="rating">
+      <button type="submit" name="rating" value="{% if fb and fb.rating == 'like' %}none{% else %}like{% endif %}" class="button tonal like" aria-pressed="{% if fb and fb.rating == 'like' %}true{% else %}false{% endif %}">{% if fb and fb.rating == 'like' %}{{ icons.tick() }}{% else %}{{ icons.like() }}{% endif %}Like<span class="visually-hidden"> {{ meal.name }}</span></button>
+      <button type="submit" name="rating" value="{% if fb and fb.rating == 'dislike' %}none{% else %}dislike{% endif %}" class="button tonal dislike" aria-pressed="{% if fb and fb.rating == 'dislike' %}true{% else %}false{% endif %}">{% if fb and fb.rating == 'dislike' %}{{ icons.tick() }}{% else %}{{ icons.dislike() }}{% endif %}Dislike<span class="visually-hidden"> {{ meal.name }}</span></button>
+    </div>
+    {% if fb %}
+    <div class="field">
+      <label for="note-{{ meal.option_id }}">Note (optional)</label>
+      <textarea id="note-{{ meal.option_id }}" name="note" rows="3" maxlength="{{ note_max }}">{% if problem_meal == meal.option_id and submitted_note is not none %}{{ submitted_note }}{% else %}{{ fb.note }}{% endif %}</textarea>
+    </div>
+    <button type="submit" name="rating" value="{{ fb.rating }}" class="button tonal save-note">Save note<span class="visually-hidden"> {{ meal.name }}</span></button>
+    {% endif %}
+    {% if problem_meal == meal.option_id %}{{ problem(meal_problem) }}{% endif %}
+  </form>
+</section>

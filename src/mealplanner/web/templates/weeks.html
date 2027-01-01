@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% set tab = "week" %}
+{% block title %}Your weeks{% endblock %}
+{% block content %}
+{% from "_title.html" import title_block %}
+{% import "_icons.html" as icons %}
+{{ title_block("Your weeks") }}
+{% if weeks %}
+<p class="hint">Tap a week to rate its meals. Rating is optional.</p>
+<div class="rows week-rows">
+  {% for week in weeks %}
+  <a class="row" href="/weeks/{{ week.week_start }}"><span class="row-body"><span class="row-name">{{ week.week_start|week }}</span><span class="row-cells"><span class="row-count">{{ week.meals }} meal{% if week.meals != 1 %}s{% endif %}</span><span class="row-count">{{ week.rated }} rated</span></span></span>{{ icons.chevron() }}</a>
+  {% endfor %}
+</div>
+{% else %}
+<p>No confirmed weeks yet.</p>
+{% endif %}
+<p><a class="button primary" href="/plan">Back to this week's plan</a></p>
+{% endblock %}

@@ -2,6 +2,7 @@
 
 import json
 import sqlite3
+from datetime import UTC, date, datetime, time
 from pathlib import Path
 from typing import Any
 
@@ -57,10 +58,21 @@ class _WeekClient:
 
 
 def _seed_week(
-    conn: sqlite3.Connection, catalog: Catalog, week: dict[str, Any], data_dir: Path
+    conn: sqlite3.Connection,
+    catalog: Catalog,
+    week: dict[str, Any],
+    data_dir: Path,
+    *,
+    week_start: date | None = None,
+    now: datetime = FIXED_NOW,
 ) -> None:
-    """Generate, pick and (unless ``confirm`` is false) confirm the week of ``FIXED_NOW``."""
-    week_start = week_start_for(FIXED_NOW.date())
+    """Generate, pick and (unless ``confirm`` is false) confirm a week.
+
+    By default the week of ``FIXED_NOW``; a past week passes its own Monday and an earlier
+    ``now``, so its rows read as made back then.
+    """
+    if week_start is None:
+        week_start = week_start_for(FIXED_NOW.date())
     if get_slate(conn, DEMO_USER_ID, week_start) is not None:
         return  # already seeded
     view = generate_slate(
@@ -69,7 +81,7 @@ def _seed_week(
         catalog,
         DEMO_USER_ID,
         week_start=week_start,
-        now=FIXED_NOW,
+        now=now,
         lunch_count=len(week["lunches"]),
         dinner_count=len(week["dinners"]),
     )
@@ -82,12 +94,12 @@ def _seed_week(
     for name in week["picks"]:
         if name not in ids:
             raise DemoError(f"Scenario picks {name!r}, which is not one of its options")
-        pick_option(conn, catalog, DEMO_USER_ID, ids[name], now=FIXED_NOW)
+        pick_option(conn, catalog, DEMO_USER_ID, ids[name], now=now)
     if week.get("confirm", True):  # "confirm": false leaves the week open, with its picks
-        confirm_selection(conn, catalog, DEMO_USER_ID, week_start, now=FIXED_NOW)
+        confirm_selection(conn, catalog, DEMO_USER_ID, week_start, now=now)
     if week.get("photos", False):  # "photos": true gives every option a demo photo
         named = [(option_id, name) for name, option_id in ids.items()]
-        attach_photos(conn, DemoPhotoSource(), data_dir, DEMO_USER_ID, named, now=FIXED_NOW)
+        attach_photos(conn, DemoPhotoSource(), data_dir, DEMO_USER_ID, named, now=now)
 
 
 def _seed_recipes(
@@ -134,6 +146,14 @@ def seed_scenario(db_path: Path, name: str) -> None:
         save_profile(conn, DEMO_USER_ID, parsed, now=FIXED_NOW)
         week = scenario.get("week")
         catalog = load_catalog()
+        # Past weeks go first, each as of its own Monday: the current week's "don't repeat" rule
+        # reads them, so a scenario's past meals must differ from the current week's.
+        for past in scenario.get("past_weeks", []):
+            monday = date.fromisoformat(past["week_start"])
+            if monday.weekday() != 0 or monday >= week_start_for(FIXED_NOW.date()):
+                raise DemoError(f"A past week must start on an earlier Monday, not {monday}")
+            made = datetime.combine(monday, time(12, 0), tzinfo=UTC)
+            _seed_week(conn, catalog, past, db_path.parent, week_start=monday, now=made)
         if week is not None:
             _seed_week(conn, catalog, week, db_path.parent)
         recipes = scenario.get("recipes")

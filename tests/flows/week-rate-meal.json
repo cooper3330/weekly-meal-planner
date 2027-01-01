@@ -1,0 +1,23 @@
+{
+  "proves": [{"issue": 11, "criteria": ["AC-1"]}],
+  "mode": "demo",
+  "scenario": "past_week",
+  "viewport": "360x640",
+  "steps": [
+    {"goto": "/"},
+    {"click": {"text": "Your weeks"}},
+    {"click": {"text": "Week of Mon 29 Dec"}},
+    {"expect": {"role": "heading", "name": "Week of Mon 29 Dec"}},
+    {"expect_no_text": "Save note"},
+    {"expect_no_text": "Note (optional)"},
+    {"click": {"role": "button", "name": "Like Teriyaki chicken bowl"}},
+    {"fill": {"label": "Note (optional)", "value": "Great with extra ginger"}},
+    {"click": {"role": "button", "name": "Save note Teriyaki chicken bowl"}},
+    {"expect": {"text": "Great with extra ginger"}, "shows": "AC-1"},
+    {"click": {"role": "button", "name": "Dislike Teriyaki chicken bowl"}},
+    {"expect": {"text": "Great with extra ginger"}},
+    {"click": {"role": "button", "name": "Dislike Teriyaki chicken bowl"}},
+    {"expect_no_text": "Save note"},
+    {"expect_no_text": "Note (optional)"}
+  ]
+}
