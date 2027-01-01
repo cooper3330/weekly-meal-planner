@@ -20,7 +20,8 @@ The week being cooked has no page today. `week_start_for` returns the Monday on 
 - `GET /weeks/{week_start}` ("Week of <date>"): the week's planned meals, taken from `get_confirmed_plan`'s `meals` and `unavailable`. This includes a meal that no longer fits the profile: it can still be rated, because it may already have been cooked. Each meal has a feedback form with:
   - a fieldset of two radio buttons (Dislike and Like) named after the meal, with none selected by default;
   - a note box (at most 500 characters);
-  - one Save button.
+  - a Save button, first in the form, so it is the one Enter submits;
+  - a separate "Clear rating" button, shown only when a rating is saved. A checked radio cannot be unchecked without JavaScript, so this button is the only way back to "no rating". It is a second submit button in the same form (`name="clear_rating"`, labelled "Clear rating for <meal name>"), not a third radio, and it posts to the same feedback route.
 
   The confirmed `/plan` page links to its own week page ("Rate these meals").
 - A `week_start` that is not an ISO Monday, or a week with no current confirmation (never confirmed, or reopened), gives 404. No feedback can be saved for it.
@@ -55,6 +56,10 @@ CREATE TABLE note_tags (
 - **The week of a feedback row** is its option's slate's `week_start`, so AC-1's "stored with the week" needs no extra column.
 - **One row per meal.** Saving again overwrites the rating and the note.
 - Saving with no rating and an empty note deletes the row and its tags, so feedback can be cleared.
+- **Clear rating.** When the form arrives with `clear_rating`, the route ignores the radios and calls `save_feedback` with `rating=None` and the note as submitted, so an unsaved note edit in the box is kept too. The ordinary save rules then apply, with no special case:
+  - with a non-empty note, the row stays, `rating` and `rated_at` become NULL, and the note's status and tags follow step 2 (an unchanged note keeps its tags and makes no model call);
+  - with an empty note, the no-rating-and-empty-note rule applies: the row and its tags are deleted;
+  - with no stored row (possible only from a stale page), nothing is written.
 - Most meals have no row. That is the normal case: no rating means no opinion, and there is no middle tier.
 
 **Saving feedback** (`save_feedback(conn, llm, user_id, week_start, option_id, rating, note, *, now)` in `src/mealplanner/learning/feedback.py`):
@@ -99,6 +104,7 @@ CREATE TABLE note_tags (
 - **Free-form tag subjects.** A subject with markup or a sentence would reach every later generation prompt. The character rule and the 40-character cap keep tags as data.
 - **A 5-star scale.** The owner chose two tiers.
 - **Three tiers (dislike, indifferent, like).** Decided on 2026-12-31 and dropped by the owner on 2027-01-01: rating is optional, so "indifferent" says no more than leaving the meal unrated.
+- **A third "No rating" radio, or a separate clear route.** The owner asked for a button, not a third radio, on 2027-01-01. A separate form posting to its own route would drop any unsaved text in the note box and add a route. A second submit button in the same form reuses `save_feedback` and the delete rule as they are.
 - **Keyword extraction in code with no model.** It cannot turn "really liked the teriyaki chicken in a larger meal" into likes teriyaki and likes chicken without a taste vocabulary that we would have to maintain.
 
 ## Consequences
