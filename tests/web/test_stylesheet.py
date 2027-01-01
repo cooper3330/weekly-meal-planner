@@ -387,7 +387,6 @@ CONTRAST_TABLE = [
     ("--lime", "--green", 4.5, "lime on green"),
     ("--card", "--green", 4.5, "primary button"),
     ("--green", "--card", 4.5, "outline button text, link text"),
-    ("--green", "--lime", 4.5, "the chosen Like or Dislike button"),
     ("--green", "--ground", 4.5, "link text on the page"),
     ("--green", "--tint", 4.5, "tonal button text"),
     ("--danger", "--tint", 4.5, "the grocery retry sign (tonal button in --danger)"),
@@ -520,7 +519,6 @@ BORDER_ALLOW: dict[str, set[str]] = {
     # The chosen Like or Dislike button's ring (ADR 0038 amends ADR 0035 Decision 3).
     '.feedback button[aria-pressed="true"]': {"outline"},
 }
-CHOSEN_RATING = '.feedback button[aria-pressed="true"]'
 
 
 def border_problems(css: str) -> list[str]:
@@ -837,10 +835,7 @@ def test_colour_checker_sees_a_new_token() -> None:
 def test_lime_is_for_picked_and_current_only() -> None:
     for selectors, decls in rules(read_css()):
         if any("var(--lime)" in v for v in decls.values()):
-            # The chosen Like or Dislike button is filled lime too (ADR 0038, approved mockup).
-            assert all(".current" in s or "picked" in s or s == CHOSEN_RATING for s in selectors), (
-                selectors
-            )
+            assert all(".current" in s or "picked" in s for s in selectors), selectors
 
 
 def test_button_variants_in_the_stylesheet() -> None:

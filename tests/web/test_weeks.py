@@ -304,6 +304,8 @@ def test_a_bad_rating_is_400_and_saves_nothing(make: Make, tmp_path: Path) -> No
     response = rate(client, chosen[0], "love")
     assert response.status_code == 400
     assert "That rating isn&#39;t Like or Dislike." in response.text
+    assert len(re.findall(r'class="problem"', response.text)) == 1
+    assert "That rating isn&#39;t Like or Dislike." in meal_block(response.text, chosen[0])
     assert stored(tmp_path) == []
 
 
@@ -372,7 +374,7 @@ def test_home_links_to_weeks_with_no_count(make: Make, tmp_path: Path) -> None:
 
 def test_home_counts_a_started_unrated_week(make: Make, tmp_path: Path) -> None:
     client, chosen = prepared(make, tmp_path)
-    client.app.state.clock = lambda: STARTED  # type: ignore[attr-defined]
+    client.app.state.clock = lambda: STARTED  # type: ignore[attr-defined]  # app.state is dynamic
     page = client.get("/").text
     assert re.search(r"<span[^>]*>1 week to rate</span>", page)
     rate(client, chosen[0], "like")
@@ -381,7 +383,7 @@ def test_home_counts_a_started_unrated_week(make: Make, tmp_path: Path) -> None:
 
 def test_home_says_weeks_in_the_plural(make: Make, tmp_path: Path) -> None:
     client, _ = prepared(make, tmp_path)
-    client.app.state.clock = lambda: STARTED  # type: ignore[attr-defined]
+    client.app.state.clock = lambda: STARTED  # type: ignore[attr-defined]  # app.state is dynamic
     conn = db(tmp_path)
     try:
         conn.execute(
