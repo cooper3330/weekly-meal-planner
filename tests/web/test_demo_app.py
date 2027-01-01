@@ -2,6 +2,7 @@ import json
 import sqlite3
 from datetime import UTC, datetime
 from pathlib import Path
+from typing import Any
 
 import pytest
 import uvicorn
@@ -319,3 +320,53 @@ def test_confirm_false_is_honoured_and_default_is_true(tmp_path: Path) -> None:
         assert conn.execute("SELECT COUNT(*) FROM selection_confirmations").fetchone()[0] == 0
     finally:
         conn.close()
+
+
+def test_past_week_scenario_seeds_a_confirmed_past_week_with_no_feedback(tmp_path: Path) -> None:
+    with make(tmp_path, "past_week") as client:
+        weeks = client.get("/weeks", headers=HEADERS).text
+        past = client.get("/weeks/2025-12-29", headers=HEADERS)
+        current = client.get("/weeks/2026-01-05", headers=HEADERS)
+        home = client.get("/", headers=HEADERS).text
+    assert "Week of Mon 29 Dec" in weeks
+    assert "Week of Mon 5 Jan" in weeks
+    assert weeks.index("2026-01-05") < weeks.index("2025-12-29")  # newest first
+    assert past.status_code == 200
+    assert "Teriyaki chicken bowl" in past.text
+    assert "Lentil soup" in past.text
+    assert current.status_code == 200
+    assert "Lemon chicken and rice" in current.text
+    assert 'aria-pressed="true"' not in past.text  # no feedback is seeded
+    assert "2 weeks to rate" in home
+    conn = sqlite3.connect(tmp_path / DB_FILENAME)
+    try:
+        assert conn.execute("SELECT COUNT(*) FROM meal_feedback").fetchone()[0] == 0
+        assert conn.execute("SELECT COUNT(*) FROM slates").fetchone()[0] == 2
+    finally:
+        conn.close()
+
+
+def test_past_week_seeding_twice_does_not_duplicate(tmp_path: Path) -> None:
+    build_demo_app(tmp_path, "past_week")
+    seed_scenario(tmp_path / DB_FILENAME, "past_week")
+    conn = sqlite3.connect(tmp_path / DB_FILENAME)
+    try:
+        assert conn.execute("SELECT COUNT(*) FROM slates").fetchone()[0] == 2
+        assert conn.execute("SELECT COUNT(*) FROM selection_confirmations").fetchone()[0] == 2
+    finally:
+        conn.close()
+
+
+def test_a_past_week_must_be_an_earlier_monday(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    real = build_module.load_scenario
+
+    def later(name: str) -> dict[str, Any]:
+        data = real(name)
+        data["past_weeks"][0]["week_start"] = "2026-01-12"
+        return data
+
+    monkeypatch.setattr(build_module, "load_scenario", later)
+    with pytest.raises(DemoError, match="earlier Monday"):
+        build_demo_app(tmp_path, "past_week")

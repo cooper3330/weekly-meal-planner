@@ -17,6 +17,7 @@
       "actions": [
         {"control": {"role": "link", "name": "Choose this week's meals"}, "result": "the plan page"},
         {"control": {"text": "Lemon chicken and rice"}, "result": "that pick's recipe preview, since the week is open (a confirmed week opens its recipe)"},
+        {"control": {"text": "Your weeks"}, "result": "the list of confirmed weeks, with how many weeks are left to rate when there are any (past_week scenario)"},
         {"control": {"role": "link", "name": "This week"}, "result": "the home page (tab bar)"},
         {"control": {"role": "link", "name": "Groceries"}, "result": "the grocery page (tab bar)"},
         {"control": {"role": "link", "name": "Recipes"}, "result": "the recipes page (tab bar)"},
@@ -64,6 +65,7 @@
         {"control": {"role": "link", "name": "Review picks"}, "result": "the page jumps to the Your picks summary (open_week scenario; the pick bar sits above the tab bar)"},
         {"control": {"role": "button", "name": "Change limit for lunches"}, "result": "the lunch limit is saved and the page returns to the Lunches header"},
         {"control": {"role": "link", "name": "Dinners, 1 of 5"}, "result": "the page jumps to the Dinners heading and the address ends with #dinners (open_week scenario)"},
+        {"control": {"role": "link", "name": "Rate these meals"}, "result": "that week's page, where its meals are rated (confirmed_week scenario)"},
         {"control": {"role": "link", "name": "This week"}, "result": "the home page (tab bar)"},
         {"control": {"role": "link", "name": "Groceries"}, "result": "the grocery page (tab bar)"},
         {"control": {"role": "link", "name": "Recipes"}, "result": "the recipes page (tab bar)"},
@@ -293,6 +295,70 @@
       "sources": [
         "src/mealplanner/web/templates/profile_version.html",
         "src/mealplanner/web/profile.py"
+      ],
+      "phone_notes": ""
+    },
+    {
+      "name": "weeks",
+      "routes": ["GET /weeks"],
+      "scenario": "past_week",
+      "reach": [
+        {"goto": "/"},
+        {"click": {"text": "Your weeks"}}
+      ],
+      "landmarks": [
+        {"role": "heading", "name": "Your weeks"},
+        {"text": "Week of Mon 29 Dec"}
+      ],
+      "actions": [
+        {"control": {"text": "Week of Mon 29 Dec"}, "result": "that week's page, where its meals are rated"},
+        {"control": {"role": "link", "name": "Back to this week's plan"}, "result": "the plan page"},
+        {"control": {"role": "link", "name": "This week"}, "result": "the home page (tab bar)"},
+        {"control": {"role": "link", "name": "Groceries"}, "result": "the grocery page (tab bar)"},
+        {"control": {"role": "link", "name": "Recipes"}, "result": "the recipes page (tab bar)"},
+        {"control": {"role": "link", "name": "Profile"}, "result": "the profile page (tab bar)"}
+      ],
+      "implements": [{"issue": 11, "criteria": ["AC-1"]}],
+      "flows": ["week-rate-meal"],
+      "sources": [
+        "src/mealplanner/web/templates/weeks.html",
+        "src/mealplanner/web/weeks.py",
+        "src/mealplanner/learning/feedback.py"
+      ],
+      "phone_notes": ""
+    },
+    {
+      "name": "week",
+      "routes": ["GET /weeks/{week_start}", "POST /weeks/{week_start}/meals/{option_id}/feedback"],
+      "scenario": "past_week",
+      "reach": [
+        {"goto": "/"},
+        {"click": {"text": "Your weeks"}},
+        {"click": {"text": "Week of Mon 29 Dec"}}
+      ],
+      "landmarks": [
+        {"role": "heading", "name": "Week of Mon 29 Dec"},
+        {"role": "button", "name": "Like Teriyaki chicken bowl"}
+      ],
+      "actions": [
+        {"control": {"role": "button", "name": "Like Teriyaki chicken bowl"}, "result": "the meal is rated Like and the page returns to that meal: the button shows a tick and a green ring, the Dislike button is unchosen, and a Note box with Save note appears; tapping the chosen button again clears the rating, the note and its box"},
+        {"control": {"role": "button", "name": "Dislike Teriyaki chicken bowl"}, "result": "the meal is rated Dislike (or the rating is cleared when Dislike is the chosen one) and the page returns to that meal; a saved note is kept when switching"},
+        {"control": {"role": "button", "name": "Save note Teriyaki chicken bowl"}, "result": "the note is saved with the current rating (after a rating, as in the week-rate-meal flow), or the page is shown again with the problem beside that meal and nothing saved"},
+        {"control": {"role": "link", "name": "All weeks"}, "result": "the list of confirmed weeks"},
+        {"control": {"role": "link", "name": "This week"}, "result": "the home page (tab bar)"},
+        {"control": {"role": "link", "name": "Groceries"}, "result": "the grocery page (tab bar)"},
+        {"control": {"role": "link", "name": "Recipes"}, "result": "the recipes page (tab bar)"},
+        {"control": {"role": "link", "name": "Profile"}, "result": "the profile page (tab bar)"}
+      ],
+      "implements": [{"issue": 11, "criteria": ["AC-1"]}],
+      "flows": ["week-rate-meal"],
+      "sources": [
+        "src/mealplanner/web/templates/week.html",
+        "src/mealplanner/web/templates/_feedback_form.html",
+        "src/mealplanner/web/templates/_icons.html",
+        "src/mealplanner/web/weeks.py",
+        "src/mealplanner/learning/feedback.py",
+        "src/mealplanner/learning/models.py"
       ],
       "phone_notes": ""
     }

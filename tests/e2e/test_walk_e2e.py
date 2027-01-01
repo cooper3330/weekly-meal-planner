@@ -86,6 +86,8 @@ def test_the_real_map_walks_green_and_leaves_nothing_behind(
         "profile-edit",
         "profile-history",
         "profile-version",
+        "weeks",
+        "week",
     )
     for name in names:
         assert f"PASS feature {name}" in out
