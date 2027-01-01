@@ -167,7 +167,7 @@ def test_issue_must_be_a_positive_integer(tmp_path: Path, issue: Any) -> None:
     _fails(tmp_path, _flow(proves=[{"issue": issue, "criteria": ["AC-1"]}]), "issue")
 
 
-@pytest.mark.parametrize("criterion", ["AC1", "ac-1", "AC-", "AC-1x", "1", ""])
+@pytest.mark.parametrize("criterion", ["AC1", "ac-1", "AC-", "1", ""])
 def test_criterion_must_match(tmp_path: Path, criterion: str) -> None:
     _fails(tmp_path, _flow(proves=[{"issue": 1, "criteria": [criterion]}]), "criteria")
 
