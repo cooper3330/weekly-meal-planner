@@ -7,7 +7,7 @@
 # Prints one line per UI criterion: `#N AC-n: <flow> (passed|failed)[, ...]` or `#N AC-n: MISSING`.
 # Exit: 0 every UI criterion has a passing flow that declares it in `proves` (or the line says none),
 #       1 a gap or a failed flow, 2 unreadable input, 3 no `UI criteria:` line (a task planned before #131).
-# Pure: no network. Prints nothing from the files except issue numbers, criteria matching AC-[0-9]+ and
+# Pure: no network. Prints nothing from the files except issue numbers, criteria matching AC-[0-9]+[a-z]?and
 # flow names matching ^[a-z0-9][a-z0-9-]{0,63}$. Works with macOS (BSD) tools and bash 3.2.
 set -uo pipefail
 export LC_ALL=C
@@ -31,13 +31,13 @@ found=0
 entries=$(printf '%s' "$list" | tr ',' '\n')
 while IFS= read -r entry; do
   entry=$(printf '%s' "$entry" | sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//')
-  if ! printf '%s' "$entry" | grep -Eq '^#[0-9]+[[:space:]]+AC-[0-9]+$'; then
+  if ! printf '%s' "$entry" | grep -Eq '^#[0-9]+[[:space:]]+AC-[0-9]+[a-z]?$'; then
     echo "unreadable entry in the UI criteria line (not '#N AC-n')"
     rc=1; continue
   fi
   found=1
   issue=$(printf '%s' "$entry" | sed -E 's/^#([0-9]+).*/\1/')
-  crit=$(printf '%s' "$entry" | sed -E 's/.*(AC-[0-9]+)$/\1/')
+  crit=$(printf '%s' "$entry" | sed -E 's/.*(AC-[0-9]+[a-z]?)$/\1/')
   if ! flows=$(jq -r --argjson n "$issue" --arg c "$crit" '
     [ ((.flows | arrays) // [])[] | objects
       | select((.name | strings | test("^[a-z0-9][a-z0-9-]{0,63}$")) // false)

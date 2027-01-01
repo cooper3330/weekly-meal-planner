@@ -172,6 +172,16 @@ def test_criterion_must_match(tmp_path: Path, criterion: str) -> None:
     _fails(tmp_path, _flow(proves=[{"issue": 1, "criteria": [criterion]}]), "criteria")
 
 
+def test_proves_accepts_a_lettered_criterion(tmp_path: Path) -> None:
+    data = _flow(proves=[{"issue": 1, "criteria": ["AC-1a", "AC-1b", "AC-3"]}])
+    assert flow.load(_write(tmp_path, data)).proves[0].criteria == ["AC-1a", "AC-1b", "AC-3"]
+
+
+@pytest.mark.parametrize("criterion", ["AC-1A", "AC-1ab", "AC-a", "AC-", "AC-1 ", "ac-1a"])
+def test_proves_rejects_a_bad_letter_suffix(tmp_path: Path, criterion: str) -> None:
+    _fails(tmp_path, _flow(proves=[{"issue": 1, "criteria": [criterion]}]), "criteria")
+
+
 def test_bad_shows(tmp_path: Path) -> None:
     _fails(tmp_path, _flow(steps=[{"goto": "/", "shows": "nice"}]), "shows")
 

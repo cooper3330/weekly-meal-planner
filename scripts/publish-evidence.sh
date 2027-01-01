@@ -46,7 +46,7 @@ MAX_PNG_BYTES=1048576        # 1 MB per screenshot
 MAX_PNGS=400                 # per bundle
 MAX_TOTAL_BYTES=62914560     # 60 MB of PNG bytes per bundle
 NAME_RE='^[a-z0-9][a-z0-9-]{0,63}$'                              # flow and feature names
-FILE_RE='^([0-9]{2}-[a-z_]+(--AC-[0-9]+)?|final-full)\.png$'     # screenshot file names
+FILE_RE='^([0-9]{2}-[a-z_]+(--AC-[0-9]+[a-z]?)?|final-full)\.png$'     # screenshot file names
 MAX_SUMMARY_BYTES=5242880    # summary.json is read by jq only; a bigger one is rejected
 FREE_TEXT_MAX=300            # free text shown in the comment is cut here
 COMMENT_MAX=60000            # GitHub refuses comments of 65,536 characters
@@ -265,7 +265,7 @@ else
     | def isname: type == "string" and test($name_re);
       def isstatus: . == "passed" or . == "failed";
       def isviewport: type == "string" and test("^[0-9]{2,4}x[0-9]{2,4}$");
-      def iscrit: type == "string" and test("^AC-[0-9]+$");
+      def iscrit: type == "string" and test("^AC-[0-9]+[a-z]?$");
       def isint: type == "number" and . >= 0 and (. | floor) == .;
       def pngok: type == "string" and (split("/") as $p
         | (($p | length) == 2 and ($p[0] | isname) and $p[0] != "walk" and ($p[1] | test($file_re)))

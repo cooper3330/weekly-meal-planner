@@ -39,6 +39,23 @@ assert_eq "$out" "#99 AC-2: MISSING" "so it is MISSING"
 run '{"flows":[]}' 'UI criteria: #92 AC-2\n'
 assert_eq "$rc" "1" "no flows at all: exit 1"
 
+echo "ui-coverage: lettered criteria (#296)"
+lettered='{"flows":[{"name":"fb","status":"passed","proves":[{"issue":11,"criteria":["AC-1a","AC-3"]}]}]}'
+run "$lettered" 'UI criteria: #11 AC-1a, #11 AC-3\n'
+assert_eq "$rc" "0" "AC-1a and AC-3 covered: exit 0"
+assert_eq "$out" "#11 AC-1a: fb (passed)
+#11 AC-3: fb (passed)" "the lettered criterion is printed whole"
+run "$lettered" 'UI criteria: #11 AC-1b\n'
+assert_eq "$rc" "1" "AC-1b has no flow: exit 1"
+assert_eq "$out" "#11 AC-1b: MISSING" "and is MISSING"
+run "$lettered" 'UI criteria: #11 AC-1\n'
+assert_eq "$out" "#11 AC-1: MISSING" "AC-1 is not AC-1a"
+for bad in AC-1ab AC-1A AC-a AC-; do
+  run "$lettered" "UI criteria: #11 $bad\n"
+  assert_eq "$rc" "1" "$bad is unreadable: exit 1"
+  assert_grep <(echo "$out") 'unreadable entry' "$bad reports an unreadable entry"
+done
+
 echo "ui-coverage: none, or no line"
 run "$flows_ok" 'UI criteria: none\n'
 assert_eq "$rc" "0" "none: exit 0"

@@ -17,7 +17,7 @@ MAX_SCREENSHOTS = 400  # per run, flows and walk together (ADR 0037)
 MAX_TOTAL_BYTES = 62_914_560  # 60 MB of PNG bytes per run (ADR 0037)
 RUN_SECONDS = 600.0  # no step starts after 10 minutes
 NAME_PATTERN = r"^[a-z0-9][a-z0-9-]{0,63}$"  # flow files and feature names
-SCREENSHOT_NAME_PATTERN = r"^([0-9]{2}-[a-z_]+(--AC-[0-9]+)?|final-full)\.png$"
+SCREENSHOT_NAME_PATTERN = r"^([0-9]{2}-[a-z_]+(--AC-[0-9]+[a-z]?)?|final-full)\.png$"
 DEFAULT_VIEWPORT = "360x640"
 TEXT_SNAPSHOT_BYTES = 8192  # a step's .txt file is cut here
 
