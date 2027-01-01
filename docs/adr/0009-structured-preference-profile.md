@@ -1,6 +1,7 @@
 # ADR 0009: Learning is a structured, user-editable preference record derived from logged signals
 - Status: Accepted
 - Date: 2026-10-24
+- Amended by: ADR 0038 (one model call summarizes a saved note into structured tags; everything else stays code) and ADR 0039 (learned records are derived on read from ratings and note tags, with user overrides; picks and skips are recorded but not used for learning for now, by the owner's decision on #11)
 
 ## Context
 Issue #5, decision 6: represent learned preferences either as a structured profile updated over time or as retrieval over history. Constitution principle 3 requires preferences to be explicit, user-viewable, user-editable records, not hidden in prompts, and treats every pick, skip, and rating as a signal.

@@ -2,6 +2,7 @@
 - Status: Proposed
 - Date: 2026-12-29
 - Amends: ADR 0032 (Decisions 1, 2, 3, 5 and 7, see Decision 12 below; Decision 3's icon set and tile tints). Its tests are extended, not replaced.
+- Amended by: ADR 0038 (Decision 16's icon set gains `like` and `dislike`, making nine; Decision 3's outline allow-list gains the chosen rating button's ring)
 - Builds on: ADR 0005 (server-rendered, one stylesheet, works without JavaScript), ADR 0032 (tokens, one skeleton, the UI-rule tests), ADR 0034 (`expect_status` for flows that show an error)
 
 ## Context
@@ -65,7 +66,8 @@ The spec leaves the exact copy list, the error wording beyond AC-42, the radius 
      - `input`, `select` and `textarea` (`1px solid var(--line)`);
      - `.check` (`2px solid var(--green)`);
      - the picked ring `.option.picked` and `.option.unavailable` (outline only);
-     - the shared focus rule, any selector that ends in `:focus-visible` (outline only).
+     - the shared focus rule, any selector that ends in `:focus-visible` (outline only);
+     - the chosen rating button, `button[aria-pressed="true"]` in the meal feedback form (`outline: 2px solid var(--green)`, outline only). Added by ADR 0038.
 
      A unit test feeds the checker a `.card { border: 1px solid red }` and a `button { outline: 1px solid }` and expects both to fail, and a `.card { border-radius: var(--radius-outer) }` and expects it to pass.
    - The existing `test_error_summary_full_outline` (#243) asserts `border: 2px solid var(--danger)`. Its border assertion becomes `rule_for(".error-summary", "border") is None`; its contrast and colour assertions stay. AC-37 is approved and says only the picked ring remains, so this follows the spec (P7, as with the copy in Decision 9).
@@ -169,7 +171,7 @@ The spec leaves the exact copy list, the error wording beyond AC-42, the radius 
 13. **No repeated captions (rule 2).** Text said on every card moves to one line above the cards: "Numbers are per serving. Recipes are written for N servings. Show recipe can take a moment." The per-card "Written for N servings" and "May take a moment" go. `test_no_repeated_caption` covers every page in the `site` fixture. `docs/mobile-checklist.md` flows 4 and 9 change with it.
 14. **Colour means something, and rows answer the pointer (AC-43, AC-44, story 26).** Only the green, lime, red and neutral tokens (and the tile tints) appear as colour values. `test_stylesheet.py` gains `test_colour_tokens_are_the_palette` (every `:root` colour token is in a fixed list). Link rows (`a.row`, `.item`) get a `--tint` background on `:hover` inside `@media (hover: hover)` and on `:focus-visible` everywhere; `test_stylesheet.py` gains `test_hover_only_inside_hover_media`.
 15. **Guards for rules already kept (AC-45, story 27).** `test_ui_rules.py` gains `test_no_toast_or_popup` (no `role="alert"` outside error summaries, no element whose class or id holds toast, snackbar, flash or "saved"), `test_no_arrow_in_buttons` (no `←→↑↓`, `&rarr;`, `»` or chevron icon inside a button or button-styled link), `test_no_pattern_background` (no `background-image` declaration other than `none`; no `background` shorthand holding `url(`, `image-set(`, `gradient(` or `repeating-`; and `url(` anywhere in the stylesheet only as the `src` of an `@font-face` rule with a `/static/fonts/` path, which is ADR 0036's font. A unit test feeds the checker `body { background: url(/x.png) }` and `.a { background-image: url(/x.svg) }`, which fail, and ADR 0036's two `@font-face` rules, which pass), `test_no_animation_or_transition` (already in `test_no_shadow_gradient_animation`; extended to `@keyframes`, `animation-*`, `transition-*` and `scroll-behavior: smooth`), `test_ol_only_for_recipe_steps` and `test_no_sparkle_icon` (no icon macro or SVG id named sparkle, star or magic). The greeting and AI-word guards are Decision 9's test.
-16. **Icons (AC-35, story 25).** `_icons.html` holds one set of exactly seven macros, the spec's: `home_plate`, `basket`, `pot`, `sprout`, `tick`, `add` and `chevron`.
+16. **Icons (AC-35, story 25).** `_icons.html` holds one set of exactly seven macros, the spec's: `home_plate`, `basket`, `pot`, `sprout`, `tick`, `add` and `chevron`. (Amended by ADR 0038: the set is nine, adding `like` and `dislike` for meal ratings, and the tests below list the nine; `test_icon_set_is_the_seven` becomes `test_icon_set_is_the_nine`.)
     - Each is drawn as solid shapes on one 24 px grid and renders as `<svg class="icon" data-icon="<name>" viewBox="0 0 24 24" aria-hidden="true" focusable="false">`, filled with `currentColor`, with no stroke. `.icon` in `app.css` becomes `fill: currentColor; stroke: none`.
     - Today's `check`, `plus`, `home`, `book`, `person` and `clock` go. `basket` is redrawn. Pick uses `add`, Picked and the grocery check box use `tick`, and cook time is a labelled column (Decision 7), so it needs no clock.
     - The tab bar uses `home_plate` (This week), `basket` (Groceries), `pot` (Recipes) and `sprout` (Profile). A chevron may only end a link row, never sit in a button (Decision 15).

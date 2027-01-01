@@ -10,4 +10,4 @@ File each as a **Feature spec** issue (the issue is the spec), in order, and ass
 | 4 | **Weekly selection**: browse options with their nutrition and choose the week's meals | M2 Weekly planning loop |
 | 5 | **Grocery list generation**: merged, scaled, grouped by aisle | M3 Shopping and cooking |
 | 6 | **Recipe generation**: per selected meal, scaled to servings | M3 Shopping and cooking |
-| 7 | **Feedback and learning**: ratings, pick/skip signals, preference updates | M4 Learning |
+| 7 | **Feedback and learning**: ratings and notes, preference updates (picks and skips are recorded but not used as signals yet, ADR 0039) | M4 Learning |
