@@ -1729,6 +1729,26 @@ def test_grocery_save_messages_are_exact() -> None:
     )
 
 
+def test_model_messages_are_exact() -> None:
+    """The two model-unreachable messages use plain words (#304, UI rule 4.6)."""
+    unreachable = messages.model_unreachable("find meals", "Find meals")
+    assert unreachable.text == "Couldn't find meals."
+    assert unreachable.fix == (
+        "Check that Claude is reachable and signed in, then tap Find meals again."
+    )
+    unavailable = messages.model_unavailable("write a recipe", "Get recipes")
+    assert unavailable.text == "Couldn't write a recipe."
+    assert unavailable.fix == "Check that Claude is reachable, then tap Get recipes again."
+
+
+def test_no_message_says_bridge() -> None:
+    for problem in messages.all_problems():
+        assert "bridge" not in str(problem).lower()
+    assert "bridge" not in (messages.__doc__ or "").lower()
+    for text in messages_strings():
+        assert "bridge" not in text.lower()
+
+
 def test_macro_draws_text_in_bold_then_the_fix() -> None:
     from mealplanner.web.routes import templates
 
