@@ -245,3 +245,13 @@ def test_other_pages_do_not_reserve_pickbar_room(make: Make) -> None:
     assert "has-pickbar" not in client.get("/profile").text
     assert client.post("/plan/confirm", follow_redirects=False).status_code == 303
     assert "has-pickbar" not in client.get("/plan").text
+
+
+def test_pick_bar_says_each_total_is_one_serving_of_each_pick() -> None:
+    """#315: the bar's totals add up one serving of each pick, and the bar says so."""
+    from pathlib import Path
+
+    source = (
+        Path(__file__).parents[2] / "src/mealplanner/web/templates/_pick_bar.html"
+    ).read_text()
+    assert "One serving of each" in source

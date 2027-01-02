@@ -45,7 +45,7 @@
   {% if has_unavailable_pick %}{{ problem(confirm_blocked) }}{% endif %}
 </form>
 {% endif %}
-<p class="meta">Numbers are per serving. Recipes are written for {{ servings }} servings.{% if has_recipe_buttons %} Show recipe can take a moment.{% endif %}</p>
+<p class="meta">Recipes are written for {{ servings }} servings.{% if has_recipe_buttons %} Show recipe can take a moment.{% endif %}</p>
 {% if not confirmed %}
 <nav aria-label="Meal type">
   {% for section in sections %}

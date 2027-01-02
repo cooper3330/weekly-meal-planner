@@ -9,7 +9,9 @@
     {
       "issue": 315,
       "criteria": [
-        "AC-1"
+        "AC-1",
+        "AC-3",
+        "AC-4"
       ]
     }
   ],
@@ -33,6 +35,14 @@
     {
       "expect_text": "13.4 g",
       "shows": "AC-1"
+    },
+    {
+      "expect_text": "Per serving",
+      "shows": "AC-3"
+    },
+    {
+      "expect_text": "One serving of each",
+      "shows": "AC-4"
     }
   ]
 }

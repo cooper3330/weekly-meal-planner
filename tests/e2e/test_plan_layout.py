@@ -255,11 +255,15 @@ PICKBAR_BOXES = """() => {
   const box = (e) => { const r = e.getBoundingClientRect(); return {l: r.left, r: r.right,
     t: r.top, b: r.bottom, w: r.width, h: r.height, mid: (r.top + r.bottom) / 2}; };
   const bar = document.querySelector('.pickbar');
-  const title = bar.querySelector('.pickbar-count');
+  const count = box(bar.querySelector('.pickbar-count'));
+  const note = box(bar.querySelector('.pickbar-note'));
+  // The count and its "One serving of each" line make one block beside the link.
+  const title = {l: Math.min(count.l, note.l), r: Math.max(count.r, note.r), t: count.t,
+    b: note.b, w: 0, h: note.b - count.t, mid: (count.t + note.b) / 2};
   const link = bar.querySelector('a');
   const cells = [...bar.querySelectorAll('.strip > div')];
   return {
-    bar: box(bar), title: box(title), link: box(link), cells: cells.map(box),
+    bar: box(bar), title, link: box(link), cells: cells.map(box),
     overflow: [...bar.querySelectorAll('*')]
       .filter((e) => e.scrollWidth > e.clientWidth)
       .map((e) => e.className || e.tagName),
