@@ -6,12 +6,12 @@
 {% from "_problem.html" import problem %}
 {{ title_block(week_start|week) }}
 {% if meals %}
-<p class="hint">Rate what you cooked. Rating and notes are optional. Tap Like or Dislike to add a note. Changing the note replaces its key points.</p>
+<p class="hint">Rate what you cooked. Rating and note are optional.</p>
 {% for meal in meals %}
 {% include "_feedback_form.html" %}
 {% endfor %}
 {% else %}
 <p>No meals planned this week</p>
 {% endif %}
-<p><a class="button primary" href="/weeks">All weeks</a></p>
+<p><a class="button text" href="/weeks">All weeks</a></p>
 {% endblock %}

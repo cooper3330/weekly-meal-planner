@@ -1173,13 +1173,22 @@ button.show-recipe {
   min-height: 44px;
 }
 
-.feedback button.save-note {
-  width: 100%;
+/* The submits of a note (Save note, Summarize again, Save key point) are filled .primary buttons
+   of auto width, right-aligned under what they send (ADR 0035 Decision 2, amended). */
+.feedback .save-note,
+.feedback .summarize-again,
+.feedback .save-tag {
+  display: block;
+  margin-left: auto;
 }
 
+/* The chosen rating is lime with dark-green text, a 2 px ring and a tick, so the state is not
+   colour alone. The ring is drawn inside the button so it stays within the card's content edge. */
 .feedback button[aria-pressed="true"] {
+  background: var(--lime);
   color: var(--green);
   outline: 2px solid var(--green);
+  outline-offset: -2px;
 }
 
 /* The key points of a note (#298): rows under the note, the divider between them is the shared
@@ -1208,6 +1217,16 @@ button.show-recipe {
   line-height: 1.2;
 }
 
+/* Edit and Remove share one right-aligned column, centred on the row, so they line up from one
+   row to the next (rule 3.10). The name and its cells stack on the left. */
+.feedback .key-point .row-actions {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  align-self: center;
+}
+
 .feedback .key-point form {
   flex: none;
 }
@@ -1224,14 +1243,6 @@ button.show-recipe {
   flex-direction: column;
 }
 
-.feedback .key-point-edit .save-tag {
-  width: 100%;
-}
-
 .feedback .key-point-edit .cancel-tag {
-  align-self: center;
-}
-
-.feedback .summarize-again {
-  width: 100%;
+  align-self: flex-end;
 }

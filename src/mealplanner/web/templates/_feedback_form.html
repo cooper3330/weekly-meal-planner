@@ -19,7 +19,7 @@
       <label for="note-{{ meal.option_id }}">Note (optional)</label>
       <textarea id="note-{{ meal.option_id }}" name="note" rows="3" maxlength="{{ note_max }}">{% if problem_meal == meal.option_id and submitted_note is not none %}{{ submitted_note }}{% else %}{{ fb.note }}{% endif %}</textarea>
     </div>
-    <button type="submit" name="rating" value="{{ fb.rating }}" class="button tonal save-note">Save note<span class="visually-hidden"> {{ meal.name }}</span></button>
+    <button type="submit" name="rating" value="{{ fb.rating }}" class="button primary save-note">Save note<span class="visually-hidden"> {{ meal.name }}</span></button>
     {% endif %}
     {% if problem_meal == meal.option_id %}{{ problem(meal_problem) }}{% endif %}
   </form>

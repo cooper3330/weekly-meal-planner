@@ -154,7 +154,7 @@ RATED_MEAL_NO_LONGER_FITS = Problem(
 BAD_RATING = Problem("That rating isn't Like or Dislike.", "Tap Like or Dislike.")
 # Under a saved note whose summary failed; the rating and the note are saved (AC-1b).
 NOT_SUMMARIZED = Problem(
-    "This note was not summarized.", "Check the bridge is running, then tap Summarize again."
+    "This note was not summarized.", "Check that Claude is reachable, then tap Summarize again."
 )
 # Beside an edited key point that failed the NoteTag checks.
 BAD_KEY_POINT = Problem(

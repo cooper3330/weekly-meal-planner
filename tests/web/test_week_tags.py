@@ -71,8 +71,42 @@ def test_the_key_points_appear_under_the_note(make_with_fake: MakeWithFake, tmp_
         assert f'action="/feedback/tags/{tag_id}/delete"' in block
     assert re.search(r">Edit<span class=\"visually-hidden\"> teriyaki</span>", block)
     assert re.search(r">Remove<span class=\"visually-hidden\"> chicken</span>", block)
-    # said once for the page (ADR 0035: a caption is not repeated on every card)
-    assert page(client).count("Changing the note replaces its key points.") == 1
+    # the intro is said once for the page and no longer explains key points (owner review, #303)
+    assert page(client).count("Rate what you cooked.") == 1
+    assert "Changing the note replaces" not in page(client)
+
+
+def test_each_key_point_has_its_actions_in_one_column(
+    make_with_fake: MakeWithFake, tmp_path: Path
+) -> None:
+    client, option_id, tags = noted(make_with_fake, tmp_path)
+    block = meal_block(page(client), option_id)
+    actions = re.findall(r'<div class="row-actions">(.*?)</div>\s*</li>', block, re.S)
+    assert len(actions) == len(tags)
+    for one in actions:
+        assert one.index(">Edit<") < one.index(">Remove<")
+
+
+def test_the_submit_buttons_are_primary_and_the_only_primaries(
+    make_with_fake: MakeWithFake, tmp_path: Path
+) -> None:
+    """Save note, Save key point and Summarize again are submits (ADR 0035 Decision 2, amended)."""
+    client, option_id, tags = noted(make_with_fake, tmp_path)
+    html = page(client, f"?edit={tags[0][0]}")
+    names = re.findall(r'class="button primary[^"]*"[^>]*>([^<]*)', html)
+    assert names == ["Save note", "Save key point"]
+    assert re.search(r'class="button primary[^"]*"[^>]*>All weeks', html) is None
+    assert re.search(r'class="button text[^"]*"[^>]*>All weeks', html)
+    assert re.search(r'class="button text[^"]*"[^>]*>Cancel', html)
+
+
+def test_the_week_intro_is_one_short_sentence_pair(
+    make_with_fake: MakeWithFake, tmp_path: Path
+) -> None:
+    client, _, _ = noted(make_with_fake, tmp_path)
+    html = page(client)
+    assert '<p class="hint">Rate what you cooked. Rating and note are optional.</p>' in html
+    assert "Tap Like or Dislike" not in html
 
 
 def test_the_key_points_are_outside_the_rating_form(
@@ -87,7 +121,8 @@ def test_a_summary_with_no_tags_says_so(make_with_fake: MakeWithFake, tmp_path: 
     client, option_id, tags = noted(make_with_fake, tmp_path, [NONE])
     assert tags == []
     block = meal_block(page(client), option_id)
-    assert "No taste points found in this note." in block
+    assert "No key points found in this note." in block
+    assert "taste points" not in block
     assert "not summarized" not in block
 
 
@@ -98,9 +133,10 @@ def test_a_failed_summary_offers_summarize_again(
     assert stored(tmp_path) == [(option_id, "like", NOTE)]
     block = meal_block(page(client), option_id)
     assert "This note was not summarized." in block
-    assert "Check the bridge is running, then tap Summarize again." in block
+    assert "Check that Claude is reachable, then tap Summarize again." in block
+    assert "bridge" not in block.lower()
     assert f'action="/weeks/{WEEK}/meals/{option_id}/summarize"' in block
-    assert re.search(r'class="button tonal[^"]*"[^>]*>Summarize again<span', block)
+    assert re.search(r'class="button primary[^"]*"[^>]*>Summarize again<span', block)
     assert "Key points from your note" not in block
 
 
@@ -156,9 +192,11 @@ def test_edit_shows_that_key_point_as_a_form_and_no_other(
     assert "Editing a key point" in block
     assert block.count("Editing a key point") == 1
     assert f'action="/feedback/tags/{first}"' in block
-    assert re.search(r"<label[^>]*>Direction</label>", block)
-    assert re.search(r"<label[^>]*>Kind</label>", block)
-    assert re.search(r"<label[^>]*>Subject</label>", block)
+    assert re.search(r"<label[^>]*>Like or dislike</label>", block)
+    assert re.search(r"<label[^>]*>Type</label>", block)
+    assert re.search(r"<label[^>]*>What you like or dislike</label>", block)
+    for old in (">Direction<", ">Kind<", ">Subject<"):
+        assert old not in block
     assert 'value="teriyaki"' in block
     assert re.search(r'<option value="likes" selected>', block)
     assert re.search(r'<option value="cuisine" selected>', block)
@@ -167,10 +205,12 @@ def test_edit_shows_that_key_point_as_a_form_and_no_other(
     assert f'href="/weeks/{WEEK}?edit={tags[1][0]}' in block  # the other stays a plain row
 
 
-def test_the_edit_page_keeps_one_primary(make_with_fake: MakeWithFake, tmp_path: Path) -> None:
+def test_the_edit_page_has_only_submits_as_primaries(
+    make_with_fake: MakeWithFake, tmp_path: Path
+) -> None:
     client, _, tags = noted(make_with_fake, tmp_path)
     html = page(client, f"?edit={tags[0][0]}")
-    assert html.count("button primary") == 1
+    assert html.count("button primary") == 2  # Save note and Save key point
     assert ">All weeks</a>" in html
 
 
@@ -294,7 +334,7 @@ def test_a_bad_subject_is_400_with_the_form_open_and_the_message_beside_it(
     assert 'value="a&lt;b&gt;"' in block
     assert "pydantic" not in response.text.lower()
     assert rows(tmp_path) == tags
-    assert response.text.count("button primary") == 1
+    assert response.text.count("button primary") == 2  # Save note and Save key point
 
 
 def test_bad_direction_kind_and_empty_subject_are_400(
@@ -328,7 +368,7 @@ def test_removing_the_last_key_point_leaves_the_note_summarized(
     for tag_id, *_ in tags:
         client.post(f"/feedback/tags/{tag_id}/delete")
     block = meal_block(page(client), option_id)
-    assert "No taste points found in this note." in block
+    assert "No key points found in this note." in block
     assert "not summarized" not in block
 
 

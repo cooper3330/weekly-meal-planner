@@ -832,10 +832,44 @@ def test_colour_checker_sees_a_new_token() -> None:
     assert colour_tokens(":root { --orange: #ff8800; }") - PALETTE == {"--orange"}
 
 
+# Lime means picked, current or chosen (ADR 0035 Decision 14, amended by ADR 0038): the chosen
+# Like or Dislike button is the third "selected" state.
+LIME_SELECTORS = ('.feedback button[aria-pressed="true"]',)
+
+
 def test_lime_is_for_picked_and_current_only() -> None:
     for selectors, decls in rules(read_css()):
         if any("var(--lime)" in v for v in decls.values()):
-            assert all(".current" in s or "picked" in s for s in selectors), selectors
+            assert all(
+                ".current" in s or "picked" in s or s in LIME_SELECTORS for s in selectors
+            ), selectors
+
+
+def test_the_chosen_rating_button_is_lime_with_an_inside_ring() -> None:
+    chosen = merged('.feedback button[aria-pressed="true"]')
+    assert chosen["background"] == "var(--lime)"
+    assert chosen["color"] == "var(--green)"
+    assert chosen["outline"] == "2px solid var(--green)"
+    # Drawn inside the button so it never pokes past the card's content edge (rule 3.10).
+    assert chosen["outline-offset"] == "-2px"
+    # The unchosen button stays tonal: no ring and no fill of its own.
+    assert "outline" not in merged(".feedback button")
+    assert "background" not in merged(".feedback button")
+
+
+def test_submits_are_auto_width_and_right_aligned() -> None:
+    for selector in (".feedback .save-note", ".feedback .summarize-again", ".feedback .save-tag"):
+        decls = merged(selector)
+        assert decls.get("width") != "100%", selector
+        assert decls.get("margin-left") == "auto", selector
+
+
+def test_key_point_actions_sit_in_one_fixed_column() -> None:
+    actions = merged(".feedback .key-point .row-actions")
+    assert actions["display"] == "flex"
+    assert actions["flex-direction"] == "column"
+    assert actions["align-items"] == "flex-end"
+    assert actions["align-self"] == "center"
 
 
 def test_button_variants_in_the_stylesheet() -> None:

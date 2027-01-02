@@ -9,6 +9,7 @@ import re
 from collections.abc import Callable
 from html.parser import HTMLParser
 from pathlib import Path
+from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
@@ -868,7 +869,11 @@ def test_bordered_checker(fragment: str, fails: bool) -> None:
 
 # One primary per page (AC-36, ADR 0035 Decision 2)
 
-PRIMARY = {
+# The week page's filled buttons are the submits of a note (ADR 0035 Decision 2, amended by
+# ADR 0038): each starts with one of these names (the meal's name follows, visually hidden).
+SUBMITS = ("Save note", "Summarize again", "Save key point")
+
+PRIMARY: dict[str, Any] = {
     "/": "Choose this week's meals",
     "/ (no profile)": "Choose this week's meals",
     "/ (no slate)": "Choose this week's meals",
@@ -899,13 +904,13 @@ PRIMARY = {
     "/plan (limit below picks)": "Review picks",
     "/recipes/{id} (make failed)": "All recipes",
     "/weeks": "Back to this week's plan",
-    "/weeks/{week_start}": "All weeks",
-    "/weeks/{week_start} (rated)": "All weeks",
-    "/weeks/{week_start} (unavailable meals)": "All weeks",
-    "/weeks/{week_start} (note too long)": "All weeks",
-    "/weeks/{week_start} (editing)": "All weeks",
-    "/weeks/{week_start} (key point error)": "All weeks",
-    "/weeks/{week_start} (not summarized)": "All weeks",
+    "/weeks/{week_start}": SUBMITS,
+    "/weeks/{week_start} (rated)": SUBMITS,
+    "/weeks/{week_start} (unavailable meals)": SUBMITS,
+    "/weeks/{week_start} (note too long)": SUBMITS,
+    "/weeks/{week_start} (editing)": SUBMITS,
+    "/weeks/{week_start} (key point error)": SUBMITS,
+    "/weeks/{week_start} (not summarized)": SUBMITS,
 }
 
 
@@ -919,7 +924,26 @@ def test_primary_map_covers_every_page_state(site: dict[str, str]) -> None:
 
 def test_one_primary_per_page(site: dict[str, str]) -> None:
     for label, body in site.items():
+        if PRIMARY[label] is SUBMITS:
+            continue
         assert primaries(body) == [PRIMARY[label]], label
+
+
+def test_the_only_primaries_on_a_week_page_are_submits(site: dict[str, str]) -> None:
+    """ADR 0035 Decision 2, amended (#298): a note's submit buttons are primaries, so a week page
+    with several open notes has several. Nothing else on it is primary, and "All weeks" is a text
+    link."""
+    seen = 0
+    for label, body in site.items():
+        if PRIMARY[label] is not SUBMITS:
+            continue
+        found = primaries(body)
+        seen += len(found)
+        assert all(name.startswith(SUBMITS) for name in found), (label, found)
+        all_weeks = [c for c in Page(body).controls if c.name == "All weeks"]
+        assert len(all_weeks) == 1, label
+        assert "text" in all_weeks[0].classes, label
+    assert seen >= 4
 
 
 RECIPE_PAGES = [label for label in PRIMARY if label.startswith(("/recipes", "/plan/options"))]

@@ -4,7 +4,7 @@
 <div class="not-summarized">
   {{ problem(not_summarized_problem) }}
   <form method="post" action="/weeks/{{ week_start }}/meals/{{ meal.option_id }}/summarize">
-    <button type="submit" class="button tonal summarize-again">Summarize again<span class="visually-hidden"> {{ meal.name }}</span></button>
+    <button type="submit" class="button primary summarize-again">Summarize again<span class="visually-hidden"> {{ meal.name }}</span></button>
   </form>
 </div>
 {% elif fb.note_status == "summarized" %}
@@ -18,39 +18,41 @@
       <form method="post" action="/feedback/tags/{{ t.id }}">
         <p><strong>Editing a key point</strong></p>
         <div class="field">
-          <label for="tag-direction-{{ t.id }}">Direction</label>
+          <label for="tag-direction-{{ t.id }}">Like or dislike</label>
           <select id="tag-direction-{{ t.id }}" name="direction">
             {% for value, word in (("likes", "Likes"), ("dislikes", "Dislikes")) %}<option value="{{ value }}"{% if (tag_values.direction if tag_values else t.direction) == value %} selected{% endif %}>{{ word }}</option>{% endfor %}
           </select>
         </div>
         <div class="field">
-          <label for="tag-kind-{{ t.id }}">Kind</label>
+          <label for="tag-kind-{{ t.id }}">Type</label>
           <select id="tag-kind-{{ t.id }}" name="kind">
             {% for value, word in (("ingredient", "Ingredient"), ("cuisine", "Cuisine"), ("dish", "Dish"), ("style", "Style")) %}<option value="{{ value }}"{% if (tag_values.kind if tag_values else t.kind) == value %} selected{% endif %}>{{ word }}</option>{% endfor %}
           </select>
         </div>
         <div class="field">
-          <label for="tag-subject-{{ t.id }}">Subject</label>
+          <label for="tag-subject-{{ t.id }}">What you like or dislike</label>
           <input type="text" id="tag-subject-{{ t.id }}" name="subject" maxlength="80" value="{{ tag_values.subject if tag_values else t.subject }}"{% if tag_problem %} aria-invalid="true" aria-describedby="tag-problem-{{ t.id }}"{% endif %}>
           {% if tag_problem %}{{ problem(tag_problem, "tag-problem-" ~ t.id) }}{% endif %}
         </div>
-        <button type="submit" class="button tonal save-tag">Save key point<span class="visually-hidden"> {{ t.subject }}</span></button>
+        <button type="submit" class="button primary save-tag">Save key point<span class="visually-hidden"> {{ t.subject }}</span></button>
         <a class="button text cancel-tag" href="/weeks/{{ week_start }}#tag-{{ t.id }}">Cancel</a>
       </form>
     </li>
     {% else %}
     <li class="row key-point" id="tag-{{ t.id }}">
       <span class="row-body"><span class="row-name">{{ t.subject }}</span><span class="row-cells"><span class="row-count">{{ "Likes" if t.direction == "likes" else "Dislikes" }}</span><span class="row-count">{{ t.kind }}</span></span></span>
-      <a class="button text" href="/weeks/{{ week_start }}?edit={{ t.id }}#tag-{{ t.id }}">Edit<span class="visually-hidden"> {{ t.subject }}</span></a>
-      <form method="post" action="/feedback/tags/{{ t.id }}/delete">
-        <button type="submit" class="button text">Remove<span class="visually-hidden"> {{ t.subject }}</span></button>
-      </form>
+      <div class="row-actions">
+        <a class="button text" href="/weeks/{{ week_start }}?edit={{ t.id }}#tag-{{ t.id }}">Edit<span class="visually-hidden"> {{ t.subject }}</span></a>
+        <form method="post" action="/feedback/tags/{{ t.id }}/delete">
+          <button type="submit" class="button text">Remove<span class="visually-hidden"> {{ t.subject }}</span></button>
+        </form>
+      </div>
     </li>
     {% endif %}
     {% endfor %}
   </ul>
   {% else %}
-  <p class="hint">No taste points found in this note.</p>
+  <p class="hint">No key points found in this note.</p>
   {% endif %}
 </div>
 {% endif %}

@@ -10,7 +10,7 @@
     {"expect": {"role": "link", "name": "Edit chicken"}},
     {"click": {"role": "link", "name": "Edit chicken"}},
     {"expect_text": "Editing a key point"},
-    {"select": {"label": "Direction", "value": "dislikes"}},
+    {"select": {"label": "Like or dislike", "value": "dislikes"}},
     {"click": {"role": "button", "name": "Save key point chicken"}},
     {"expect_text": "Dislikes", "shows": "AC-1a"},
     {"expect_no_text": "Editing a key point"},
