@@ -242,6 +242,7 @@
       "flows": ["learned-empty", "learned-evidence", "learned-exclusion-wins", "learned-change-remove"],
       "sources": [
         "src/mealplanner/web/templates/learned.html",
+        "src/mealplanner/web/templates/_learned_record.html",
         "src/mealplanner/web/learned.py"
       ],
       "phone_notes": ""

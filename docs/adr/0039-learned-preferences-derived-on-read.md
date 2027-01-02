@@ -14,7 +14,7 @@ Issue #11, FR-3 to FR-9 and AC-2 to AC-7. ADR 0009 keeps learned preferences as 
 **Evidence.** Each item has `(kind, key, label, direction, recorded_at, source)`.
 - A rating of `like` or `dislike` gives `kind = dish` and `key = meal_key(meal name)` (ADR 0018), so the same dish aggregates across weeks. `label` is the meal name, `direction` is likes or dislikes, and `recorded_at` is the feedback's `rated_at` (ADR 0038): the time the rating last changed value, not the time of the last save. So a note edit or a same-rating re-save after a Remove does not bring the old rating back. A meal with no feedback row gives no evidence.
 - Each note tag gives its own `kind`, `key = meal_key(subject)`, `label = subject`, its `direction` and its `recorded_at`.
-- `source` names the meal and its week, and for a tag also "from your note", so the page can show "You liked Teriyaki chicken bowl, week of 29 December" or "From your note on Teriyaki chicken bowl, week of 29 December".
+- `source` names the meal and its week, and for a tag also "from your note", so the page can show "You liked Teriyaki chicken bowl, week of Mon 29 Dec" or "From your note on Teriyaki chicken bowl, week of Mon 29 Dec".
 
 **Aggregation (counting rules).**
 - Group by `(kind, key)`. Count the likes and the dislikes. The label is the one from the most recent evidence.
@@ -35,7 +35,7 @@ CREATE TABLE learned_overrides (
 );
 ```
 - **Edit** ("Change to dislikes" or "Change to likes") sets `pinned_direction`. The record then has that direction whatever the counts say, so later feedback never overwrites a user edit (ADR 0009). The counts stay visible.
-- **Delete** ("Remove") sets `forgotten_before = now` and clears the pin. Every evidence item up to then stops counting, so the record disappears and stops influencing generation at once (AC-4). Feedback recorded after the deletion counts again and can bring the record back with fresh evidence only: a rating changed after it, a tag extracted or edited after it. Re-saving a meal's note with the same rating is not fresh evidence for the dish. The page says this beside the button.
+- **Delete** ("Remove") sets `forgotten_before = now` and clears the pin. Every evidence item up to then stops counting, so the record disappears and stops influencing generation at once (AC-4). Feedback recorded after the deletion counts again and can bring the record back with fresh evidence only: a rating changed after it, a tag extracted or edited after it. Re-saving a meal's note with the same rating is not fresh evidence for the dish. The page says this in one closing line.
 - **How clearing a rating meets Remove.** Clearing a rating deletes its feedback row and tags (ADR 0038), so their evidence is gone, whatever any override says. After a Remove:
   - clearing and then rating the meal again creates a new row with `rated_at = now`, which is after `forgotten_before`, so the dish record comes back with that one item. That is a deliberate new rating, so it counts;
   - switching Like and Dislike moves `rated_at`, so the dish comes back, with the new direction;
@@ -46,7 +46,7 @@ CREATE TABLE learned_overrides (
 
 **Exclusions always win (FR-7, AC-6, P9).**
 - The guarantee is unchanged: `check_option` rejects any option whose ingredients carry an excluded tag, whatever the prompt said (ADR 0018).
-- In addition, `derive_learned` marks a `likes` record as `conflicts` when its key equals the `meal_key` of an excluded term's value or label, with a trailing "s" ignored on both sides ("peanut" against Peanuts). Such a record is shown in the page's "Not used" section with "You excluded <label>", and it is never sent to generation.
+- In addition, `derive_learned` marks a `likes` record as `conflicts` when its key equals the `meal_key` of an excluded term's value or label, with a trailing "s" ignored on both sides ("peanut" against Peanuts). Such a record is shown in the page's "Not used" section with "Not used: you excluded <label>", and it is never sent to generation.
 - A pin cannot clear the conflict. Learning never removes or weakens an exclusion.
 
 **What generation receives (FR-6).** `learned_prompt_lines(records) -> list[str]` is the one function that decides what reaches the model:
@@ -67,8 +67,8 @@ CREATE TABLE learned_overrides (
   - its direction, kind and label;
   - its evidence list;
   - whether it is pinned;
-  - a Change button ("Change to dislikes" or "Change to likes") and a Remove button. Hidden spans add the label, so the names are unique.
-- A **"Not used"** section holds every record that is not sent: a `mixed` record says "Mixed, so the planner ignores it", and a `conflicts` record says "Not used: you excluded <label>". These records keep their evidence, Change and Remove.
+  - a Remove button, and on a used record a Change button ("Change to dislikes" or "Change to likes"). Hidden spans add the label, so the names are unique.
+- A **"Not used"** section holds every record that is not sent: a `mixed` record says "Mixed, so the planner ignores it", and a `conflicts` record says "Not used: you excluded <label>". These records keep their evidence. A `mixed` record offers "Change to likes" and Remove; a `conflicts` record offers only Remove, because a pin cannot clear an exclusion.
 - A **"Sent to the planner"** box shows the exact lines of `learned_prompt_lines`, one per line, or "(none)" when there are none.
 
 The empty state reads "Nothing learned yet. Rate meals on a confirmed week to teach the planner."
