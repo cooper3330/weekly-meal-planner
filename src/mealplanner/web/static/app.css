@@ -621,6 +621,7 @@ button.generate {
 }
 
 details summary {
+  scroll-margin-bottom: calc(var(--tabbar-h) + var(--pickbar-h) + var(--space-4));
   min-height: 44px;
   display: flex;
   align-items: center;

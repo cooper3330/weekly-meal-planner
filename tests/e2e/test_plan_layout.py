@@ -210,7 +210,8 @@ def test_numbers_tabular_and_centred(page: Page) -> None:
             [...strip.querySelectorAll('div')].map((cell) => {
               const box = cell.getBoundingClientRect();
               return [mid(cell.querySelector('dd')) - (box.left + box.right) / 2,
-                      mid(cell.querySelector('dt')) - (box.left + box.right) / 2];
+                      mid(cell.querySelector('dt')) - (box.left + box.right) / 2,
+                      box.width];
             }));
           return { tabular, edges };
         }"""
@@ -222,9 +223,11 @@ def test_numbers_tabular_and_centred(page: Page) -> None:
     assert len(edges) >= 7, len(edges)  # four cards, the pick bar and the summary's two
     for card in edges:
         assert len(card) == 4
-        for value, label in card:
+        for value, label, _width in card:
             assert abs(value) <= 1.0, ("value off the column centre", card)
             assert abs(label) <= 1.0, ("label off the column centre", card)
+        widths = [width for _value, _label, width in card]
+        assert max(widths) - min(widths) <= 1.0, ("columns not equally wide", card)
 
 
 def test_one_filled_control_at_360(page: Page) -> None:

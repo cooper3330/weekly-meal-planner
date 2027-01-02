@@ -27,22 +27,21 @@
       "shows": "AC-40"
     },
     {
-      "click": {
-        "role": "button",
-        "name": "Picked Lemon chicken and rice"
-      }
-    },
-    {
       "expect_text": "13.4 g",
       "shows": "AC-1"
     },
     {
-      "expect_text": "Per serving",
-      "shows": "AC-3"
+      "click": {
+        "text": "Pan-seared chicken breast over rice with lemon."
+      },
+      "shows": "AC-4"
     },
     {
-      "expect_text": "One serving of each",
-      "shows": "AC-4"
+      "press": "Tab"
+    },
+    {
+      "press": "Enter",
+      "shows": "AC-3"
     }
   ]
 }
