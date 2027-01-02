@@ -59,7 +59,7 @@
       ],
       "actions": [
         {"control": {"role": "button", "name": "Find meals"}, "result": "the week's slate is found and shown as Lunches and Dinners cards with Calories and macros, or the page is shown again with the problem and what to do beside the form, and no options"},
-        {"control": {"text": "Ingredients"}, "result": "each option card opens its ingredient lines and servings in place"},
+        {"control": {"text": "Ingredients"}, "result": "each option card opens its ingredient lines in place, and the arrow turns from down to up"},
         {"control": {"role": "button", "name": "Pick Tomato pasta with spinach"}, "result": "the option is picked: the card shows a tonal Picked button with a check and a green ring (open_week scenario)"},
         {"control": {"role": "button", "name": "Picked Lemon chicken and rice"}, "result": "the pick is removed and the card shows the tonal Pick button again (open_week scenario)"},
         {"control": {"role": "link", "name": "Review picks"}, "result": "the page jumps to the Your picks summary (open_week scenario; the pick bar sits above the tab bar)"},
