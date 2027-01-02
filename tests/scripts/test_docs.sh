@@ -77,6 +77,19 @@ for v in $(grep -oE '^MEALPLANNER_[A-Z_]+' .env.example | sort -u); do
   assert_grep <(run_sec) "$v" "README 'Running the app' lists $v"
 done
 
+echo "docs: the tailnet steps start the bridge, and the Mac start-up guide exists (#311)"
+tail_sec() { awk '/^## Run it on your tailnet/{f=1; print; next} f && /^## /{exit} f' README.md; }
+assert_grep <(tail_sec) 'make run' "README 'Run it on your tailnet' starts with make run"
+assert_no_grep <(tail_sec) 'uv run --env-file \.env python -m mealplanner' "README no longer starts the app without the bridge"
+assert_grep <(tail_sec) '~/\.local/bin/claude' "README names the only place the bridge looks for claude"
+assert_grep <(tail_sec) 'make bridge-smoke' "README says to run make bridge-smoke before make run"
+assert_grep <(tail_sec) '2\.1\.248' "README gives the minimum Claude CLI version"
+assert_grep <(tail_sec) 'start-on-mac-startup\.md' "README links the Mac start-up guide"
+assert_grep docs/start-on-mac-startup.md 'FileVault' "start-up guide covers FileVault"
+assert_grep docs/start-on-mac-startup.md 'launchctl bootout' "start-up guide says how to stop it"
+assert_grep docs/start-on-mac-startup.md 'tailscale serve --bg' "start-up guide covers tailscale serve"
+assert_grep docs/start-on-mac-startup.md 'not run on a Mac|Nothing below was run on a Mac' "start-up guide says what was not tested"
+
 echo "docs: the agent-browser document, bug template and PR template (#106)"
 assert_grep "$DOC" 'agent-browser\.md' "workflow.md links docs/agent-browser.md"
 assert_grep .github/pull_request_template.md '^## User-visible behaviour' "PR template has the User-visible behaviour section"

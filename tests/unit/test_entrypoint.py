@@ -58,3 +58,39 @@ def test_bridge_lifeline_flag_starts_lifeline(monkeypatch: pytest.MonkeyPatch) -
     assert started == []
     assert entry.main(["--lifeline-stdin"]) == 2
     assert started == [True]
+
+
+def _make_run_command(cwd: Path) -> str:
+    """The command `make run` would execute from `cwd`, without executing it."""
+    result = subprocess.run(
+        ["make", "-n", "-f", str(ROOT / "Makefile"), "run"],
+        cwd=cwd,
+        capture_output=True,
+        text=True,
+        timeout=60,
+    )
+    assert result.returncode == 0, result.stderr
+    return result.stdout
+
+
+def test_make_run_loads_env_file_when_present(tmp_path: Path) -> None:
+    (tmp_path / ".env").write_text("MEALPLANNER_OWNER_LOGIN=you@example.com\n")
+    assert "--env-file .env" in _make_run_command(tmp_path)
+
+
+def test_make_run_works_without_env_file(tmp_path: Path) -> None:
+    # uv fails on a missing --env-file, so the flag must be left out.
+    assert "--env-file" not in _make_run_command(tmp_path)
+
+
+def test_make_run_run_override_still_wins(tmp_path: Path) -> None:
+    (tmp_path / ".env").write_text("A=1\n")
+    result = subprocess.run(
+        ["make", "-n", "-f", str(ROOT / "Makefile"), "run", "RUN=/x/python"],
+        cwd=tmp_path,
+        capture_output=True,
+        text=True,
+        timeout=60,
+    )
+    assert "/x/python -m bridge.supervisor" in result.stdout
+    assert "--env-file" not in result.stdout
