@@ -54,11 +54,11 @@ Principle 7 says the suite is the definition of done; ADR 0010 makes `make check
 **Reviewer agent (FR-3)**
 - `.claude/agents/reviewer.md` runs on Opus 5.5 in a fresh context, separate from the developer. It runs in the workflow, not as a subagent of the coordinator.
 - Inputs: the PR diff, the closed task issue, the parent spec's acceptance criteria, the `## Technical plan` comment, `docs/constitution.md`, and the CI result.
-- It posts one review with `gh pr review`:
+- It writes one review, and the launcher (`scripts/review.sh`) posts it with `gh pr review` (ADR 0015 amendment, #166):
   - a table with one row per AC the task covers: met, not met, or not verifiable, each with evidence (a test name or a file and line)
   - a constitution check
   - `--approve` only when every AC is met, CI is green and no principle is violated; otherwise `--request-changes`
-- Its tools are read-only apart from posting that review. It may add `risk:high` with a reason. It never merges.
+- Its tools are read-only apart from writing that review to one scratch file. It may ask for `risk:high` with a reason, and the launcher adds the label. It never merges.
 - The path rules no longer cover tests or the build files, so the reviewer guards them. It adds `risk:high` when a PR weakens the gate without touching a protected path. That covers a PR that:
   - deletes, skips or loosens tests (principle 7 forbids this);
   - removes a step from `make check` in the `Makefile`;
