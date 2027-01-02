@@ -1,7 +1,7 @@
 # ADR 0015: Agents run on GitHub Actions with the `claude` CLI and the existing scripts, behind a kill switch, a preflight, and usage caps
 - Status: Accepted
 - Date: 2026-10-26
-- Amended: 2026-10-29 (task #55, event-driven triggers); 2026-11-26 (task #178, ADR PRs join the reviewer-requested revision loop)
+- Amended: 2026-10-29 (task #55, event-driven triggers); 2026-11-26 (task #178, ADR PRs join the reviewer-requested revision loop); 2027-01-02 (#166, the review job runs no PR code next to the tokens)
 
 ## Context
 Issue #4 (FR-3, FR-6, FR-8, FR-10, FR-11; AC-3, AC-6, AC-8, AC-10 to AC-12) and the owner's scope note on #4. The note asks for an event-driven revision loop with loop safety and a revision budget per PR.
@@ -41,7 +41,7 @@ Constraints:
   - the body contains `/revise` as a word, or the review state is `changes_requested`.
 
   The script re-checks this with the `pending-revisions.sh` logic (the source of truth), so a stale or duplicate event is a no-op.
-- **`review.yml`:** runs only on PRs into `main`, and only when `github.event.pull_request.head.repo.full_name == github.repository`, so fork PRs never get secrets. No workflow checks out PR code under `pull_request_target`.
+- **`review.yml`:** runs only on PRs into `main`, and only when `github.event.pull_request.head.repo.full_name == github.repository`, so fork PRs never get secrets. Amended (#166): it now uses `pull_request_target`, see the amendment at the end; it checks the PR out only as data and never runs it.
 - **Exactly one run per trigger:**
   - Each workflow has a `concurrency` group per issue or PR, with `cancel-in-progress: false`.
   - One review submission fires both `pull_request_review` and `pull_request_review_comment`. The second run then finds the acknowledgement the first one posted, and exits.
@@ -128,3 +128,21 @@ The owner decided that approving a spec or releasing a task should start the coo
 
 ## Amendment (task #69): a review skipped by the cap is visible and not counted
 When the preflight skips a review for the cap, `review.yml` runs `agent-guard.sh skip-comment`, which posts one PR comment (count, cap, raise `AGENT_DAILY_RUNS` or wait for 00:00 UTC then re-run), marked `<!-- agent:review-skipped sha=SHA -->` so a re-run on the same head SHA posts no second one. Such a run concludes `success` with its "Run the reviewer" step skipped. `coordinator.yml` and `revise.yml` get a step named "Daily cap skip" that runs only on the cap-skip path (they have no single Claude step to key on: the coordinator has two mutually exclusive ones). The guard leaves successful runs with the skipped reviewer step, or the executed "Daily cap skip" step, out of the daily count (it reads them with `gh run view`; unreadable jobs mean counted). Cancelled runs are still counted.
+
+## Amendment (#166): the review job runs no PR code next to the tokens
+**This reverses** "no workflow checks out PR code under `pull_request_target`" for `review.yml`, and changes its trigger from `pull_request`.
+
+**Problem.** The review job checked out the PR and ran `scripts/review.sh` and `scripts/agent-guard.sh` from that checkout, and started `claude` there (so it loaded the PR's `.claude/` settings and `CLAUDE.md`), with `CLAUDE_CODE_OAUTH_TOKEN` and a `pull-requests: write` token in the environment. A same-repository `issue-*` or `arch-*` PR that edited those files ran its own code beside the tokens before the owner looked at it. Under `pull_request`, GitHub also runs the PR's own copy of `review.yml`, so the PR could rewrite the workflow itself. Protected paths make such a PR `risk:high`, but the review runs first.
+
+**Decision.**
+1. **Trusted checkout.** The review job checks out the base branch into `trusted/` and the PR's head SHA into `pr/` (both with `persist-credentials: false`). Every script, the reviewer's agent definition and Claude's settings come from `trusted/`, and `claude` starts there. `pr/` is only read, with a path-scoped `Read` rule (no `--add-dir`, which can load skills from the added directory). `scripts/review.sh` takes `PR_TREE` and tells the reviewer where the PR's files are. This is the pattern `merge-gate` already used.
+2. **The workflow file comes from the base branch.** `review.yml` triggers on `pull_request_target` (still `branches: [main]`, same `types`), so a PR cannot edit the workflow that reviews it. Because that event gives secrets to every run, every job (`review`, `merge-gate`, `ci-output`) keeps the `head.repo.full_name == github.repository` condition and also starts with a step that fails the run when the PR's head repository is not this one. A fork PR never gets a job, and loosening one `if:` later does not expose the tokens. `tests/scripts/test_workflows.sh` checks both.
+3. **The reviewer posts nothing itself, and PR files are read through a scoped rule.** Read deny rules only cover Claude's own file tools; `gh pr review` and `gh pr edit` take `--body-file`, and `gh` reads that file itself, so a reviewer talked round by hostile PR text could post `/proc/self/environ` (which holds the login token) as a public review. So the reviewer has no `gh pr review` or `gh pr edit` rule. It writes `.agent-tmp/review.md` ending with `VERDICT: approve|request-changes` (and `RISK: high` when it wants the label), and `scripts/review.sh`, which is base-branch code, posts that file after `claude` exits, strips the trailer lines, and never approves without a valid verdict line. With a PR tree, `Read`, `Grep` and `Glob` are allowed for that tree only (the working directory needs no rule), and `--disallowedTools` denies `/proc`, `/sys`, `/run`, `/etc`, `/root` and the runner's credential and temp paths. The review job deletes symlinks from `pr/` before `claude` starts.
+
+**Not covered.** The token is still in Claude's own process environment, and the reviewer's remaining `Bash` rules (`gh pr view`, `gh pr diff`, `gh pr checks`, `gh issue view`, `tee` of one file) read nothing from disk. A prompt-injected reviewer could still write text of its own choosing into the review, which is a risk the reviewer has always had. `CLAUDE_CODE_SUBPROCESS_ENV_SCRUB=1` would also keep the token out of Bash children; it is not used because it was not verified on the runner (it may need extra runner setup), and it would not stop the review text itself.
+
+**Effects.** Reviews look the same (one review from `github-actions[bot]`, same budgets, daily cap and kill switch). A PR that changes `review.yml`, the scripts or the reviewer's instructions is reviewed by the base-branch version, which changes only after the owner merges it. `revise.yml`, the coordinator and the merge gate's use of the App token are unchanged. The review job still has no App token and no `actions` permission.
+
+**Setup the owner does once.** Repository Actions policies restrict which events may run a workflow, so `review.yml` needs a policy that allows `pull_request_target` (and, until this change merges, `pull_request`). See "Agents on GitHub Actions" in `docs/workflow.md`. Without it the workflow fails at startup and there is no review.
+
+**Unverified.** The path-scoped `Read` allow and the deny rules follow Claude Code's documented permission syntax, but they have not run in Actions yet. The first review after the merge shows whether the reviewer can read `pr/` (it says so in its review if not); the fix is one flag in `scripts/review.sh`.

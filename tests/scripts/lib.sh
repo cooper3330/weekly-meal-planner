@@ -182,6 +182,10 @@ printf '%s\n' "$@" > "$STUB_DIR/claude.args"
 [ -f "$STUB_DIR/claude.out" ] && cat "$STUB_DIR/claude.out"
 # claude.err is what the CLI prints on stderr; a real usage-limit stop is a failing run with its message here.
 [ -f "$STUB_DIR/claude.err" ] && cat "$STUB_DIR/claude.err" >&2
+# review.md.txt is the review the reviewer would write (review.sh posts it, #166).
+if [ -f "$STUB_DIR/review.md.txt" ]; then
+  d="${AGENT_TMP_DIR:-.agent-tmp}"; mkdir -p "$d"; cp "$STUB_DIR/review.md.txt" "$d/review.md"
+fi
 [ -n "${STUB_CLAUDE_FAIL:-}" ] && exit 1
 exit 0
 STUB
