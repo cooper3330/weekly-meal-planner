@@ -36,7 +36,7 @@ The app only starts once your user is logged in. So after a power cut it depends
 
 A LaunchAgent is a small settings file that macOS reads at login. This one runs `make run` (the bridge and the app together) from your copy of the repository, restarts it 30 seconds after it stops, and keeps the Mac from sleeping while it runs.
 
-One-time setup, in a terminal, **from the repository's folder**. First do the README's one-time setup (`uv sync`, sign in with `claude`, fill in `.env`) and check that `make run` works by hand. If `make` is missing, run `xcode-select --install`.
+One-time setup, in a terminal, **from the repository's folder**. First do the README's one-time setup (`uv sync`, the native Claude CLI at `~/.local/bin/claude` signed in, `make bridge-smoke` passing, `.env` filled in) and check that `make run` works by hand, including Find meals. If `make` is missing, run `xcode-select --install`.
 
 ```
 REPO="$(pwd)"

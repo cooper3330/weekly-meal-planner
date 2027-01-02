@@ -97,7 +97,7 @@ The server listens on 127.0.0.1 only. `tailscale serve` publishes it over HTTPS 
 One-time setup, from your copy of the repository:
 
 1. `git checkout main && git pull`, then install uv (`brew install uv` on a Mac) and run `uv sync`.
-2. Sign in to the Claude CLI once: run `claude`, then `/exit`. The app reaches Claude only through the bridge, which uses that sign-in.
+2. Set up the Claude CLI. The bridge runs only `~/.local/bin/claude` and never searches your PATH, so a Homebrew or npm install is not found (Find meals then fails with "Couldn't find meals"). Install the native one (`curl -fsSL https://claude.ai/install.sh | bash`), check `ls ~/.local/bin/claude`, run `claude` once to sign in, then `/exit`. It must be version 2.1.248 or newer (`claude --version`). Then run `make bridge-smoke`; it runs the real CLI once and must pass before you go on.
 3. `cp -n .env.example .env`, then set in `.env`:
    - `MEALPLANNER_OWNER_LOGIN` to your Tailscale login (for example `you@example.com`).
    - `MEALPLANNER_ALLOWED_HOSTS` to this machine's MagicDNS name (for example `box.tailnet-name.ts.net`; `tailscale status` or the Tailscale admin console shows it). Requests with any other Host header get 400.

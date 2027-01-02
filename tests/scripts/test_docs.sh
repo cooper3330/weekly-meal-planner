@@ -81,6 +81,9 @@ echo "docs: the tailnet steps start the bridge, and the Mac start-up guide exist
 tail_sec() { awk '/^## Run it on your tailnet/{f=1; print; next} f && /^## /{exit} f' README.md; }
 assert_grep <(tail_sec) 'make run' "README 'Run it on your tailnet' starts with make run"
 assert_no_grep <(tail_sec) 'uv run --env-file \.env python -m mealplanner' "README no longer starts the app without the bridge"
+assert_grep <(tail_sec) '~/\.local/bin/claude' "README names the only place the bridge looks for claude"
+assert_grep <(tail_sec) 'make bridge-smoke' "README says to run make bridge-smoke before make run"
+assert_grep <(tail_sec) '2\.1\.248' "README gives the minimum Claude CLI version"
 assert_grep <(tail_sec) 'start-on-mac-startup\.md' "README links the Mac start-up guide"
 assert_grep docs/start-on-mac-startup.md 'FileVault' "start-up guide covers FileVault"
 assert_grep docs/start-on-mac-startup.md 'launchctl bootout' "start-up guide says how to stop it"
