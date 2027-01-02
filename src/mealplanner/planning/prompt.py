@@ -15,7 +15,9 @@ from mealplanner.profile.models import Profile
 
 _PROMPTS = Path(__file__).parent / "prompts"
 _PLACEHOLDER = re.compile(r"\{\{([A-Z_]+)\}\}")
-_PREFERENCES_TAG = re.compile(r"<(?=\s*/?\s*user_preferences)", re.IGNORECASE)
+_PREFERENCES_TAG = re.compile(
+    r"<(?=\s*/?\s*(?:user_preferences|learned_preferences))", re.IGNORECASE
+)
 
 
 def _fill(template: str, values: Mapping[str, str]) -> str:
@@ -42,7 +44,8 @@ def build_system_prompt(catalog: Catalog, exclusions: Iterable[ExclusionTerm]) -
 
 
 def _escape_preferences(text: str) -> str:
-    """Make any ``<user_preferences>`` or closing tag in the text unable to close the block."""
+    """Make any ``<user_preferences>`` or ``<learned_preferences>`` tag, opening or closing,
+    unable to close its block."""
     return _PREFERENCES_TAG.sub("&lt;", text)
 
 
@@ -56,8 +59,10 @@ def build_request(
     profile: Profile,
     avoid: Sequence[str],
     rejected: Sequence[Rejection],
+    learned: Sequence[str],
 ) -> str:
-    """One call's request: the meal type and count, the profile, and what to avoid."""
+    """One call's request: the meal type and count, the profile, what to avoid, and the
+    learned-preference lines (built in code by ``learned_prompt_lines``)."""
     labels = ", ".join(t.label for t in sorted(profile.exclusions, key=lambda t: t.value))
     return _fill(
         (_PROMPTS / "request.txt").read_text(encoding="utf-8"),
@@ -71,5 +76,6 @@ def build_request(
             "AVOID": _bullets(avoid),
             "REJECTED": _bullets([f"{r.name}: {r.reason}" for r in rejected]),
             "PREFERENCES": _escape_preferences(profile.preferences),
+            "LEARNED": _escape_preferences(_bullets(learned)),
         },
     )

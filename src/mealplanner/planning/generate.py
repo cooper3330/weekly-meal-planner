@@ -8,6 +8,7 @@ import sqlite3
 from collections.abc import Sequence
 from datetime import date, datetime
 
+from mealplanner.learning.derive import learned_prompt_lines, load_learned
 from mealplanner.llm.client import LLMClient
 from mealplanner.nutrition.catalog import Catalog
 from mealplanner.planning.checks import check_option, same_meal
@@ -63,7 +64,10 @@ def generate_slate(
         raise SlateExistsError(f"a slate already exists for the week of {week_start.isoformat()}")
 
     profile = current.profile
+    # ``recent_meals`` takes every option of the window, whatever its rating, so a disliked
+    # meal is in it. Narrowing this source must keep disliked meals in it (ADR 0039).
     recent = recent_meals(conn, user_id, week_start, profile.repeat_after_weeks)
+    learned = learned_prompt_lines(load_learned(conn, user_id))
     system = build_system_prompt(catalog, profile.exclusions)
 
     accepted: dict[MealType, list[MealOption]] = {}
@@ -73,7 +77,7 @@ def generate_slate(
     ):
         earlier = [o.draft for group in accepted.values() for o in group]
         accepted[meal_type] = fill_options(
-            llm, catalog, system, profile, meal_type, count, recent, earlier
+            llm, catalog, system, profile, meal_type, count, recent, earlier, learned
         )
 
     save_slate(conn, user_id, week_start, current.version, accepted, now=now)
@@ -91,10 +95,12 @@ def fill_options(
     count: int,
     recent: list[RecentMeal],
     earlier: Sequence[MealOptionDraft],
+    learned: Sequence[str],
 ) -> list[MealOption]:
     """One batch call, then up to ``MAX_TOP_UPS`` calls for the shortfall.
 
-    ``earlier`` are the drafts the new options must differ from. Shared with ``reroll``.
+    ``earlier`` are the drafts the new options must differ from; ``learned`` are the lines of
+    learned preferences sent with every call. Shared with ``reroll``.
     """
     accepted: list[MealOption] = []
     rejections: list[Rejection] = []
@@ -110,7 +116,7 @@ def fill_options(
             messages=[
                 {
                     "role": "user",
-                    "content": build_request(meal_type, need, profile, avoid, rejections),
+                    "content": build_request(meal_type, need, profile, avoid, rejections, learned),
                 }
             ],
             output=option_batch_model(catalog, need),
