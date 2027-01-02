@@ -23,15 +23,16 @@ class Problem:
 
 
 def model_unreachable(what: str, again: str) -> Problem:
-    """The bridge or the Claude CLI could not be reached."""
+    """Claude could not be reached or is not signed in."""
     return Problem(
         f"Couldn't {what}.",
-        f"Check the bridge is running and the Claude CLI is signed in, then tap {again} again.",
+        f"Check that Claude is reachable and signed in, then tap {again} again.",
     )
 
 
 def model_unavailable(what: str, again: str) -> Problem:
-    return Problem(f"Couldn't {what}.", f"Check the bridge is running, then tap {again} again.")
+    """Claude is not available right now."""
+    return Problem(f"Couldn't {what}.", f"Check that Claude is reachable, then tap {again} again.")
 
 
 def model_unusable(what: str, again: str) -> Problem:
