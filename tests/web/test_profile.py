@@ -318,11 +318,12 @@ def test_profile_links_are_buttons_or_rows(client: TestClient) -> None:
     assert links_of(client.get("/profile").text) == {
         "Create your profile": "button primary",
         "History": "button tonal",
+        "What the planner learned": "button text",
     }
     client.post("/profile", data=form())
     client.post("/profile", data=form(servings="5"))
     pages = {
-        "/profile": ["Edit", "History"],
+        "/profile": ["Edit", "History", "What the planner learned"],
         "/profile/edit": ["Cancel"],
         "/profile/history": ["Version 2", "Version 1", "Back to your profile"],
         "/profile/history/1": ["Back to history", "Your profile"],
@@ -332,3 +333,8 @@ def test_profile_links_are_buttons_or_rows(client: TestClient) -> None:
         assert list(found) == names, path
         for name, cls in found.items():
             assert {"button", "row"} & set(cls.split()), (path, name, cls)
+
+
+def test_the_learned_row_shows_how_many_things_were_learned(client: TestClient) -> None:
+    body = client.get("/profile").text
+    assert re.search(r"What the planner learned</a>\s*<span>0 things</span>", body)

@@ -1,0 +1,33 @@
+{#- One learned record `r`: a fixed line (label, direction, type, count), then the pin note and the status, then the evidence, then Change and Remove side by side (3fr 2fr, a lone Remove keeps the second column). A record in conflict with an exclusion can only be removed. -#}
+{% set base = "/profile/learned/" ~ r.kind ~ "/" ~ (r.key|urlencode) %}
+{% set likes_text = (r.likes ~ " like" ~ ("" if r.likes == 1 else "s")) if r.likes else "" %}
+{% set dislikes_text = (r.dislikes ~ " dislike" ~ ("" if r.dislikes == 1 else "s")) if r.dislikes else "" %}
+{% set count = likes_text ~ (" " if r.likes and r.dislikes else "") ~ dislikes_text %}
+<li class="card learned">
+  <p class="learned-line">
+    <strong class="learned-name">{{ r.label }}</strong>
+    <span class="row-count">{{ r.direction|capitalize }}</span>
+    <span class="row-count">{{ r.kind }}</span>
+    <span class="row-count">{{ count }}</span>
+  </p>
+  {% if r.pinned %}<p class="hint">Pinned by you. So far: {{ count or "none" }}.</p>{% endif %}
+  {% if r.status == "conflicts" %}<p class="hint">Not used: you excluded {{ r.excluded }}</p>
+  {% elif r.status == "mixed" %}<p class="hint">Mixed, so the planner ignores it</p>{% endif %}
+  <ul class="evidence hint">
+    {% for e in r.evidence %}
+    <li>{% if e.from_note %}From your note on {{ e.meal }}{% else %}You {{ "liked" if e.direction == "likes" else "disliked" }} {{ e.meal }}{% endif %}, week of {{ e.week_start|day }}</li>
+    {% endfor %}
+  </ul>
+  <div class="learned-actions">
+    {% if r.status != "conflicts" %}
+    {% set other = "dislikes" if r.direction == "likes" else "likes" %}
+    <form method="post" action="{{ base }}/pin">
+      <input type="hidden" name="direction" value="{{ other }}">
+      <button type="submit" class="button tonal">Change to {{ other }}<span class="visually-hidden"> {{ r.label }}</span></button>
+    </form>
+    {% endif %}
+    <form method="post" action="{{ base }}/delete">
+      <button type="submit" class="button tonal">Remove<span class="visually-hidden"> {{ r.label }}</span></button>
+    </form>
+  </div>
+</li>

@@ -1259,3 +1259,77 @@ button.show-recipe {
 .feedback .key-point-edit .cancel-tag {
   align-self: flex-end;
 }
+
+/* What the planner learned (ADR 0039). One white card per record, top to bottom at the card's
+   full width: one fixed line (name, direction, type, count), the pin note and the status each on
+   their own line, then the evidence lines, then Change and Remove side by side (3fr 2fr, 44 px
+   tall, outer edges on the card's content edge) with a clear gap above. Every statement sits one
+   --space-2 below the one before it, with or without a pin or status line. Nothing sits beside
+   the text. */
+.learned-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.learned-list > li + li {
+  margin-top: 0;
+}
+
+.learned-line {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-3);
+}
+
+.learned-name {
+  flex: 1;
+  min-width: 0;
+}
+
+.learned-section > h2 + * {
+  margin-top: var(--space-2); /* the same heading-to-card gap in all three sections */
+}
+
+.learned-actions {
+  display: grid;
+  grid-template-columns: 3fr 2fr; /* "Change to dislikes" fits one line at 360 px */
+  gap: var(--space-2);
+  margin-top: var(--space-3); /* a clear gap above the buttons */
+}
+
+.learned-actions form {
+  display: flex;
+  min-width: 0;
+}
+
+.learned-actions form:only-child {
+  grid-column: 2; /* a lone Remove keeps the second column */
+}
+
+.learned-actions form > * + * {
+  margin-top: 0;
+}
+
+.learned-actions .button {
+  width: 100%;
+  min-height: 44px;
+  padding-inline: var(--space-2);
+}
+
+.learned .evidence {
+  list-style: none;
+  margin: var(--space-2) 0 0; /* the same gap as the pin and status lines above it */
+  padding: 0;
+}
+
+.sent-lines li + li {
+  margin-top: var(--space-1);
+}
+
+.button.text.back-to-profile {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding-inline: 0;
+}

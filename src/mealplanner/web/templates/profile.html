@@ -18,4 +18,5 @@
 <p class="actions"><a class="button primary" href="/profile/edit">Edit</a></p>
 {% endif %}
 <p class="actions"><a class="button tonal" href="/profile/history">History</a></p>
+<div class="row card"><a class="button text" href="/profile/learned">What the planner learned</a><span>{{ learned_count }} thing{{ "" if learned_count == 1 else "s" }}</span></div>
 {% endblock %}

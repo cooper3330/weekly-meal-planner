@@ -302,6 +302,10 @@ def test_existing_flow_file_is_accepted(
         "week-note-tags",
         "week-note-not-summarized",
         "week-edit-tag",
+        "learned-empty",
+        "learned-evidence",
+        "learned-exclusion-wins",
+        "learned-change-remove",
     )
     for listed in listed_flows:  # entries of the real map list their flows
         (tmp_path / f"{listed}.json").write_text("{}", encoding="utf-8")

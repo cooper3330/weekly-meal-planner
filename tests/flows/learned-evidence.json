@@ -1,0 +1,19 @@
+{
+  "proves": [{"issue": 11, "criteria": ["AC-3"]}],
+  "mode": "demo",
+  "scenario": "rated_week",
+  "viewport": "360x640",
+  "steps": [
+    {"goto": "/"},
+    {"click": {"role": "link", "name": "Profile"}},
+    {"click": {"role": "link", "name": "What the planner learned"}},
+    {"expect_text": "Used when finding meals"},
+    {"expect": {"role": "button", "name": "Change to dislikes chicken"}},
+    {"expect_text": "From your note on Teriyaki chicken bowl, week of Mon 29 Dec"},
+    {"expect": {"role": "button", "name": "Change to dislikes Teriyaki chicken bowl"}},
+    {"expect_text": "You liked Teriyaki chicken bowl, week of Mon 29 Dec", "shows": "AC-3"},
+    {"expect_text": "You disliked Lentil soup, week of Mon 29 Dec"},
+    {"expect_text": "Sent to the planner"},
+    {"expect_text": "likes ingredient: chicken"}
+  ]
+}

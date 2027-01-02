@@ -7,6 +7,7 @@ from typing import Annotated, Any
 from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import HTMLResponse, RedirectResponse, Response
 
+from mealplanner.learning.derive import load_learned
 from mealplanner.nutrition.exclusions import ALLERGENS, DIET_TERMS
 from mealplanner.profile.forms import SKILLS, FormErrors, parse_profile_form
 from mealplanner.profile.models import DEFAULT_PROFILE, PREFERENCES_MAX_CHARS, Profile
@@ -99,9 +100,12 @@ def _split_exclusions(profile: Profile | None) -> dict[str, Any]:
 async def view_profile(request: Request, user_id: UserId, conn: Conn) -> HTMLResponse:
     current = get_current_profile(conn, user_id)
     profile = current.profile if current is not None else None
-    return templates.TemplateResponse(
-        request, "profile.html", {"current": current, **_split_exclusions(profile)}
-    )
+    context = {
+        "current": current,
+        "learned_count": len(load_learned(conn, user_id)),
+        **_split_exclusions(profile),
+    }
+    return templates.TemplateResponse(request, "profile.html", context)
 
 
 @router.get("/profile/history", response_class=HTMLResponse)

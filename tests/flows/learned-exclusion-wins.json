@@ -1,0 +1,18 @@
+{
+  "proves": [{"issue": 11, "criteria": ["AC-6"]}],
+  "mode": "demo",
+  "scenario": "learned_conflict",
+  "viewport": "360x640",
+  "steps": [
+    {"goto": "/profile/learned"},
+    {"press": "Shift+Tab"},
+    {"press": "Shift+Tab"},
+    {"press": "Shift+Tab"},
+    {"press": "Shift+Tab"},
+    {"press": "Shift+Tab"},
+    {"press": "Shift+Tab"},
+    {"expect_text": "Not used: you excluded Peanuts", "shows": "AC-6"},
+    {"expect_text": "likes ingredient: chicken"},
+    {"expect_no_text": "likes ingredient: peanuts"}
+  ]
+}

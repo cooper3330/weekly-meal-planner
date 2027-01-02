@@ -73,6 +73,8 @@ CURRENT_TAB = {
     "/profile/edit": "Profile",
     "/profile/history": "Profile",
     "/profile/history/1": "Profile",
+    "/profile/learned (empty)": "Profile",
+    "/profile/learned": "Profile",
     # The error states (#267, AC-42): each failure, drawn beside its source.
     "/profile/edit (field error)": "Profile",
     "/plan (generate failed)": "This week",
@@ -194,6 +196,7 @@ def site(make_with_fake: MakeWithFake, tmp_path: Path) -> dict[str, str]:
 
     for path in ("/", "/profile", "/profile/edit", "/profile/history", "/profile/history/1"):
         grab(path, path)
+    grab("/profile/learned (empty)", "/profile/learned")
     # A profile field error: Servings 0 is refused with a 400 and nothing is saved.
     bad_profile = {
         "servings": "0",
@@ -270,6 +273,7 @@ def site(make_with_fake: MakeWithFake, tmp_path: Path) -> dict[str, str]:
     failed = {"rating": "dislike", "note": "Too bland."}
     assert client.post(other_meal, data=failed, follow_redirects=False).status_code == 303
     grab("/weeks/{week_start} (not summarized)", f"/weeks/{week}")
+    grab("/profile/learned", "/profile/learned")  # a used dish and a used key point
     clear = {"rating": "none"}  # later states are drawn without the failed summary
     assert client.post(other_meal, data=clear, follow_redirects=False).status_code == 303
     too_long = {"rating": "like", "note": "x" * 501}
@@ -557,7 +561,13 @@ def test_picked_button_text_and_icon(site: dict[str, str]) -> None:
 
 # --- forms, errors and the profile pages (#243) ------------------------------------------
 
-PROFILE_PAGES = ["/profile", "/profile/edit", "/profile/history", "/profile/history/1"]
+PROFILE_PAGES = [
+    "/profile",
+    "/profile/edit",
+    "/profile/history",
+    "/profile/history/1",
+    "/profile/learned",
+]
 
 
 def test_profile_page_links_are_not_default_looking(site: dict[str, str]) -> None:
@@ -898,6 +908,9 @@ PRIMARY: dict[str, Any] = {
     "/profile/edit": "Save profile",
     "/profile/history": "Back to your profile",
     "/profile/history/1": "Your profile",
+    # No primary: "Back to your profile" is a text link (owner's UI review of #303, rule 3.6).
+    "/profile/learned (empty)": None,
+    "/profile/learned": None,
     "/profile/edit (field error)": "Save profile",
     "/plan (generate failed)": "Find meals",
     "/plan (reroll failed)": "Review picks",
@@ -926,7 +939,16 @@ def test_one_primary_per_page(site: dict[str, str]) -> None:
     for label, body in site.items():
         if PRIMARY[label] is SUBMITS:
             continue
-        assert primaries(body) == [PRIMARY[label]], label
+        expected = [] if PRIMARY[label] is None else [PRIMARY[label]]
+        assert primaries(body) == expected, label
+
+
+def test_the_learned_page_has_no_primary_and_a_text_link_back(site: dict[str, str]) -> None:
+    for label in ("/profile/learned (empty)", "/profile/learned"):
+        back = [c for c in Page(site[label]).controls if c.name == "Back to your profile"]
+        assert len(back) == 1, label
+        assert "text" in back[0].classes, label
+        assert back[0].attrs["href"] == "/profile", label
 
 
 def test_the_only_primaries_on_a_week_page_are_submits(site: dict[str, str]) -> None:
