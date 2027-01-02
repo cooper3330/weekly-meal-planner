@@ -100,6 +100,7 @@ def test_compliant_page_passes_every_check(site: Server, tmp_path: Path) -> None
         "tap_targets",
         "loopback_only",
         "security_headers",
+        "no_overlap",
     ]
     assert all(c["status"] == "passed" for c in page["checks"])
     assert "Phone checks" in (out / "summary.md").read_text()
