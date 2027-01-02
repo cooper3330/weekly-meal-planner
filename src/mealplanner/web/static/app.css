@@ -1260,9 +1260,10 @@ button.show-recipe {
   align-self: flex-end;
 }
 
-/* What the planner learned (ADR 0039). One white card per record: label, cells and status on the
-   left, Change and Remove in a fixed right column that is vertically centred (rule 3.10), and the
-   evidence lines across the bottom. The buttons share one width so they line up from row to row. */
+/* What the planner learned (ADR 0039). One white card per record, top to bottom at the card's
+   full width: one fixed line (name, direction, type, count), the pin note and the status each on
+   their own line, then Change and Remove side by side, equal in width and 44 px tall with their
+   outer edges on the card's content edge, then the evidence lines. Nothing sits beside the text. */
 .learned-list {
   display: flex;
   flex-direction: column;
@@ -1273,41 +1274,39 @@ button.show-recipe {
   margin-top: 0;
 }
 
-.learned {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: center;
-  gap: var(--space-2) var(--space-3);
+.learned-line {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-3);
 }
 
-.learned > * + * {
-  margin-top: 0;
-}
-
-.learned-main > * + * {
-  margin-top: var(--space-1);
-}
-
-.learned .row-cells {
-  flex-wrap: wrap;
-  gap: 0 var(--space-3);
+.learned-name {
+  flex: 1;
+  min-width: 0;
 }
 
 .learned-actions {
   display: flex;
-  flex-direction: column;
   gap: var(--space-2);
-  width: 9rem;
+}
+
+.learned-actions form {
+  display: flex;
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.learned-actions form > * + * {
+  margin-top: 0;
 }
 
 .learned-actions .button {
   width: 100%;
   min-height: 44px;
-  justify-content: center;
+  padding-inline: var(--space-2);
 }
 
 .learned .evidence {
-  grid-column: 1 / -1;
   list-style: none;
   margin: 0;
   padding: 0;

@@ -231,7 +231,7 @@
       ],
       "actions": [
         {"control": {"role": "button", "name": "Change to dislikes chicken"}, "result": "the record is pinned to the other direction, the page shows Pinned by you and the Sent to the planner box follows"},
-        {"control": {"role": "button", "name": "Remove Teriyaki chicken bowl"}, "result": "the evidence so far is forgotten and the record disappears until new feedback brings it back"},
+        {"control": {"role": "button", "name": "Remove Teriyaki chicken bowl"}, "result": "what was learned so far is cleared and the record disappears until new feedback brings it back"},
         {"control": {"role": "link", "name": "Back to your profile"}, "result": "the profile page"},
         {"control": {"role": "link", "name": "This week"}, "result": "the home page (tab bar)"},
         {"control": {"role": "link", "name": "Groceries"}, "result": "the grocery page (tab bar)"},

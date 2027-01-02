@@ -49,7 +49,7 @@ def sent_lines(html: str) -> list[str]:
 
 def card_for(html: str, label: str) -> str:
     for card in re.findall(r'<li class="card learned">.*?</li>\s*</ul>\s*</li>', html, re.S):
-        if f"<strong>{label}</strong>" in card:
+        if f'"learned-name">{label}</strong>' in card:
             return str(card)
     raise AssertionError(label)
 
@@ -60,6 +60,48 @@ def test_the_empty_state(make_with_fake: MakeWithFake, tmp_path: Path) -> None:
     assert "Nothing learned yet. Rate meals on a confirmed week to teach the planner." in body
     assert sent_lines(body) == []
     assert "(none)" in section(body, "Sent to the planner")
+    assert "Remove clears" not in body
+
+
+def test_the_remove_sentence_sits_in_the_intro_only_when_there_is_a_record(
+    make_with_fake: MakeWithFake, tmp_path: Path
+) -> None:
+    client, chosen = rated(make_with_fake, tmp_path, [tags(("likes", "ingredient", "chicken"))])
+    rate(client, chosen[0], "like", NOTE)
+    body = client.get("/profile/learned").text
+    sentence = (
+        "Remove clears what the planner learned from your feedback so far. "
+        "New ratings can bring it back."
+    )
+    assert body.count(sentence) == 1
+    assert sentence in body.split('<p class="sub">', 1)[1].split("</p>", 1)[0]
+    assert "Change or remove anything" not in body
+    assert "forgets" not in body
+    assert "evidence so far" not in body
+
+
+def test_a_record_is_a_line_then_its_reason_then_two_buttons(
+    make_with_fake: MakeWithFake, tmp_path: Path
+) -> None:
+    client, chosen = rated(make_with_fake, tmp_path, [tags(("likes", "ingredient", "chicken"))])
+    rate(client, chosen[0], "like", NOTE)
+    body = client.get("/profile/learned").text
+    card = card_for(body, "chicken")
+    assert card.index('class="learned-line"') < card.index('class="learned-actions"')
+    assert card.index('class="learned-actions"') < card.index('class="evidence')
+    assert len(re.findall(r'<button[^>]*class="button tonal"', card)) == 2
+    assert 'class="button primary' not in body
+
+
+def test_all_three_sections_are_a_heading_over_cards(
+    make_with_fake: MakeWithFake, tmp_path: Path
+) -> None:
+    client, chosen = rated(make_with_fake, tmp_path, [tags(("likes", "ingredient", "chicken"))])
+    rate(client, chosen[0], "like", NOTE)
+    body = client.get("/profile/learned").text
+    assert not re.search(r'<section[^>]*class="[^"]*\bcard\b', body)
+    for heading in ("Used when finding meals", "Sent to the planner"):
+        assert re.search(rf'<section[^>]*aria-labelledby="[^"]+">\s*<h2[^>]*>{heading}</h2>', body)
 
 
 def test_records_are_listed_with_evidence(make_with_fake: MakeWithFake, tmp_path: Path) -> None:
@@ -110,10 +152,10 @@ def test_mixed_and_conflicting_records_appear_only_under_not_used(
     assert "Used when finding meals" in body
     not_used = section(body, "Not used")
     used = section(body, "Used when finding meals")
-    assert "<strong>rice</strong>" in not_used
+    assert '"learned-name">rice</strong>' in not_used
     assert "Mixed, so the planner ignores it" in text_of(card_for(not_used, "rice"))
     assert "1 like 1 dislike" in text_of(card_for(not_used, "rice"))
-    assert "<strong>rice</strong>" not in used
+    assert '"learned-name">rice</strong>' not in used
     peanut = text_of(card_for(not_used, "peanut"))
     assert "Not used: you excluded Peanuts" in peanut
     assert "Change to" not in peanut
@@ -150,12 +192,12 @@ def test_pin_and_remove_redirect_and_the_page_shows_the_change(
     body = client.get("/profile/learned").text
     chicken = text_of(card_for(body, "chicken"))
     assert "Dislikes ingredient 1 like" in chicken
-    assert "Pinned by you" in chicken
+    assert "Pinned by you. Your feedback so far: 1 like." in chicken
     assert "Change to likes chicken" in chicken
     assert "dislikes ingredient: chicken" in sent_lines(body)
     gone = client.post("/profile/learned/ingredient/chicken/delete", follow_redirects=False)
     assert (gone.status_code, gone.headers["location"]) == (303, "/profile/learned")
-    assert "<strong>chicken</strong>" not in client.get("/profile/learned").text
+    assert '"learned-name">chicken</strong>' not in client.get("/profile/learned").text
 
 
 def test_a_key_with_a_space_round_trips(make_with_fake: MakeWithFake, tmp_path: Path) -> None:

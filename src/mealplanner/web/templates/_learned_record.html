@@ -1,17 +1,18 @@
-{#- One learned record `r`: its label, cells and status on the left, Change and Remove in a fixed right column (rule 3.10), the evidence across the bottom. A record in conflict with an exclusion can only be removed. -#}
+{#- One learned record `r`: a fixed line (label, direction, type, count), then the pin note and the status, then Change and Remove side by side across the card, then the evidence. A record in conflict with an exclusion can only be removed. -#}
 {% set base = "/profile/learned/" ~ r.kind ~ "/" ~ (r.key|urlencode) %}
+{% set likes_text = (r.likes ~ " like" ~ ("" if r.likes == 1 else "s")) if r.likes else "" %}
+{% set dislikes_text = (r.dislikes ~ " dislike" ~ ("" if r.dislikes == 1 else "s")) if r.dislikes else "" %}
+{% set count = likes_text ~ (" " if r.likes and r.dislikes else "") ~ dislikes_text %}
 <li class="card learned">
-  <div class="learned-main">
-    <p class="row-name"><strong>{{ r.label }}</strong></p>
-    <p class="row-cells">
-      <span class="row-count">{{ r.direction|capitalize }}</span>
-      <span class="row-count">{{ r.kind }}</span>
-      <span class="row-count">{% if r.likes %}{{ r.likes }} like{{ "" if r.likes == 1 else "s" }}{% endif %}{% if r.likes and r.dislikes %} {% endif %}{% if r.dislikes %}{{ r.dislikes }} dislike{{ "" if r.dislikes == 1 else "s" }}{% endif %}</span>
-    </p>
-    {% if r.status == "conflicts" %}<p class="hint">Not used: you excluded {{ r.excluded }}</p>
-    {% elif r.status == "mixed" %}<p class="hint">Mixed, so the planner ignores it</p>{% endif %}
-    {% if r.pinned %}<p class="hint">Pinned by you</p>{% endif %}
-  </div>
+  <p class="learned-line">
+    <strong class="learned-name">{{ r.label }}</strong>
+    <span class="row-count">{{ r.direction|capitalize }}</span>
+    <span class="row-count">{{ r.kind }}</span>
+    <span class="row-count">{{ count }}</span>
+  </p>
+  {% if r.pinned %}<p class="hint">Pinned by you. Your feedback so far: {{ count or "none" }}.</p>{% endif %}
+  {% if r.status == "conflicts" %}<p class="hint">Not used: you excluded {{ r.excluded }}</p>
+  {% elif r.status == "mixed" %}<p class="hint">Mixed, so the planner ignores it</p>{% endif %}
   <div class="learned-actions">
     {% if r.status != "conflicts" %}
     {% set other = "dislikes" if r.direction == "likes" else "likes" %}
