@@ -206,7 +206,7 @@ def test_numbers_tabular_and_centred(page: Page) -> None:
             const r = range.getBoundingClientRect();
             return (r.left + r.right) / 2;
           };
-          const edges = [...document.querySelectorAll('article.option .strip')].map((strip) =>
+          const edges = [...document.querySelectorAll('.strip')].map((strip) =>
             [...strip.querySelectorAll('div')].map((cell) => {
               const box = cell.getBoundingClientRect();
               return [mid(cell.querySelector('dd')) - (box.left + box.right) / 2,
@@ -219,7 +219,7 @@ def test_numbers_tabular_and_centred(page: Page) -> None:
     assert len(found["tabular"]) >= 7 * 4
     assert all("tabular-nums" in v for v in found["tabular"]), set(found["tabular"])
     edges = found["edges"]
-    assert len(edges) >= 4
+    assert len(edges) >= 7, len(edges)  # four cards, the pick bar and the summary's two
     for card in edges:
         assert len(card) == 4
         for value, label in card:
