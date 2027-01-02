@@ -72,6 +72,11 @@ jobs:
           path: pr
           persist-credentials: false
 
+      # A PR can commit a symlink to a file on the runner (for example /proc/self/environ). Delete every
+      # symlink, so a read of pr/ cannot follow one out of the tree. A read-only find, run on data.
+      - name: Remove symlinks from the pull request's files
+        run: find pr -type l -delete
+
       - name: Install the claude CLI
         run: npm install -g "@anthropic-ai/claude-code@2.1.308"
 

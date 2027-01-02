@@ -565,6 +565,10 @@ for st in "Write the CI output for the reviewer" "Download the e2e evidence for 
   sb=$(awk -v n="- name: $st" 'index($0, n) { on = 1; print; next } on && /^      - / { exit } on { print }' <<<"$rv_rj")
   if grep -Eq 'trusted/\.agent-tmp|working-directory:[[:space:]]*trusted' <<<"$sb"; then ok "review.yml: '$st' writes into trusted/.agent-tmp"; else bad "review.yml: '$st' writes into trusted/.agent-tmp"; fi
 done
+# A PR can commit a symlink to a runner file; every symlink in pr/ is deleted before claude starts.
+sl=$(grep -n 'find pr -type l -delete' <<<"$rv_rj" | head -1 | cut -d: -f1)
+rr=$(grep -n 'Run the reviewer' <<<"$rv_rj" | head -1 | cut -d: -f1)
+if [ -n "$sl" ] && [ -n "$rr" ] && [ "$sl" -lt "$rr" ]; then ok "review.yml: symlinks are deleted from pr/ before the reviewer runs"; else bad "review.yml: symlinks are deleted from pr/ before the reviewer runs"; fi
 # The App token and the Actions permission stay out of the job that reads PR files.
 if grep -q 'create-github-app-token\|steps\.app\|actions:' <<<"$rv_rj"; then bad "review.yml: the review job has no App token and no actions permission"; else ok "review.yml: the review job has no App token and no actions permission"; fi
 

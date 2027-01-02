@@ -17,6 +17,8 @@ exit 0
 STUB
 chmod +x "$T/bin/gh"
 args="$T/claude.args"
+# The review the stubbed reviewer writes; review.sh posts it (#166).
+printf 'AC-1: met\n<!-- agent:reviewer -->\nVERDICT: approve\n' > "$T/review.md.txt"
 
 # prompt_text: the -p argument (it spans lines), up to the next flag.
 prompt_text() { awk 'f && /^--[a-z-]+$/ { exit } f { print } /^-p$/ { f = 1 }' "$args"; }
@@ -46,13 +48,17 @@ assert_eq "$(grep -A1 -x -- '--max-turns' "$args" | tail -1)" "30" "an empty REV
 echo "review.sh: its own read-only allowlist"
 bash scripts/review.sh 70 >/dev/null 2>&1
 rules=$(sed -n '/^--allowedTools$/,$p' "$args" | tail -n +2)
-for want in 'gh pr review' 'gh pr view' 'gh pr diff' 'gh pr checks' 'gh issue view' 'gh pr edit'; do
+for want in 'gh pr view' 'gh pr diff' 'gh pr checks' 'gh issue view'; do
   if grep -qF -- "$want" <<<"$rules"; then ok "allows $want"; else bad "allows $want"; fi
 done
 for banned in 'git push' 'gh pr merge' 'Write' 'Edit' 'gh pr comment' 'gh issue comment' 'gh issue edit' 'git commit' 'make '; do
   if grep -qF -- "$banned" <<<"$rules"; then bad "does not allow $banned"; else ok "does not allow $banned"; fi
 done
-if grep -F 'gh pr edit' <<<"$rules" | grep -qF -- '--add-label risk:high'; then ok "gh pr edit is limited to --add-label risk:high"; else bad "gh pr edit is limited to --add-label risk:high"; fi
+# The reviewer posts nothing itself (#166): gh pr review and gh pr edit take --body-file, which gh reads
+# past the Read deny rules, so a talked-round reviewer could post /proc/self/environ. review.sh posts instead.
+for banned in 'gh pr review' 'gh pr edit' '--body-file'; do
+  if grep -qF -- "$banned" <<<"$rules"; then bad "the reviewer has no rule for $banned"; else ok "the reviewer has no rule for $banned"; fi
+done
 if grep -qF 'gh api' <<<"$rules"; then bad "no gh api rule at all (a prefix rule cannot tell a read from a write)"; else ok "no gh api rule at all (a prefix rule cannot tell a read from a write)"; fi
 if grep -qF 'acceptEdits' "$args"; then bad "runs without --permission-mode acceptEdits (it needs no file edits)"; else ok "runs without --permission-mode acceptEdits (it needs no file edits)"; fi
 
@@ -201,12 +207,53 @@ assert_eq "$(grep -cF -- "$sentence" <<<"$p")" "1" "the prompt carries the defau
 assert_eq "$(grep -cF -- "$sentence" scripts/review.sh)" "1" "and review.sh holds it in one place, so the owner's flip is one line"
 unset AGENT_TMP_DIR
 
+echo "review.sh: posts the review the reviewer wrote (#166)"
+AT="$T/agent-tmp-post"; export AGENT_TMP_DIR="$AT"
+: > "$T/gh.log"
+printf 'AC-1: met\n<!-- agent:reviewer -->\nVERDICT: approve\n' > "$T/review.md.txt"
+rc=0; bash scripts/review.sh 90 >/dev/null 2>&1 || rc=$?
+assert_eq "$rc" "0" "exits 0 after posting"
+assert_grep "$T/gh.log" '^gh pr review 90 --repo [^ ]+ --approve --body-file ' "an approve verdict posts one approving review"
+assert_count "$T/gh.log" '^gh pr review ' 1 "exactly one review is posted"
+assert_count "$T/gh.log" 'pr edit' 0 "no label without a RISK line"
+if grep -q '^VERDICT' "$AT/review.md.body"; then bad "the verdict line is not part of the posted text"; else ok "the verdict line is not part of the posted text"; fi
+assert_grep "$AT/review.md.body" '<!-- agent:reviewer -->' "the marker stays in the posted text"
+: > "$T/gh.log"
+printf 'AC-1: not met\n<!-- agent:reviewer -->\nRISK: high\nVERDICT: request-changes\n' > "$T/review.md.txt"
+bash scripts/review.sh 91 >/dev/null 2>&1
+assert_grep "$T/gh.log" '^gh pr review 91 --repo [^ ]+ --request-changes --body-file ' "a request-changes verdict posts a changes-requested review"
+assert_grep "$T/gh.log" '^gh pr edit 91 --repo [^ ]+ --add-label risk:high$' "a RISK: high line adds the label"
+: > "$T/gh.log"
+printf 'AC-1: met\n<!-- agent:reviewer -->\n' > "$T/review.md.txt"
+bash scripts/review.sh 92 >/dev/null 2>&1
+assert_grep "$T/gh.log" '^gh pr review 92 --repo [^ ]+ --request-changes ' "no verdict line never approves"
+assert_grep "$AT/review.md.body" 'valid VERDICT line' "and the posted text says why"
+: > "$T/gh.log"
+printf 'VERDICT: approve\nVERDICT: maybe\n' > "$T/review.md.txt"
+bash scripts/review.sh 93 >/dev/null 2>&1
+assert_grep "$T/gh.log" '^gh pr review 93 --repo [^ ]+ --approve ' "the last valid verdict line counts, an invalid one is ignored"
+: > "$T/gh.log"; rm -f "$T/review.md.txt"
+rc=0; bash scripts/review.sh 94 >/dev/null 2>&1 || rc=$?
+if [ "$rc" -ne 0 ]; then ok "no review written: exits non-zero"; else bad "no review written: exits non-zero"; fi
+assert_count "$T/gh.log" '^gh pr review ' 0 "and posts nothing"
+printf 'stale\nVERDICT: approve\n' > "$AT/review.md"
+rc=0; bash scripts/review.sh 95 >/dev/null 2>&1 || rc=$?
+if [ "$rc" -ne 0 ] && ! grep -q '^gh pr review 95' "$T/gh.log"; then ok "a review file left by an earlier run is not posted"; else bad "a review file left by an earlier run is not posted"; fi
+printf 'AC-1: met\nVERDICT: approve\n' > "$T/review.md.txt"
+: > "$T/gh.log"
+STUB_CLAUDE_FAIL=1 bash scripts/review.sh 96 >/dev/null 2>&1 && bad "a failed claude run exits non-zero" || ok "a failed claude run exits non-zero"
+assert_count "$T/gh.log" '^gh pr review ' 0 "and posts no review"
+unset AGENT_TMP_DIR
+
 echo "review.sh: reads the PR from a separate tree and cannot read secrets from the runner (#166)"
 PRT="$T/work/pr"; mkdir -p "$PRT"
 PR_TREE="$PRT" bash scripts/review.sh 77 >/dev/null 2>&1
 allow=$(sed -n '/^--allowedTools$/,$p' "$args" | tail -n +2)
 deny=$(sed -n '/^--disallowedTools$/,/^--[a-zA-Z-]*$/p' "$args" | grep -v '^--')
 p=$(prompt_text)
+for tool in Read Grep Glob; do
+  if grep -qF "$tool(/$PRT/**)" <<<"$allow" && ! grep -qx "$tool" <<<"$allow"; then ok "PR_TREE: $tool is allowed for the PR tree only, not everywhere"; else bad "PR_TREE: $tool is allowed for the PR tree only, not everywhere"; fi
+done
 if grep -qF "Read(/$PRT/**)" <<<"$allow"; then ok "PR_TREE: the reviewer may Read the PR tree (an absolute-path rule with //)"; else bad "PR_TREE: the reviewer may Read the PR tree (an absolute-path rule with //)"; fi
 if grep -qF "$PRT" <<<"$p"; then ok "PR_TREE: the prompt says where the PR's files are"; else bad "PR_TREE: the prompt says where the PR's files are"; fi
 if grep -qF -- '--add-dir' "$args"; then bad "PR_TREE: no --add-dir (it could load the PR's own skills)"; else ok "PR_TREE: no --add-dir (it could load the PR's own skills)"; fi
@@ -222,6 +269,7 @@ deny=$(sed -n '/^--disallowedTools$/,/^--[a-zA-Z-]*$/p' "$args" | grep -v '^--')
 if grep -qF 'Read(//proc/**)' <<<"$deny"; then ok "without PR_TREE the denials still apply"; else bad "without PR_TREE the denials still apply"; fi
 allow=$(sed -n '/^--allowedTools$/,$p' "$args" | tail -n +2)
 if grep -qF 'Read(//' <<<"$allow"; then bad "without PR_TREE no extra Read rule is allowed"; else ok "without PR_TREE no extra Read rule is allowed"; fi
+if grep -qx 'Read' <<<"$allow"; then ok "without PR_TREE the bare Read rule stays (the checkout is the PR)"; else bad "without PR_TREE the bare Read rule stays (the checkout is the PR)"; fi
 echo "the reviewer definition knows where the PR's files are"
 assert_grep .claude/agents/reviewer.md 'PR tree|pr/' "reviewer.md names the separate PR tree"
 
