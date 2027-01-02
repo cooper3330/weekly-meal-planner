@@ -206,7 +206,7 @@ def test_a_disliked_meal_is_rejected_on_reroll(conn: sqlite3.Connection) -> None
     generate(conn, RecordingFake(fresh(0)))
     llm = RecordingFake([batch(option(0, name=name)), plain_batch(25, 1)])
     view = reroll_option(conn, llm, CAT, 1, first_lunch(conn, NEXT), now=NOW)
-    assert view.options[MealType.lunch][0].draft.name == "Test meal number 25"  # type: ignore[union-attr]
+    assert view.options[MealType.lunch][0].draft.name == "Test meal number 25"  # type: ignore[union-attr]  # the slot is a MealOption here
     assert len(llm.requests) == 2
 
 
