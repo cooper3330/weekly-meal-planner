@@ -1110,6 +1110,12 @@ button.show-recipe {
   width: 5rem;
 }
 
+.is-placeholder .line-caption {
+  height: var(--space-4);
+  width: 30%;
+  margin-inline: auto;
+}
+
 .is-placeholder .strip .line {
   height: calc(var(--space-6) - var(--space-1));
 }

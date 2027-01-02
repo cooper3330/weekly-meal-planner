@@ -193,7 +193,9 @@ def test_ingredients_in_details(make: Make, tmp_path: Path) -> None:
     page = make().get("/plan").text
     for opt in slate_options(tmp_path):
         card = card_of(page, opt.option_id)
-        m = re.search(r"<details>\s*<summary>Ingredients<svg.*?</svg></summary>(.*?)</details>", card, re.S)
+        m = re.search(
+            r"<details>\s*<summary>Ingredients<svg.*?</svg></summary>(.*?)</details>", card, re.S
+        )
         assert m, opt.option_id
         inner = m[1]
         for ing in opt.draft.ingredients:
