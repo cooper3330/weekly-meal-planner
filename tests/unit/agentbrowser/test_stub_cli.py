@@ -34,7 +34,9 @@ def _prompt(meal_type: MealType, count: int) -> str:
     model = option_batch_model(catalog, count)
     request = Request(
         system="rules",
-        messages=[{"role": "user", "content": build_request(meal_type, count, PROFILE, [], [])}],
+        messages=[
+            {"role": "user", "content": build_request(meal_type, count, PROFILE, [], [], [])}
+        ],
         tool_name=tool_name_for(model),
         tool_description="d",
         tool_schema=model.model_json_schema(),
@@ -99,7 +101,7 @@ def test_the_envelope_is_accepted_by_the_cli_bridge_client(
     client = CLIBridgeLLMClient(settings, post=post)
     answer = client.generate(
         system="rules",
-        messages=[{"role": "user", "content": build_request(meal_type, 2, PROFILE, [], [])}],
+        messages=[{"role": "user", "content": build_request(meal_type, 2, PROFILE, [], [], [])}],
         output=model,
         max_tokens=100,
     )

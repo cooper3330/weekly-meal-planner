@@ -7,6 +7,7 @@ checks, same-meal rule, one call plus at most two top-ups. Nothing changes unles
 import sqlite3
 from datetime import datetime
 
+from mealplanner.learning.derive import learned_prompt_lines, load_learned
 from mealplanner.llm.client import LLMClient
 from mealplanner.nutrition.catalog import Catalog
 from mealplanner.planning.errors import OptionNotFoundError, ProfileRequiredError
@@ -49,7 +50,9 @@ def reroll_option(
     # Every active option (both types, the one being replaced included) and every earlier one.
     earlier = [o.draft for group in slate.options.values() for o in group]
     earlier += replaced_drafts(conn, user_id, ref.slate_id)
+    # Every option of the window, rated or not: a disliked meal must stay in this list (ADR 0039).
     recent = recent_meals(conn, user_id, ref.week_start, profile.repeat_after_weeks)
+    learned = learned_prompt_lines(load_learned(conn, user_id))
 
     (replacement,) = fill_options(
         llm,
@@ -60,6 +63,7 @@ def reroll_option(
         1,
         recent,
         earlier,
+        learned,
     )
     # The model call took time: a pick or confirmation may have landed meanwhile.
     refuse_if_not_replaceable(conn, user_id, ref.slate_id, option_id)
