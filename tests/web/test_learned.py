@@ -48,7 +48,7 @@ def sent_lines(html: str) -> list[str]:
 
 
 def card_for(html: str, label: str) -> str:
-    for card in re.findall(r'<li class="card learned">.*?</li>\s*</ul>\s*</li>', html, re.S):
+    for card in re.findall(r'<li class="card learned">.*?</form>\s*</div>\s*</li>', html, re.S):
         if f'"learned-name">{label}</strong>' in card:
             return str(card)
     raise AssertionError(label)
@@ -88,7 +88,7 @@ def test_a_record_is_a_line_then_its_reason_then_two_buttons(
     body = client.get("/profile/learned").text
     card = card_for(body, "chicken")
     assert card.index('class="learned-line"') < card.index('class="learned-actions"')
-    assert card.index('class="learned-actions"') < card.index('class="evidence')
+    assert card.index('class="evidence') < card.index('class="learned-actions"')
     assert len(re.findall(r'<button[^>]*class="button tonal"', card)) == 2
     assert 'class="button primary' not in body
 
@@ -102,6 +102,23 @@ def test_all_three_sections_are_a_heading_over_cards(
     assert not re.search(r'<section[^>]*class="[^"]*\bcard\b', body)
     for heading in ("Used when finding meals", "Sent to the planner"):
         assert re.search(rf'<section[^>]*aria-labelledby="[^"]+">\s*<h2[^>]*>{heading}</h2>', body)
+
+
+def learned_css() -> str:
+    return (Path(__file__).parents[2] / "src/mealplanner/web/static/app.css").read_text()
+
+
+def test_every_section_has_the_same_heading_to_card_gap() -> None:
+    assert re.search(
+        r"\.learned-section > h2 \+ \*\s*\{\s*margin-top: var\(--space-2\);", learned_css()
+    )
+
+
+def test_the_buttons_are_3fr_2fr_and_a_lone_remove_keeps_the_second_column() -> None:
+    css = learned_css()
+    assert re.search(r"\.learned-actions\s*\{[^}]*grid-template-columns: 3fr 2fr;", css)
+    assert re.search(r"\.learned-actions form:only-child\s*\{[^}]*grid-column: 2;", css)
+    assert re.search(r"\.learned-actions\s*\{[^}]*margin-top: var\(--space-3\);", css)
 
 
 def test_records_are_listed_with_evidence(make_with_fake: MakeWithFake, tmp_path: Path) -> None:
@@ -150,6 +167,10 @@ def test_mixed_and_conflicting_records_appear_only_under_not_used(
     rate(client, chosen[1], "like", "second note")
     body = client.get("/profile/learned").text
     assert "Used when finding meals" in body
+    for heading in ("Used when finding meals", "Not used", "Sent to the planner"):
+        assert re.search(
+            rf'<section class="[^"]*\blearned-section\b[^"]*"[^>]*>\s*<h2[^>]*>{heading}</h2>', body
+        ), heading
     not_used = section(body, "Not used")
     used = section(body, "Used when finding meals")
     assert '"learned-name">rice</strong>' in not_used

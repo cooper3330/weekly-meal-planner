@@ -9,7 +9,7 @@
 <p>Nothing learned yet. Rate meals on a confirmed week to teach the planner.</p>
 {% endif %}
 {% if used %}
-<section aria-labelledby="used-heading">
+<section class="learned-section" aria-labelledby="used-heading">
   <h2 id="used-heading">Used when finding meals</h2>
   <ul class="plain learned-list">
     {% for r in used %}{% include "_learned_record.html" %}{% endfor %}
@@ -17,14 +17,14 @@
 </section>
 {% endif %}
 {% if not_used %}
-<section aria-labelledby="not-used-heading">
+<section class="learned-section" aria-labelledby="not-used-heading">
   <h2 id="not-used-heading">Not used</h2>
   <ul class="plain learned-list">
     {% for r in not_used %}{% include "_learned_record.html" %}{% endfor %}
   </ul>
 </section>
 {% endif %}
-<section class="sent" aria-labelledby="sent-heading">
+<section class="learned-section sent"aria-labelledby="sent-heading">
   <h2 id="sent-heading">Sent to the planner</h2>
   <div class="card">
   {% if lines %}

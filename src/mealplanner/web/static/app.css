@@ -1285,15 +1285,24 @@ button.show-recipe {
   min-width: 0;
 }
 
+.learned-section > h2 + * {
+  margin-top: var(--space-2); /* the same heading-to-card gap in all three sections */
+}
+
 .learned-actions {
-  display: flex;
+  display: grid;
+  grid-template-columns: 3fr 2fr; /* "Change to dislikes" fits one line at 360 px */
   gap: var(--space-2);
+  margin-top: var(--space-3); /* a clear gap above the buttons */
 }
 
 .learned-actions form {
   display: flex;
-  flex: 1 1 0;
   min-width: 0;
+}
+
+.learned-actions form:only-child {
+  grid-column: 2; /* a lone Remove keeps the second column */
 }
 
 .learned-actions form > * + * {
