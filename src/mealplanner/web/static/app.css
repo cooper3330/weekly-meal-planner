@@ -1182,6 +1182,19 @@ button.show-recipe {
   margin-left: auto;
 }
 
+/* Text buttons line up with the content edges (rule 3.10): no inline padding, the 44 px height
+   stays so the tap target does not shrink. */
+.feedback .button.text,
+.button.text.all-weeks {
+  padding-inline: 0;
+}
+
+.button.text.all-weeks {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
+
 /* The chosen rating is lime with dark-green text, a 2 px ring and a tick, so the state is not
    colour alone. The ring is drawn inside the button so it stays within the card's content edge. */
 .feedback button[aria-pressed="true"] {

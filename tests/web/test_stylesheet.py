@@ -885,6 +885,15 @@ def test_button_variants_in_the_stylesheet() -> None:
             assert decls.get("background") != "var(--green)"  # only .primary fills
 
 
+def test_text_buttons_sit_flush_with_the_content_edges() -> None:
+    """Rule 3.10: a text button keeps its 44 px height but has no inline padding of its own."""
+    for selector in (".feedback .button.text", ".button.text.all-weeks"):
+        decls = merged(selector)
+        assert decls.get("padding-inline") == "0", selector
+    assert merged(".feedback button")["min-height"] == "44px"
+    assert merged(".button.text.all-weeks")["min-height"] == "44px"
+
+
 def test_legend_floats_inside_the_fieldset_card() -> None:
     """With no border a bare legend straddles the card top edge; floating it keeps it inside."""
     assert rule_for("legend", "float") == "left"
