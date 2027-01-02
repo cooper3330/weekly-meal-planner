@@ -1,10 +1,32 @@
 {
-  "proves": [{"issue": 234, "criteria": ["AC-29"]}],
+  "proves": [
+    {
+      "issue": 234,
+      "criteria": [
+        "AC-29"
+      ]
+    },
+    {
+      "issue": 315,
+      "criteria": [
+        "AC-2"
+      ]
+    }
+  ],
   "mode": "demo",
   "scenario": "confirmed_week",
   "viewport": "360x640",
   "steps": [
-    {"goto": "/grocery"},
-    {"expect_text": "Suggested: buy", "shows": "AC-29"}
+    {
+      "goto": "/grocery"
+    },
+    {
+      "expect_text": "Suggested: buy",
+      "shows": "AC-29"
+    },
+    {
+      "expect_text": "Suggested: buy",
+      "shows": "AC-2"
+    }
   ]
 }

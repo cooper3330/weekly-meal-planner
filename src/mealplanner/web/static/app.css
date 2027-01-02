@@ -289,14 +289,26 @@ main.has-pickbar {
 }
 
 .pickbar-title {
-  display: flex;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  column-gap: var(--space-3);
   align-items: center;
-  justify-content: space-between;
-  gap: var(--space-3);
+}
+
+.pickbar-title .button {
+  grid-column: 2;
+  grid-row: 1 / span 2;
 }
 
 .pickbar p {
   line-height: 1.3;
+}
+
+.pickbar-note,
+.per-serving {
+  min-width: 0;
+  font-size: var(--fs-small);
+  color: var(--muted);
 }
 
 .pickbar-count {
@@ -555,6 +567,17 @@ dt {
   padding-left: var(--space-6);
 }
 
+/* On a card the open list is plain lines, no bullets (the arrow already says it opens). */
+.option .ingredients {
+  list-style: none;
+  padding-left: 0;
+  margin: 0;
+}
+
+.option .ingredients li {
+  padding-block: var(--space-1);
+}
+
 .meta {
   color: var(--muted);
 }
@@ -598,9 +621,25 @@ button.generate {
 }
 
 details summary {
+  scroll-margin-bottom: calc(var(--tabbar-h) + var(--pickbar-h) + var(--space-4));
   min-height: 44px;
   display: flex;
   align-items: center;
+}
+
+/* The arrow after "Ingredients" points down while closed and up once open (#315). */
+details > summary .icon {
+  transform: rotate(90deg);
+}
+
+details[open] > summary .icon {
+  transform: rotate(-90deg);
+}
+
+/* "Per serving" over a card's strip: a small muted label, centred like the strip (#315). */
+.per-serving {
+  margin: var(--space-2) 0 0;
+  text-align: center;
 }
 
 details > * + * {
@@ -660,8 +699,8 @@ details > * + * {
   background: var(--tile-5);
 }
 
-/* Numbers are tabular so digits line up (AC-40), and right-aligned in the strip, the pick
-   bar totals and the grocery amounts. */
+/* Numbers are tabular so digits line up (AC-40). Grocery amounts and list cells are right-aligned;
+   the four-column strips are the owner's exception and are centred (#315, ADR 0035). */
 [data-nutrient],
 .strip dd,
 .pickbar-count,
@@ -672,7 +711,7 @@ details > * + * {
   font-variant-numeric: tabular-nums;
 }
 
-/* The nutrition strip: four equal columns, the value above its label. */
+/* The nutrition strip: four equal columns, the value above its label, both centred (#315). */
 .strip {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
@@ -683,7 +722,7 @@ details > * + * {
   display: flex;
   flex-direction: column-reverse;
   min-width: 0;
-  text-align: right;
+  text-align: center;
 }
 
 .strip dd {
@@ -912,7 +951,7 @@ a.row:focus-visible,
   display: flex;
   flex-direction: column-reverse;
   min-width: 0;
-  text-align: right;
+  text-align: center;
 }
 
 .facts dd {
@@ -1070,6 +1109,12 @@ button.show-recipe {
 .is-placeholder .line-cell {
   height: var(--space-6);
   width: 5rem;
+}
+
+.is-placeholder .line-caption {
+  height: var(--space-4);
+  width: 30%;
+  margin-inline: auto;
 }
 
 .is-placeholder .strip .line {
@@ -1332,4 +1377,8 @@ button.show-recipe {
   align-items: center;
   min-height: 44px;
   padding-inline: 0;
+}
+
+.option .per-serving + .strip {
+  margin-top: var(--space-1);
 }

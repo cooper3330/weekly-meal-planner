@@ -1522,7 +1522,10 @@ def test_number_cells_are_tabular_and_aligned() -> None:
     for selector in ("[data-nutrient]", ".strip dd", ".pickbar-count", ".amount", ".need"):
         assert selector in covered, selector
     strip = next(d for sels, d in rules(css) if ".strip div" in sels)
-    assert strip["text-align"] == "right"
+    # Issue #315: the four-column strips are the owner's exception, centred in their columns.
+    assert strip["text-align"] == "center"
+    facts = next(d for sels, d in rules(css) if ".facts div" in sels)
+    assert facts["text-align"] == "center"
     amount = next(d for sels, d in rules(css) if ".amount" in sels and "text-align" in d)
     assert amount["text-align"] == "right"
 
@@ -2086,3 +2089,19 @@ def test_sparkle_checker_refuses(bad: str) -> None:
 )
 def test_sparkle_checker_allows(good: str) -> None:
     assert sparkle_problems(good) == []
+
+
+def test_grocery_and_row_amounts_stay_right_aligned() -> None:
+    """#315: only the four-column strips are centred; lists of amounts keep the right edge."""
+    css = read_css()
+    for selector in (".row-calories", ".amount"):
+        decls = next(d for sels, d in rules(css) if selector in sels and "text-align" in d)
+        assert decls["text-align"] == "right", selector
+
+
+def test_card_ingredients_are_a_plain_list_with_no_bullets() -> None:
+    """#315: the open list on a card has no bullet markers and no stray gap under it."""
+    decls = next(d for sels, d in rules(read_css()) if ".option .ingredients" in sels)
+    assert decls["list-style"] == "none"
+    assert decls["padding-left"] == "0"
+    assert decls["margin"] == "0"

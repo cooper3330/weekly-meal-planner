@@ -11,9 +11,10 @@
     {% for tag in card.tags %}<div><dt class="visually-hidden">Tag</dt><dd>{{ tag }}</dd></div>
     {% endfor %}
   </dl>
+  <p class="per-serving">Per serving</p>
   {{ strip(card.nutrition) }}
   <details>
-    <summary>Ingredients</summary>
+    <summary>Ingredients{{ icons.chevron() }}</summary>
     <ul class="ingredients">
       {% for line in card.ingredients %}<li>{{ line.quantity|amount(line.unit) }} {{ line.name }}</li>{% endfor %}
     </ul>

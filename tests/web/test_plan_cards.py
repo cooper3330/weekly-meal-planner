@@ -130,20 +130,29 @@ def test_card_without_tags_shows_only_minutes(make: Make, tmp_path: Path) -> Non
     assert meta_cells(card) == [("Cook time", "30 min")]
 
 
-def test_per_serving_said_once(make: Make) -> None:
+def test_each_card_says_per_serving_above_its_macros(make: Make) -> None:
+    """#315 (owner decision): the card itself says its numbers are per serving, once each."""
     page = make().get("/plan").text
-    assert page.lower().count("per serving") == 1
-    assert "Numbers are per serving" in page
-    assert page.index("Numbers are per serving") < page.index("<article")
+    assert "Numbers are per serving" not in page
+    cards = re.findall(r'<article class="option.*?</article>', page, re.S)
+    assert cards
+    for card in cards:
+        assert card.count("Per serving") == 1
+        assert card.index("Per serving") < card.index('class="strip')
+
+
+def test_ingredients_line_has_an_arrow_that_turns_when_open(make: Make) -> None:
+    page = make().get("/plan").text
+    for summary in re.findall(r"<summary>(.*?)</summary>", page, re.S):
+        assert 'data-icon="chevron"' in summary, summary
+    css = read_css()
+    assert re.search(r"details\[open\] > summary \.icon\s*\{[^}]*rotate", css)
 
 
 def test_servings_said_once(make: Make) -> None:
     """Rule 2: the line above the cards holds the servings; no card says it again."""
     page = make().get("/plan").text
-    line = (
-        "Numbers are per serving. Recipes are written for 2 servings. "
-        "Show recipe can take a moment."
-    )
+    line = "Recipes are written for 2 servings. Show recipe can take a moment."
     assert page.count(line) == 1
     assert page.index(line) < page.index("<article")
     assert page.count("Written for") == 0
@@ -156,7 +165,7 @@ def test_confirmed_line_has_no_show_recipe_sentence(make: Make, tmp_path: Path) 
     pick(client, option_ids(tmp_path, "lunch")[0])
     assert confirm(client).status_code == 303
     page = client.get("/plan").text
-    assert "Numbers are per serving. Recipes are written for 2 servings." in page
+    assert "Recipes are written for 2 servings." in page
     assert "Show recipe" not in page
     assert "take a moment" not in page
 
@@ -171,18 +180,22 @@ def test_servings_follow_the_profile(make: Make, tmp_path: Path) -> None:
     assert "Recipes are written for 4 servings." in client.get("/plan").text
 
 
-def test_per_serving_said_once_when_confirmed(make: Make, tmp_path: Path) -> None:
+def test_per_serving_is_on_the_picked_card_when_confirmed(make: Make, tmp_path: Path) -> None:
     client = make()
     pick(client, option_ids(tmp_path, "lunch")[0])
     assert confirm(client).status_code == 303
-    assert client.get("/plan").text.lower().count("per serving") == 1
+    page = client.get("/plan").text
+    assert "Numbers are per serving" not in page
+    assert page.count("Per serving") == len(re.findall(r'<article class="option', page))
 
 
 def test_ingredients_in_details(make: Make, tmp_path: Path) -> None:
     page = make().get("/plan").text
     for opt in slate_options(tmp_path):
         card = card_of(page, opt.option_id)
-        m = re.search(r"<details>\s*<summary>Ingredients</summary>(.*?)</details>", card, re.S)
+        m = re.search(
+            r"<details>\s*<summary>Ingredients<svg.*?</svg></summary>(.*?)</details>", card, re.S
+        )
         assert m, opt.option_id
         inner = m[1]
         for ing in opt.draft.ingredients:

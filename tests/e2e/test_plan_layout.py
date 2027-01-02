@@ -189,21 +189,29 @@ def test_big_slate_last_card_buttons_above_bars(big_page: Page) -> None:
     _check_last_card_buttons_clear(big_page)
 
 
-def test_numbers_tabular_and_right_aligned(page: Page) -> None:
-    """AC-40: every nutrient figure is tabular, and the strip's cells line up on the right.
+def test_numbers_tabular_and_centred(page: Page) -> None:
+    """AC-40 and #315: every nutrient figure is tabular, and each strip cell is centred.
 
-    A cell's right edge is the right edge of its rendered text (a Range over the dd), so a
-    figure that was left-aligned in its column would show a different edge on each card.
+    The owner chose centred strips over right-aligned ones (an exception to rule 1.4). A
+    figure's centre is the centre of its rendered text (a Range over the dd); it must equal
+    the centre of its column, and the label under it must share that centre.
     """
     found = page.evaluate(
         """() => {
           const tabular = [...document.querySelectorAll('[data-nutrient]')]
             .map((el) => getComputedStyle(el).fontVariantNumeric);
-          const edges = [...document.querySelectorAll('article.option .strip')].map((strip) =>
-            [...strip.querySelectorAll('dd')].map((dd) => {
-              const range = document.createRange();
-              range.selectNodeContents(dd);
-              return range.getBoundingClientRect().right;
+          const mid = (el) => {
+            const range = document.createRange();
+            range.selectNodeContents(el);
+            const r = range.getBoundingClientRect();
+            return (r.left + r.right) / 2;
+          };
+          const edges = [...document.querySelectorAll('.strip')].map((strip) =>
+            [...strip.querySelectorAll('div')].map((cell) => {
+              const box = cell.getBoundingClientRect();
+              return [mid(cell.querySelector('dd')) - (box.left + box.right) / 2,
+                      mid(cell.querySelector('dt')) - (box.left + box.right) / 2,
+                      box.width];
             }));
           return { tabular, edges };
         }"""
@@ -212,10 +220,14 @@ def test_numbers_tabular_and_right_aligned(page: Page) -> None:
     assert len(found["tabular"]) >= 7 * 4
     assert all("tabular-nums" in v for v in found["tabular"]), set(found["tabular"])
     edges = found["edges"]
-    assert len(edges) >= 4
-    for column in range(4):
-        right = [card[column] for card in edges]
-        assert max(right) - min(right) <= 1.0, (column, right)
+    assert len(edges) >= 7, len(edges)  # four cards, the pick bar and the summary's two
+    for card in edges:
+        assert len(card) == 4
+        for value, label, _width in card:
+            assert abs(value) <= 1.0, ("value off the column centre", card)
+            assert abs(label) <= 1.0, ("label off the column centre", card)
+        widths = [width for _value, _label, width in card]
+        assert max(widths) - min(widths) <= 1.0, ("columns not equally wide", card)
 
 
 def test_one_filled_control_at_360(page: Page) -> None:
@@ -246,11 +258,15 @@ PICKBAR_BOXES = """() => {
   const box = (e) => { const r = e.getBoundingClientRect(); return {l: r.left, r: r.right,
     t: r.top, b: r.bottom, w: r.width, h: r.height, mid: (r.top + r.bottom) / 2}; };
   const bar = document.querySelector('.pickbar');
-  const title = bar.querySelector('.pickbar-count');
+  const count = box(bar.querySelector('.pickbar-count'));
+  const note = box(bar.querySelector('.pickbar-note'));
+  // The count and its "One serving of each" line make one block beside the link.
+  const title = {l: Math.min(count.l, note.l), r: Math.max(count.r, note.r), t: count.t,
+    b: note.b, w: 0, h: note.b - count.t, mid: (count.t + note.b) / 2};
   const link = bar.querySelector('a');
   const cells = [...bar.querySelectorAll('.strip > div')];
   return {
-    bar: box(bar), title: box(title), link: box(link), cells: cells.map(box),
+    bar: box(bar), title, link: box(link), cells: cells.map(box),
     overflow: [...bar.querySelectorAll('*')]
       .filter((e) => e.scrollWidth > e.clientWidth)
       .map((e) => e.className || e.tagName),

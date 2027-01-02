@@ -1,12 +1,47 @@
 {
-  "proves": [{"issue": 234, "criteria": ["AC-40"]}],
+  "proves": [
+    {
+      "issue": 234,
+      "criteria": [
+        "AC-40"
+      ]
+    },
+    {
+      "issue": 315,
+      "criteria": [
+        "AC-1",
+        "AC-3",
+        "AC-4"
+      ]
+    }
+  ],
   "mode": "demo",
   "scenario": "open_week",
   "viewport": "360x640",
   "steps": [
-    {"goto": "/plan"},
-    {"expect_text": "Week of Mon 5 Jan", "shows": "AC-40"},
-    {"click": {"role": "button", "name": "Picked Lemon chicken and rice"}},
-    {"expect_text": "13.4 g", "shows": "AC-40"}
+    {
+      "goto": "/plan"
+    },
+    {
+      "expect_text": "Week of Mon 5 Jan",
+      "shows": "AC-40"
+    },
+    {
+      "expect_text": "13.4 g",
+      "shows": "AC-1"
+    },
+    {
+      "click": {
+        "text": "Pan-seared chicken breast over rice with lemon."
+      },
+      "shows": "AC-4"
+    },
+    {
+      "press": "Tab"
+    },
+    {
+      "press": "Enter",
+      "shows": "AC-3"
+    }
   ]
 }
