@@ -104,7 +104,7 @@ CREATE TABLE note_tags (
 - The note text is never logged. A failure logs the error type only, as the plan page does (ADR 0019).
 - The model has no tools. Tags are data. Nothing in this call can change exclusions (P9), and allergies and exclusions are enforced by `check_option` whatever the tags say (ADR 0039).
 
-**Editing tags (FR-1b).** The page calls tags "key points". They are listed under the note, each as its text ("Likes chicken (ingredient)") with an "Edit" link and a "Remove" button (hidden spans add the subject, so the names are unique).
+**Editing tags (FR-1b).** The page calls tags "key points". They are listed under the note, each with the subject in bold, "Likes" or "Dislikes" and the kind in cells beneath it (following the approved mockup), and an "Edit" link and a "Remove" button in one right-aligned column (hidden spans add the subject, so the names are unique).
 - **Edit** is a link to the same page, `GET /weeks/{week_start}?edit=<tag_id>#tag-<tag_id>`. That render shows the one key point as a small form (the fields "Like or dislike", "Type" and "What you like or dislike", and a `.primary` "Save key point" button) posting to `POST /feedback/tags/{tag_id}`, and a "Cancel" link back to the plain page. The choice lives in the URL query (ADR 0035 Decision 11), so no script is needed. An `edit` id that is not one of this user's tags on this week gives 404.
 - **Remove** posts to `POST /feedback/tags/{tag_id}/delete`.
 - Tags are scoped to `user_id`, and any other id gives 404. Both POSTs redirect with a 303 to the plain week page at the meal's anchor. An invalid edit re-renders the edit form with the message beside it (400).

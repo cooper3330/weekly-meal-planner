@@ -1244,8 +1244,8 @@ button.show-recipe {
   flex: none;
 }
 
-/* Editing a key point: the row becomes a column of labelled fields, a full-width Save key point
-   button and a centred Cancel link. */
+/* Editing a key point: the row becomes a column of labelled fields, an auto-width Save key point
+   button and a Cancel link, both right-aligned. */
 .feedback .key-point-edit {
   align-items: stretch;
 }
