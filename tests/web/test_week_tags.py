@@ -217,6 +217,49 @@ def test_another_users_key_point_is_404_everywhere(
     assert len(rows(tmp_path)) == len(tags) + 1
 
 
+def add_tag_on_another_week(tmp_path: Path, option_id: int) -> int:
+    """This user's own key point, on a second week (2026-11-10), copied from a planned meal."""
+    conn = db(tmp_path)
+    try:
+        cursor = conn.execute(
+            "INSERT INTO slates (user_id, week_start, created_at, profile_version) "
+            "SELECT user_id, '2026-11-10', created_at, profile_version FROM slates LIMIT 1"
+        )
+        slate_id = cursor.lastrowid
+        cursor = conn.execute(
+            "INSERT INTO slate_options (slate_id, user_id, meal_type, position, servings, data, "
+            "created_at) SELECT ?, user_id, meal_type, position, servings, data, created_at "
+            "FROM slate_options WHERE id = ?",
+            (slate_id, option_id),
+        )
+        cursor = conn.execute(
+            "INSERT INTO meal_feedback (user_id, slate_option_id, rating, note, note_status, "
+            "rated_at, updated_at) VALUES (1, ?, 'like', 'b week', 'summarized', 'a', 'a')",
+            (cursor.lastrowid,),
+        )
+        cursor = conn.execute(
+            "INSERT INTO note_tags (feedback_id, user_id, position, direction, kind, subject, "
+            "edited, recorded_at) VALUES (?, 1, 1, 'likes', 'dish', 'soup', 0, 'a')",
+            (cursor.lastrowid,),
+        )
+        conn.commit()
+        return int(cursor.lastrowid or 0)
+    finally:
+        conn.close()
+
+
+def test_a_key_point_of_another_week_is_404_on_this_week(
+    make_with_fake: MakeWithFake, tmp_path: Path
+) -> None:
+    client, option_id, tags = noted(make_with_fake, tmp_path)
+    other_week = add_tag_on_another_week(tmp_path, option_id)
+    assert client.get(f"/weeks/{WEEK}?edit={other_week}").status_code == 404
+    assert client.get(f"/weeks/{WEEK}?edit={tags[0][0]}").status_code == 200
+    response = edit(client, other_week)
+    assert response.status_code == 303
+    assert response.headers["location"].startswith("/weeks/2026-11-10#meal-")
+
+
 # --- saving and removing ----------------------------------------------------------------------
 
 
