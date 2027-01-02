@@ -28,8 +28,11 @@ e2e:
 	exit $$rc
 
 # The project is not installed (package = false), so put src/ on the import path.
+# `make run` reads .env when it exists (uv fails on a missing file, so the flag is left out then).
+# An explicit RUN=... (command line or environment) is used as given.
+RUN_APP = $(if $(filter-out file default,$(origin RUN)),$(RUN),uv run $(if $(wildcard .env),--env-file .env) python)
 run:
-	PYTHONPATH=src $(RUN) -m bridge.supervisor
+	PYTHONPATH=src $(RUN_APP) -m bridge.supervisor
 
 check:
 	uv run ruff format --check .
