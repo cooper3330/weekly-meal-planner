@@ -75,7 +75,7 @@ Before merging the PR that introduced the supervisor, the owner checks it with t
 
 ## Running the app
 
-Start the app with `make run` (see `make run` above). It starts the CLI bridge, then the app, which listens on loopback only (`127.0.0.1:8000` by default). Set a login first, for example `MEALPLANNER_DEV_LOGIN=you@example.com make run`.
+Start the app with `make run` (see `make run` above). It starts the CLI bridge, then the app, which listens on loopback only (`127.0.0.1:8000` by default). Set a login first, in `.env` (which `make run` reads when it exists) or for one run, for example `MEALPLANNER_DEV_LOGIN=you@example.com make run`.
 
 The project is not installed (`package = false`), so a bare `uv run python -m mealplanner` from the repository root fails with `ModuleNotFoundError`. It needs `PYTHONPATH=src`: `PYTHONPATH=src uv run python -m mealplanner`. `make run` sets that for you.
 
@@ -94,9 +94,22 @@ Settings come from `MEALPLANNER_*` environment variables; copy `.env.example` to
 
 The server listens on 127.0.0.1 only. `tailscale serve` publishes it over HTTPS to your tailnet and adds your identity (ADR 0012).
 
-1. Copy `.env.example` to `.env`. Set `MEALPLANNER_OWNER_LOGIN` to your Tailscale login (for example `you@example.com`) and `MEALPLANNER_ALLOWED_HOSTS` to this machine's ts.net name (for example `box.tailnet-name.ts.net`). Requests with any other Host header get 400.
-2. Start the app: `uv run --env-file .env python -m mealplanner` (with `PYTHONPATH=src`, as `make run` does).
-3. Publish it to your tailnet: `tailscale serve --bg 8000`. Open `https://<machine>.<tailnet>.ts.net` on your phone.
+One-time setup, from your copy of the repository:
+
+1. `git checkout main && git pull`, then install uv (`brew install uv` on a Mac) and run `uv sync`.
+2. Set up the Claude CLI. The bridge runs only `~/.local/bin/claude` and never searches your PATH, so a Homebrew or npm install is not found (Find meals then fails with "Couldn't find meals"). Install the native one (`curl -fsSL https://claude.ai/install.sh | bash`), check `ls ~/.local/bin/claude`, run `claude` once to sign in, then `/exit`. It must be version 2.1.248 or newer (`claude --version`). Then run `make bridge-smoke`; it runs the real CLI once and must pass before you go on.
+3. `cp -n .env.example .env`, then set in `.env`:
+   - `MEALPLANNER_OWNER_LOGIN` to your Tailscale login (for example `you@example.com`).
+   - `MEALPLANNER_ALLOWED_HOSTS` to this machine's MagicDNS name (for example `box.tailnet-name.ts.net`; `tailscale status` or the Tailscale admin console shows it). Requests with any other Host header get 400.
+   - Leave `MEALPLANNER_DEV_LOGIN` empty.
+
+Each time:
+
+1. Start the bridge and the app with `make run`, and leave that window open. `make run` reads `.env` when it exists, starts the bridge first, then the app. (Do not start the app alone with `python -m mealplanner`: without the bridge, finding meals and summarizing notes fail.) Ctrl-C stops both.
+2. In a second window, publish it to your tailnet: `tailscale serve --bg 8000`, then `tailscale serve status` to see the address.
+3. Open `https://<machine>.<tailnet>.ts.net` on your phone with Tailscale turned on.
+
+To have it start by itself when your Mac restarts or the power comes back, see [docs/start-on-mac-startup.md](docs/start-on-mac-startup.md).
 
 Rules:
 - **Never use `tailscale funnel`.** It would publish the app to the internet. `tailscale funnel status` must show nothing.
@@ -111,4 +124,4 @@ Rules:
 
 Anyone whose login is not in the users table gets 403. POST, PUT, PATCH, and DELETE requests from other sites are refused.
 
-The app needs no API key. It reaches Claude only through the local bridge, which uses the Claude CLI: sign in to the CLI once (`claude`), then start everything with `make run`. Tests run offline: an autouse fixture blocks internet sockets and removes `ANTHROPIC_API_KEY`. Copy `.env.example` to `.env` for local runs.
+The app needs no API key. It reaches Claude only through the local bridge, which uses the Claude CLI: sign in to the CLI once (`claude`), then start everything with `make run`. Tests run offline: an autouse fixture blocks internet sockets and removes `ANTHROPIC_API_KEY`.
