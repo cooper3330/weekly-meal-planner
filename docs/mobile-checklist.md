@@ -4,8 +4,9 @@ The UI is checked at a phone viewport (ADR 0005, ADR 0028). Minimum viewport: 36
 
 ## Automated and manual checks
 
-The driver runs these six checks at 360 x 640 in headless Chromium on every distinct page that
-every flow and every `make browse` run reaches. There is no separate command. The results are in
+The driver runs checks 1 to 5 at 360 x 640 in headless Chromium on every distinct page that
+every flow and every `make browse` run reaches, and check 6 once per flow, on the page captured
+for `final-full.png`. There is no separate command. The results are in
 `<flow>/checks.json` and `summary.md` (pass or fail per page and check, with the element, its size
 and the screenshot), and any failure makes the run exit non-zero.
 

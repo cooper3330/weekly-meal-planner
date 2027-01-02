@@ -7,15 +7,17 @@ Excluded from `make check` (needs Chromium; `make browser-install`). Run with:
 import json
 from pathlib import Path
 
+from playwright.sync_api import Browser, Page
+
 from agentbrowser import __main__ as cli
 from agentbrowser.checks import OVERLAP_JS, REPIN_JS, UNPIN_JS
 from agentbrowser.driver import open_browser
 from tests.e2e.fixture_server import Server
 
 
-def _page(browser, url: str):  # type: ignore[no-untyped-def]
+def _page(browser: Browser, url: str, name: str = "fixed_bar.html") -> Page:
     page = browser.new_context(viewport={"width": 360, "height": 640}).new_page()
-    page.goto(url + "/fixed_bar.html")
+    page.goto(url + "/" + name)
     return page
 
 
@@ -42,6 +44,12 @@ def test_unpinned_there_is_no_overlap_and_repinning_restores_the_bar(site: Serve
         assert page.evaluate("() => document.getElementById('bar').style.position") == ""
 
 
+def test_a_pinned_bar_over_an_element_with_no_text_is_ignored(site: Server) -> None:
+    with open_browser() as browser:
+        page = _page(browser, site.url, "fixed_bar_empty.html")
+        assert page.evaluate(OVERLAP_JS) == []
+
+
 def test_the_run_passes_the_overlap_check_and_the_full_shot_is_taller(
     site: Server, tmp_path: Path
 ) -> None:
@@ -56,3 +64,6 @@ def test_the_run_passes_the_overlap_check_and_the_full_shot_is_taller(
     assert overlap
     assert all(c["status"] == "passed" for c in overlap)
     assert code == 0
+    png = (out / "case" / "final-full.png").read_bytes()
+    height = int.from_bytes(png[20:24], "big")  # IHDR: width at 16..20, height at 20..24
+    assert height > 640

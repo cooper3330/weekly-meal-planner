@@ -24,6 +24,7 @@ from agentbrowser.checks import (
     OVERLAP_JS,
     REPIN_JS,
     UNPIN_JS,
+    Finding,
     PageChecks,
     evaluate,
     overlap_check,
@@ -648,12 +649,13 @@ def _finish(
     # put them back afterwards.
     unpinned = False
     overlaps: Any = []
+    unmeasured = False
     try:
         page.evaluate(UNPIN_JS)
         unpinned = True
         overlaps = page.evaluate(OVERLAP_JS)
     except PlaywrightError:
-        pass
+        unmeasured = True  # never a pass: the shot may still carry the pinned bar
     try:
         _, error = _screenshot(
             page,
@@ -669,18 +671,24 @@ def _finish(
         if unpinned:
             with suppress(PlaywrightError):
                 page.evaluate(REPIN_JS)
-    _record_overlaps(page, rel, phone, overlaps)
+    _record_overlaps(page, rel, phone, overlaps, unmeasured)
     (out_dir / "page.txt").write_text(_page_text(page), encoding="utf-8")
     return error
 
 
-def _record_overlaps(page: Page, rel: str, phone: _PhoneChecks, overlaps: Any) -> None:
+def _record_overlaps(
+    page: Page, rel: str, phone: _PhoneChecks, overlaps: Any, unmeasured: bool = False
+) -> None:
     """Add the overlap check of the captured page to the phone checks (network pages only)."""
     shown = urlsplit(page.url.split("#", 1)[0])
-    if shown.scheme not in _NETWORK_SCHEMES or not isinstance(overlaps, list):
+    if shown.scheme not in _NETWORK_SCHEMES or not (unmeasured or isinstance(overlaps, list)):
         return
     label = shown.path + (f"?{shown.query}" if shown.query else "")
-    found = overlap_check(overlaps)
+    found = overlap_check([] if unmeasured else overlaps)
+    if unmeasured:
+        found.findings.append(
+            Finding(None, None, "the page could not be unpinned or measured for overlap")
+        )
     for checked in reversed(phone.pages):  # the last measured page is the one captured
         if checked.url == label:
             checked.results.append(found)

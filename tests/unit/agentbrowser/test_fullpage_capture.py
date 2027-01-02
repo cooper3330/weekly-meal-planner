@@ -22,8 +22,9 @@ class ScriptPage(FakePage):
 
     url = "http://127.0.0.1:9/p"
 
-    def __init__(self) -> None:
+    def __init__(self, raises: str | None = None) -> None:
         super().__init__([100], "Hello")
+        self.raises = raises
         self.events: list[str] = []
         self.overlaps: list[dict[str, Any]] = []
         self.fail_full = False
@@ -32,6 +33,8 @@ class ScriptPage(FakePage):
         names = {checks.UNPIN_JS: "unpin", checks.REPIN_JS: "repin", checks.OVERLAP_JS: "overlap"}
         if script in names:
             self.events.append(names[script])
+            if names[script] == self.raises:
+                raise PlaywrightError("script failed")
             return self.overlaps if script == checks.OVERLAP_JS else None
         if script == checks.MEASURE_JS:
             return {
@@ -91,6 +94,20 @@ def test_no_overlap_leaves_the_flow_green(tmp_path: Path) -> None:
     result = _run(tmp_path, ScriptPage())
     assert not any("no_overlap" in f for f in result.failures)  # the fake has no headers to see
     assert [r.ok for p in result.pages for r in p.results if r.check == "no_overlap"] == [True]
+
+
+def test_a_failed_unpin_is_never_a_passing_overlap_check(tmp_path: Path) -> None:
+    result = _run(tmp_path, ScriptPage(raises="unpin"))
+    assert not result.ok
+    assert any("no_overlap failed" in f and "could not be unpinned" in f for f in result.failures)
+
+
+def test_a_failed_overlap_measurement_is_never_a_passing_check(tmp_path: Path) -> None:
+    page = ScriptPage(raises="overlap")
+    result = _run(tmp_path, page)
+    assert not result.ok
+    assert any("no_overlap failed" in f for f in result.failures)
+    assert page.events[-1] == "repin"
 
 
 def test_overlap_check_reports_a_fixed_element_over_text() -> None:
