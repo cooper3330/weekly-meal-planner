@@ -103,6 +103,22 @@ def test_coverage_lists_every_flow_once_per_criterion(tmp_path: Path) -> None:
     ]
 
 
+LETTERED = [{"issue": 11, "criteria": ["AC-10", "AC-1b", "AC-2", "AC-1a", "AC-1"]}]
+LETTERED_ORDER = ["AC-1", "AC-1a", "AC-1b", "AC-2", "AC-10"]
+
+
+def test_coverage_orders_lettered_criteria_after_their_number(tmp_path: Path) -> None:
+    flows = {"week": flow.load(_write(tmp_path, "week", proves=LETTERED), strict=True)}
+    assert [e["criterion"] for e in flow.coverage(flows)] == LETTERED_ORDER
+
+
+def test_the_summary_fallback_orders_lettered_criteria_too() -> None:
+    from agentbrowser.evidence import _coverage
+
+    result = FlowResult(name="week", proves=list(LETTERED))
+    assert [e["criterion"] for e in _coverage([result])] == LETTERED_ORDER
+
+
 def test_e2e_prints_coverage_before_running_and_writes_it_to_the_summary(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:

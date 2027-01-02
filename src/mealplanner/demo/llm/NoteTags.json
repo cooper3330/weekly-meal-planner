@@ -1,0 +1,6 @@
+{
+  "tags": [
+    {"direction": "likes", "kind": "cuisine", "subject": "teriyaki"},
+    {"direction": "likes", "kind": "ingredient", "subject": "chicken"}
+  ]
+}

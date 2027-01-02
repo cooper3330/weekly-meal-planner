@@ -180,8 +180,10 @@ def load(path: Path, strict: bool = False) -> Flow:
     return flow
 
 
-def _num(criterion: str) -> int:
-    return int(criterion.rsplit("-", 1)[-1])
+def _num(criterion: str) -> tuple[int, str]:
+    """Sort key for ``AC-<digits>[<letter>]``: by number, then by letter (AC-1, AC-1a, AC-2)."""
+    match = re.fullmatch(r"AC-([0-9]+)([a-z]?)", criterion)
+    return (int(match[1]), match[2]) if match else (0, criterion)
 
 
 def coverage(flows: dict[str, Flow]) -> list[dict[str, Any]]:

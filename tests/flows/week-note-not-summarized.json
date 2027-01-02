@@ -1,0 +1,19 @@
+{
+  "proves": [{"issue": 11, "criteria": ["AC-1b"]}],
+  "mode": "demo",
+  "scenario": "rated_week",
+  "viewport": "360x640",
+  "steps": [
+    {"goto": "/"},
+    {"click": {"text": "Your weeks"}},
+    {"click": {"text": "Week of Mon 29 Dec"}},
+    {"expect": {"role": "textbox", "name": "Note (optional)"}},
+    {"expect_text": "This note was not summarized"},
+    {"click": {"role": "button", "name": "Save note Lentil soup"}},
+    {"expect_text": "This note was not summarized"},
+    {"expect": {"role": "button", "name": "Summarize again Lentil soup"}, "shows": "AC-1b"},
+    {"click": {"role": "button", "name": "Summarize again Lentil soup"}},
+    {"expect_no_text": "This note was not summarized"},
+    {"expect_text": "Key points from your note"}
+  ]
+}

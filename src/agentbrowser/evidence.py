@@ -1,6 +1,7 @@
 """The evidence bundle's summary files (ADR 0028). Plain Python: no browser import."""
 
 import json
+import re
 import time
 from collections.abc import Callable
 from dataclasses import dataclass, field
@@ -188,8 +189,10 @@ def _coverage(results: list[FlowResult]) -> list[dict[str, object]]:
     return [{"issue": i, "criterion": c, "flows": sorted(found[(i, c)])} for i, c in keys]
 
 
-def _num(criterion: str) -> int:
-    return int(criterion.rsplit("-", 1)[-1])
+def _num(criterion: str) -> tuple[int, str]:
+    """Sort key for ``AC-<digits>[<letter>]``: by number, then by letter (AC-1, AC-1a, AC-2)."""
+    match = re.fullmatch(r"AC-([0-9]+)([a-z]?)", criterion)
+    return (int(match[1]), match[2]) if match else (0, criterion)
 
 
 def _detail(result: FlowResult, failures: list[str]) -> list[str]:

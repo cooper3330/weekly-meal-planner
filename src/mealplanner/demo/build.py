@@ -15,6 +15,8 @@ from mealplanner.db import apply_migrations, connect
 from mealplanner.demo import DEMO_OWNER, FIXED_NOW, DemoError
 from mealplanner.demo.client import DemoLLMClient
 from mealplanner.demo.photos import DemoPhotoSource
+from mealplanner.learning.feedback import save_feedback
+from mealplanner.llm.errors import LLMUnavailableError
 from mealplanner.nutrition.catalog import Catalog, load_catalog
 from mealplanner.photos.fetch import attach_photos
 from mealplanner.planning.generate import generate_slate
@@ -134,6 +136,47 @@ def _seed_recipes(
         save_recipe(conn, DEMO_USER_ID, meal.option_id, stored, now=FIXED_NOW)
 
 
+class _NoteClient:
+    """Answers a note summary with the scenario's tags, or is unreachable when it has none."""
+
+    def __init__(self, tags: list[dict[str, Any]] | None) -> None:
+        self._tags = tags
+
+    def generate(
+        self, *, system: str, messages: list[Any], output: type[Any], max_tokens: int
+    ) -> Any:
+        if self._tags is None:
+            raise LLMUnavailableError("Demo: this note is seeded as not summarized")
+        return output.model_validate({"tags": self._tags})
+
+
+def _seed_feedback(
+    conn: sqlite3.Connection, catalog: Catalog, feedback: list[dict[str, Any]]
+) -> None:
+    """Rate meals of confirmed weeks through ``save_feedback``, as the week page does.
+
+    Each entry names a week, a planned meal, a rating and a note. Its ``tags`` are the canned
+    summary; ``null`` makes the model unreachable, so the note is stored as not summarized.
+    """
+    for entry in feedback:
+        monday = date.fromisoformat(entry["week_start"])
+        plan = get_confirmed_plan(conn, catalog, DEMO_USER_ID, monday)
+        meals = {m.draft.name: m for m in plan.meals} if plan else {}
+        meal = meals.get(entry["meal"])
+        if meal is None or meal.option_id is None:
+            raise DemoError(f"Scenario rates {entry['meal']!r}, which is not a planned meal")
+        save_feedback(
+            conn,
+            _NoteClient(entry["tags"]),
+            DEMO_USER_ID,
+            monday,
+            meal.option_id,
+            entry["rating"],
+            entry.get("note"),
+            now=FIXED_NOW,
+        )
+
+
 def seed_scenario(db_path: Path, name: str) -> None:
     """Seed ``name`` through the feature packages' own functions. Safe to run twice."""
     scenario = load_scenario(name)
@@ -159,6 +202,9 @@ def seed_scenario(db_path: Path, name: str) -> None:
         recipes = scenario.get("recipes")
         if recipes:
             _seed_recipes(conn, catalog, parsed, recipes)
+        feedback = scenario.get("feedback")
+        if feedback:
+            _seed_feedback(conn, catalog, feedback)
     finally:
         conn.close()
 

@@ -329,7 +329,13 @@
     },
     {
       "name": "week",
-      "routes": ["GET /weeks/{week_start}", "POST /weeks/{week_start}/meals/{option_id}/feedback"],
+      "routes": [
+        "GET /weeks/{week_start}",
+        "POST /weeks/{week_start}/meals/{option_id}/feedback",
+        "POST /weeks/{week_start}/meals/{option_id}/summarize",
+        "POST /feedback/tags/{tag_id}",
+        "POST /feedback/tags/{tag_id}/delete"
+      ],
       "scenario": "past_week",
       "reach": [
         {"goto": "/"},
@@ -341,24 +347,33 @@
         {"role": "button", "name": "Like Teriyaki chicken bowl"}
       ],
       "actions": [
-        {"control": {"role": "button", "name": "Like Teriyaki chicken bowl"}, "result": "the meal is rated Like and the page returns to that meal: the button shows a tick and a green ring, the Dislike button is unchosen, and a Note box with Save note appears; tapping the chosen button again clears the rating, the note and its box"},
+        {"control": {"role": "button", "name": "Like Teriyaki chicken bowl"}, "result": "the meal is rated Like and the page returns to that meal: the button is lime with a tick and a green ring inside it, the Dislike button is unchosen, and a Note box with Save note appears; tapping the chosen button again clears the rating, the note and its box"},
         {"control": {"role": "button", "name": "Dislike Teriyaki chicken bowl"}, "result": "the meal is rated Dislike (or the rating is cleared when Dislike is the chosen one) and the page returns to that meal; a saved note is kept when switching"},
         {"control": {"role": "button", "name": "Save note Teriyaki chicken bowl"}, "result": "the note is saved with the current rating (after a rating, as in the week-rate-meal flow), or the page is shown again with the problem beside that meal and nothing saved"},
+        {"control": {"role": "button", "name": "Summarize again Lentil soup"}, "result": "the saved note is summarized again and the page returns to that meal: the key points show, or the not-summarized message stays when the model is still down (rated_week scenario)"},
+        {"control": {"role": "link", "name": "Edit chicken"}, "result": "the same page with ?edit=<id>: that key point becomes a form with Like or dislike, Type and What you like or dislike, a filled Save key point button and a Cancel link (rated_week scenario)"},
+        {"control": {"role": "button", "name": "Save key point chicken"}, "result": "the key point is saved as edited and the page returns to that meal, or the form stays open with the problem beside it and nothing saved (rated_week scenario)"},
+        {"control": {"role": "button", "name": "Remove teriyaki"}, "result": "that key point is removed and the page returns to that meal (rated_week scenario)"},
         {"control": {"role": "link", "name": "All weeks"}, "result": "the list of confirmed weeks"},
         {"control": {"role": "link", "name": "This week"}, "result": "the home page (tab bar)"},
         {"control": {"role": "link", "name": "Groceries"}, "result": "the grocery page (tab bar)"},
         {"control": {"role": "link", "name": "Recipes"}, "result": "the recipes page (tab bar)"},
         {"control": {"role": "link", "name": "Profile"}, "result": "the profile page (tab bar)"}
       ],
-      "implements": [{"issue": 11, "criteria": ["AC-1"]}],
-      "flows": ["week-rate-meal"],
+      "implements": [{"issue": 11, "criteria": ["AC-1", "AC-1a", "AC-1b"]}],
+      "flows": ["week-rate-meal", "week-note-tags", "week-note-not-summarized", "week-edit-tag"],
       "sources": [
         "src/mealplanner/web/templates/week.html",
         "src/mealplanner/web/templates/_feedback_form.html",
+        "src/mealplanner/web/templates/_note_tags.html",
         "src/mealplanner/web/templates/_icons.html",
         "src/mealplanner/web/weeks.py",
         "src/mealplanner/learning/feedback.py",
-        "src/mealplanner/learning/models.py"
+        "src/mealplanner/learning/models.py",
+        "src/mealplanner/learning/schema.py",
+        "src/mealplanner/learning/prompt.py",
+        "src/mealplanner/learning/summarize.py",
+        "src/mealplanner/learning/tags.py"
       ],
       "phone_notes": ""
     }

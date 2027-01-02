@@ -7,6 +7,25 @@ from mealplanner.planning.models import MealOption, MealType
 
 
 @dataclass(frozen=True)
+class StoredTag:
+    """One key point of a note, as stored."""
+
+    id: int
+    direction: str  # "likes" or "dislikes"
+    kind: str  # "ingredient", "cuisine", "dish" or "style"
+    subject: str
+    edited: bool
+
+
+@dataclass(frozen=True)
+class TagLocation:
+    """Where a key point lives: its meal's week and the meal."""
+
+    week_start: date
+    option_id: int
+
+
+@dataclass(frozen=True)
 class Feedback:
     """One stored rating. A row exists only while the meal is rated."""
 
@@ -16,6 +35,7 @@ class Feedback:
     note_status: str  # "no_note", "summarized" or "not_summarized"
     rated_at: str
     updated_at: str
+    tags: tuple[StoredTag, ...] = ()
 
 
 @dataclass(frozen=True)
