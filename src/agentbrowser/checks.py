@@ -17,6 +17,7 @@ CHECK_NAMES = (
     "tap_targets",
     "loopback_only",
     "security_headers",
+    "no_overlap",
 )
 
 # Runs in the page. Visible means a box with size, not display:none or visibility:hidden.
@@ -74,6 +75,73 @@ MEASURE_JS = """() => {
     body_font_px: parseFloat(getComputedStyle(document.body).fontSize),
     small_targets: small,
   };
+}"""
+
+
+# Full-page capture (#309): Playwright draws a fixed element once, at the first viewport's bottom,
+# over the stitched image. The driver unpins fixed and sticky elements for the capture only.
+UNPIN_JS = """() => {
+  const saved = [];
+  for (const e of document.querySelectorAll('*')) {
+    const pos = getComputedStyle(e).position;
+    if (pos !== 'fixed' && pos !== 'sticky') continue;
+    saved.push([e, e.style.getPropertyValue('position'), e.style.getPropertyPriority('position')]);
+    e.style.setProperty('position', 'static', 'important');
+  }
+  window.__unpinned = saved;
+  return saved.length;
+}"""
+
+REPIN_JS = """() => {
+  for (const [e, value, priority] of window.__unpinned || []) {
+    if (value) e.style.setProperty('position', value, priority);
+    else e.style.removeProperty('position');
+  }
+  window.__unpinned = [];
+}"""
+
+# Runs in the page as it will be captured. Lists each fixed or sticky element that covers the
+# box of some visible text that is not its own.
+OVERLAP_JS = """() => {
+  const pinned = (e) => ['fixed', 'sticky'].includes(getComputedStyle(e).position);
+  const path = (e) => {
+    const parts = [];
+    for (let n = e; n && n.nodeType === 1 && n !== document.documentElement && parts.length < 4;
+         n = n.parentElement) {
+      let p = n.tagName.toLowerCase();
+      if (n.id) p += '#' + n.id;
+      else if (n.classList.length) p += '.' + [...n.classList].join('.');
+      parts.unshift(p);
+    }
+    return parts.join(' > ');
+  };
+  const shown = (e) => {
+    const r = e.getBoundingClientRect();
+    const s = getComputedStyle(e);
+    return r.width > 0 && r.height > 0 && s.visibility !== 'hidden' && s.display !== 'none';
+  };
+  const fixed = [...document.querySelectorAll('*')].filter((e) => pinned(e) && shown(e));
+  const found = [];
+  if (!fixed.length || !document.body) return found;
+  const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  for (let t = walker.nextNode(); t; t = walker.nextNode()) {
+    if (!(t.textContent || '').trim()) continue;
+    const host = t.parentElement;
+    if (!host || !shown(host) || fixed.some((f) => f.contains(host))) continue;
+    const range = document.createRange();
+    range.selectNodeContents(t);
+    const boxes = [...range.getClientRects()].filter((b) => b.width > 1 && b.height > 1);
+    for (const f of fixed) {
+      const r = f.getBoundingClientRect();
+      const hit = boxes.some((b) => Math.min(b.right, r.right) - Math.max(b.left, r.left) > 1
+        && Math.min(b.bottom, r.bottom) - Math.max(b.top, r.top) > 1);
+      if (hit) {
+        found.push({element: path(f), text: (t.textContent || '').trim().slice(0, 40),
+                    width: Math.round(r.width), height: Math.round(r.height)});
+      }
+    }
+  }
+  return found;
 }"""
 
 
@@ -160,6 +228,16 @@ def evaluate(
             if not document_headers.get(name.lower()):
                 headers.findings.append(Finding(name, None, "header is missing from the response"))
     return PageChecks(url, screenshot, [scroll, font, tap, local, headers])
+
+
+def overlap_check(overlaps: list[dict[str, Any]]) -> CheckResult:
+    """Judge the overlap measurement: one finding per fixed element and text it covers."""
+    result = CheckResult("no_overlap")
+    for item in overlaps:
+        result.findings.append(
+            Finding(item["element"], _dims(item), f'covers the text "{item["text"]}"')
+        )
+    return result
 
 
 def page_checks_json(pages: list[PageChecks]) -> list[dict[str, Any]]:
