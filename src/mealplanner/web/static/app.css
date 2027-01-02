@@ -625,7 +625,7 @@ details[open] > summary .icon {
 
 /* "Per serving" over a card's strip: a small muted label, centred like the strip (#315). */
 .per-serving {
-  margin: 0;
+  margin: var(--space-2) 0 0;
   font-size: var(--fs-small);
   color: var(--muted);
   text-align: center;
@@ -1360,4 +1360,8 @@ button.show-recipe {
   align-items: center;
   min-height: 44px;
   padding-inline: 0;
+}
+
+.option .per-serving + .strip {
+  margin-top: var(--space-1);
 }
