@@ -10,7 +10,7 @@
     <span class="row-count">{{ r.kind }}</span>
     <span class="row-count">{{ count }}</span>
   </p>
-  {% if r.pinned %}<p class="hint">Pinned by you. Your feedback so far: {{ count or "none" }}.</p>{% endif %}
+  {% if r.pinned %}<p class="hint">Pinned by you. So far: {{ count or "none" }}.</p>{% endif %}
   {% if r.status == "conflicts" %}<p class="hint">Not used: you excluded {{ r.excluded }}</p>
   {% elif r.status == "mixed" %}<p class="hint">Mixed, so the planner ignores it</p>{% endif %}
   <ul class="evidence hint">

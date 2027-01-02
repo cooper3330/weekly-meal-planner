@@ -8,7 +8,7 @@
     {"click": {"role": "link", "name": "Profile"}},
     {"click": {"role": "link", "name": "What the planner learned"}},
     {"click": {"role": "button", "name": "Change to dislikes teriyaki"}},
-    {"expect_text": "Pinned by you. Your feedback so far: 1 like.", "shows": "AC-3"},
+    {"expect_text": "Pinned by you. So far: 1 like.", "shows": "AC-3"},
     {"expect": {"role": "button", "name": "Change to likes teriyaki"}},
     {"expect_text": "dislikes cuisine: teriyaki"},
     {"click": {"role": "button", "name": "Remove Teriyaki chicken bowl"}},

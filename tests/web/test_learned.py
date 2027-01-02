@@ -114,6 +114,11 @@ def test_every_section_has_the_same_heading_to_card_gap() -> None:
     )
 
 
+def test_every_statement_in_a_card_has_the_same_gap_above_it() -> None:
+    css = learned_css()
+    assert re.search(r"\.learned \.evidence\s*\{[^}]*margin: var\(--space-2\) 0 0;", css)
+
+
 def test_the_buttons_are_3fr_2fr_and_a_lone_remove_keeps_the_second_column() -> None:
     css = learned_css()
     assert re.search(r"\.learned-actions\s*\{[^}]*grid-template-columns: 3fr 2fr;", css)
@@ -213,7 +218,7 @@ def test_pin_and_remove_redirect_and_the_page_shows_the_change(
     body = client.get("/profile/learned").text
     chicken = text_of(card_for(body, "chicken"))
     assert "Dislikes ingredient 1 like" in chicken
-    assert "Pinned by you. Your feedback so far: 1 like." in chicken
+    assert "Pinned by you. So far: 1 like." in chicken
     assert "Change to likes chicken" in chicken
     assert "dislikes ingredient: chicken" in sent_lines(body)
     gone = client.post("/profile/learned/ingredient/chicken/delete", follow_redirects=False)
