@@ -427,9 +427,11 @@ echo "workflows: review.yml"
 assert_eq "$(trigger_branches "$FIX/unpinned.yml" pull_request)" "" "a fixture without the branches filter is visible as a violation"
 if [ -f "$RV" ]; then ok "review.yml exists"; else bad "review.yml exists"; finish; exit; fi
 assert_grep "$RV" '^name:[[:space:]]*Review[[:space:]]*$' "is named Review (the daily cap counts that name)"
-assert_grep "$RV" '^  pull_request:' "uses pull_request"
-assert_no_grep "$RV" 'pull_request_target' "never uses pull_request_target"
-assert_eq "$(trigger_branches "$RV" pull_request)" "[main]" "pull_request restricted to main"
+# #166: the workflow file must come from the base branch, so a PR cannot rewrite its own review job. The PR's
+# code is only ever read (see the checks below); under pull_request the PR's own copy of this file would run.
+assert_grep "$RV" '^  pull_request_target:' "uses pull_request_target (the workflow file comes from the base branch)"
+assert_no_grep "$RV" '^  pull_request:' "does not also use pull_request (a PR could rewrite that copy of the workflow)"
+assert_eq "$(trigger_branches "$RV" pull_request_target)" "[main]" "pull_request_target restricted to main"
 assert_grep "$RV" 'types:[[:space:]]*\[opened, synchronize, ready_for_review, reopened\]' "opened, synchronize, ready_for_review, reopened"
 rv_if=$(awk '/^    if:/ { on = 1 } on && /^    [a-z-]+:/ && !/^    if:/ { exit } on { print }' "$RV")
 if grep -q 'github\.event\.pull_request\.head\.repo\.full_name == github\.repository' <<<"$rv_if"; then ok "job runs only for PRs from this repository"; else bad "job runs only for PRs from this repository"; fi
@@ -512,7 +514,7 @@ if [ -n "$rv_mg" ]; then ok "there is a separate merge-gate job"; else bad "ther
 if grep -Eq '^    needs:[[:space:]]*review[[:space:]]*$' <<<"$rv_mg"; then ok "merge-gate needs the review job"; else bad "merge-gate needs the review job"; fi
 if grep -q "vars\.AGENTS_PAUSED != 'true'" <<<"$rv_mg" && grep -q 'head\.repo\.full_name == github\.repository' <<<"$rv_mg"; then ok "merge-gate keeps the AGENTS_PAUSED and same-repository conditions"; else bad "merge-gate keeps the AGENTS_PAUSED and same-repository conditions"; fi
 if [ "$(grep -c 'actions/checkout@' <<<"$rv_mg")" = 1 ] && grep -Eq 'ref:[[:space:]]*\$\{\{[[:space:]]*github\.event\.pull_request\.base\.ref' <<<"$rv_mg" && ! grep -q 'head\.sha\|head\.ref' <<<"$rv_mg"; then ok "merge-gate checks out only the base ref"; else bad "merge-gate checks out only the base ref"; fi
-if [ "$(grep -E '^[[:space:]]*run:' <<<"$rv_mg" | grep -vc 'trusted/scripts/')" = 0 ]; then ok "merge-gate runs no script from the PR checkout"; else bad "merge-gate runs no script from the PR checkout"; fi
+if [ "$(grep -E '^[[:space:]]*run:.*scripts/' <<<"$rv_mg" | grep -vc 'trusted/scripts/')" = 0 ]; then ok "merge-gate runs no script from the PR checkout"; else bad "merge-gate runs no script from the PR checkout"; fi
 if grep -q 'create-github-app-token\|steps\.app' <<<"$rv_rj"; then bad "the review job never sees the App token"; else ok "the review job never sees the App token"; fi
 assert_grep "$RV" 'CLAUDE_CODE_OAUTH_TOKEN:[[:space:]]*\$\{\{[[:space:]]*secrets\.CLAUDE_CODE_OAUTH_TOKEN' "CLAUDE_CODE_OAUTH_TOKEN comes from secrets"
 assert_no_grep "$RV" 'ANTHROPIC_' "sets no ANTHROPIC_* variable"
@@ -523,6 +525,48 @@ g=$(grep -n 'scripts/agent-guard.sh preflight' "$RV" | head -1 | cut -d: -f1)
 c=$(grep -n 'scripts/review.sh' "$RV" | head -1 | cut -d: -f1)
 if [ -n "$w" ] && [ -n "$g" ] && [ -n "$c" ] && [ "$w" -lt "$g" ] && [ "$g" -lt "$c" ]; then ok "wait for check, then preflight, then review.sh"; else bad "wait for check, then preflight, then review.sh"; fi
 assert_grep "$RV" '78' "handles preflight exit code 78"
+
+# --- review.yml runs no PR code next to the tokens (#166) -------------------------------------------
+echo "workflows: review.yml never runs the PR's code or uses it as configuration (#166)"
+rv_ci=$(awk '/^  ci-output:/ { on = 1; print; next } on && /^  [a-z-]+:/ { exit } on { print }' "$RV")
+rv_rj=$(awk '/^  review:/ { on = 1; print; next } on && /^  [a-z-]+:/ { exit } on { print }' "$RV")
+rv_mg=$(awk '/^  merge-gate:/ { on = 1; print; next } on && /^  [a-z-]+:/ { exit } on { print }' "$RV")
+# Secrets reach every job of a pull_request_target run, so each job is limited to this repository's own PRs,
+# in its `if:` and again as its first step, which fails the run if someone later loosens the `if:`.
+for jobname in review merge-gate ci-output; do
+  jb=$(awk -v j="  $jobname:" '$0 == j { on = 1; print; next } on && /^  [a-z-]+:/ { exit } on { print }' "$RV")
+  jif=$(awk '/^    if:/ { on = 1 } on && /^    [a-z-]+:/ && !/^    if:/ { exit } on { print }' <<<"$jb")
+  if grep -q 'github\.event\.pull_request\.head\.repo\.full_name == github\.repository' <<<"$jif"; then ok "review.yml: job $jobname runs only for PRs from this repository"; else bad "review.yml: job $jobname runs only for PRs from this repository"; fi
+  first=$(awk '/^    steps:/ { s = 1; next } s && /^      - / { n++ } s && n == 1 { print } s && n == 2 { exit }' <<<"$jb")
+  if grep -q 'HEAD_REPO:[[:space:]]*\${{[[:space:]]*github\.event\.pull_request\.head\.repo\.full_name' <<<"$first" && grep -q 'exit 1' <<<"$first"; then ok "review.yml: job $jobname fails its first step for a PR from another repository"; else bad "review.yml: job $jobname fails its first step for a PR from another repository"; fi
+done
+# The review job holds the login token and a write token, so its code and configuration come from the base branch.
+if [ "$(grep -c 'uses: actions/checkout@' <<<"$rv_rj")" = 2 ]; then ok "review.yml: the review job has two checkouts (base branch and PR)"; else bad "review.yml: the review job has two checkouts (base branch and PR)"; fi
+step_of() { awk -v n="- name: $1" 'index($0, n) { on = 1; print; next } on && /^      - / { exit } on { print }'; }
+rv_co_trusted=$(step_of "Check out the base branch (trusted)" <<<"$rv_rj")
+if grep -Eq 'ref:[[:space:]]*\${{[[:space:]]*github\.event\.pull_request\.base\.ref' <<<"$rv_co_trusted" && grep -Eq 'path:[[:space:]]*trusted' <<<"$rv_co_trusted"; then ok "review.yml: the review job's trusted checkout is the base ref"; else bad "review.yml: the review job's trusted checkout is the base ref"; fi
+rv_co_pr=$(step_of "Check out the pull request (data only)" <<<"$rv_rj")
+if grep -Eq 'ref:[[:space:]]*\${{[[:space:]]*github\.event\.pull_request\.head\.sha' <<<"$rv_co_pr" && grep -Eq 'path:[[:space:]]*pr[[:space:]]*$' <<<"$rv_co_pr" && grep -q 'persist-credentials:[[:space:]]*false' <<<"$rv_co_pr"; then ok "review.yml: the PR is checked out at its head SHA into pr/ without saved credentials"; else bad "review.yml: the PR is checked out at its head SHA into pr/ without saved credentials"; fi
+if grep -q 'persist-credentials:[[:space:]]*false' <<<"$rv_co_trusted"; then ok "review.yml: the trusted checkout keeps no credentials"; else bad "review.yml: the trusted checkout keeps no credentials"; fi
+if grep -Eq '(^|[^a-z/])pr/|working-directory:[[:space:]]*pr' <<<"$(grep -v '^[[:space:]]*#' <<<"$rv_rj" | grep -E 'run:|working-directory:|bash |source ')"; then bad "review.yml: no review-job step runs or sources anything under pr/"; else ok "review.yml: no review-job step runs or sources anything under pr/"; fi
+# Every script the review job runs comes from trusted/.
+bare=$(awk '
+  function flush() { if (blk != "" && blk !~ /working-directory:[[:space:]]*trusted/) { n = split(blk, ls, "\n"); for (k = 1; k <= n; k++) if (ls[k] ~ /(^|[[:space:]])scripts\// && ls[k] !~ /trusted\/scripts\//) print ls[k] } blk = "" }
+  /^[[:space:]]*#/ { next }
+  /^      - / { flush() }
+  { blk = blk (blk == "" ? "" : "\n") $0 }
+  END { flush() }' <<<"$rv_rj")
+if [ -z "$bare" ]; then ok "review.yml: the review job runs only scripts from trusted/scripts"; else bad "review.yml: the review job runs a script that is not from trusted/: $bare"; fi
+if grep -q "hashFiles('scripts/" <<<"$rv_rj"; then bad "review.yml: the review job checks trusted/ files, not scripts/ at the root"; else ok "review.yml: the review job checks trusted/ files, not scripts/ at the root"; fi
+rv_rstep=$(awk '/- name: Run the reviewer/ { on = 1; print; next } on && /^      - / { exit } on { print }' "$RV")
+if grep -Eq 'working-directory:[[:space:]]*trusted' <<<"$rv_rstep"; then ok "review.yml: the reviewer starts in trusted/, so Claude loads only base-branch configuration"; else bad "review.yml: the reviewer starts in trusted/, so Claude loads only base-branch configuration"; fi
+if grep -Eq 'PR_TREE:[[:space:]]*\${{[[:space:]]*github\.workspace[[:space:]]*}}/pr[[:space:]]*$' <<<"$rv_rstep"; then ok "review.yml: the reviewer step tells review.sh where the PR's files are"; else bad "review.yml: the reviewer step tells review.sh where the PR's files are"; fi
+for st in "Write the CI output for the reviewer" "Download the e2e evidence for the reviewer"; do
+  sb=$(awk -v n="- name: $st" 'index($0, n) { on = 1; print; next } on && /^      - / { exit } on { print }' <<<"$rv_rj")
+  if grep -Eq 'trusted/\.agent-tmp|working-directory:[[:space:]]*trusted' <<<"$sb"; then ok "review.yml: '$st' writes into trusted/.agent-tmp"; else bad "review.yml: '$st' writes into trusted/.agent-tmp"; fi
+done
+# The App token and the Actions permission stay out of the job that reads PR files.
+if grep -q 'create-github-app-token\|steps\.app\|actions:' <<<"$rv_rj"; then bad "review.yml: the review job has no App token and no actions permission"; else ok "review.yml: the review job has no App token and no actions permission"; fi
 
 # --- revise.yml (event-driven revisions, #39) ---------------------------------------------------
 # job_if FILE JOB: the job-level if: of one job, folded onto one line.
@@ -631,7 +675,7 @@ if grep -Eq 'run: bash scripts/e2e-evidence\.sh "\$HEAD_SHA" e2e-handoff "\$PR_N
 if grep -Eq '^[[:space:]]+run:.*\$\{\{' <<<"$collect_step"; then bad "review.yml: no expression on the collect step's command line"; else ok "review.yml: no expression on the collect step's command line"; fi
 # Both wait steps run scripts/wait-for-check.sh, which looks at the newest `check` run (a re-run is waited
 # for) and gives up early when no run appears (#192). No loop is left inline in the workflow.
-if [ "$(grep -Ec '^[[:space:]]+run: bash scripts/wait-for-check\.sh "\$HEAD_SHA"$' "$RV")" = 3 ]; then ok "review.yml: the three wait steps run scripts/wait-for-check.sh (review: check; ci-output: check and e2e)"; else bad "review.yml: the three wait steps run scripts/wait-for-check.sh (review: check; ci-output: check and e2e)"; fi
+if [ "$(grep -Ec '^[[:space:]]+run: bash (trusted/)?scripts/wait-for-check\.sh "\$HEAD_SHA"$' "$RV")" = 3 ]; then ok "review.yml: the three wait steps run scripts/wait-for-check.sh (review: check; ci-output: check and e2e)"; else bad "review.yml: the three wait steps run scripts/wait-for-check.sh (review: check; ci-output: check and e2e)"; fi
 if grep -Eq 'CHECK_NAME:[[:space:]]+"?e2e"?' <<<"$rv_ci"; then ok "review.yml: ci-output also waits for the e2e check"; else bad "review.yml: ci-output also waits for the e2e check"; fi
 if grep -q 'while \[ "\$waited"' "$RV"; then bad "review.yml: no wait loop is left inline"; else ok "review.yml: no wait loop is left inline"; fi
 assert_grep scripts/wait-for-check.sh 'sort_by\(\.id\) \| if length == 0 then "missing" else last \| \.status end' "wait-for-check.sh reads the newest check run"

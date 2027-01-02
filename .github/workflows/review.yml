@@ -2,8 +2,17 @@ name: Review
 
 # The reviewer agent reviews every agent PR into main (docs/adr/0013, 0014, 0015). It runs with the
 # workflow token, so its review comes from github-actions[bot] and never from the PR's author.
+#
+# pull_request_target, not pull_request (#166, ADR 0015 amendment): GitHub runs THIS file from the base
+# branch, so a PR cannot rewrite its own review job. That event also hands secrets to every run, so:
+#   - every job is limited to PRs from this repository (a fork never gets a job), in its `if:` and again as
+#     its first step, which fails the run if the `if:` is ever loosened;
+#   - the PR's code is never run and never used as configuration. The review job checks out the base
+#     branch into trusted/ (scripts, the reviewer's agent definition and Claude's settings all come from
+#     there, and claude starts there) and the PR into pr/ with no saved credentials, to be read as data.
+# Needs the Actions policy that allows this workflow's events (docs/workflow.md).
 on:
-  pull_request:
+  pull_request_target:
     branches: [main]
     types: [opened, synchronize, ready_for_review, reopened]
 
@@ -37,8 +46,30 @@ jobs:
     outputs:
       skip: ${{ steps.preflight.outputs.skip }}
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Refuse a pull request from another repository
+        env:
+          HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
+          REPO: ${{ github.repository }}
+        run: |
+          if [ "$HEAD_REPO" != "$REPO" ]; then
+            echo "::error::This pull request comes from $HEAD_REPO, not $REPO. Refusing to run with secrets."
+            exit 1
+          fi
+
+      # Scripts, the reviewer's agent definition and Claude's settings come from the base branch.
+      - name: Check out the base branch (trusted)
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ github.event.pull_request.base.ref }}
+          path: trusted
+          persist-credentials: false
+
+      # The PR's files, to be read as data. Nothing under pr/ is run, sourced or used as configuration.
+      - name: Check out the pull request (data only)
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          path: pr
           persist-credentials: false
 
       - name: Install the claude CLI
@@ -49,12 +80,12 @@ jobs:
         # If the backstop ever fires, preflight and the reviewer must still run (they see the check
         # as pending), so a timed-out wait never means "no review".
         continue-on-error: true
-        if: hashFiles('scripts/wait-for-check.sh') != ''
+        if: hashFiles('trusted/scripts/wait-for-check.sh') != ''
         env:
           GH_TOKEN: ${{ github.token }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
           WAIT_SECONDS: "720"   # at most 12 minutes, by wall-clock time (scripts/wait-for-check.sh)
-        run: bash scripts/wait-for-check.sh "$HEAD_SHA"
+        run: bash trusted/scripts/wait-for-check.sh "$HEAD_SHA"
 
       - name: Preflight
         id: preflight
@@ -62,6 +93,7 @@ jobs:
           CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           GH_TOKEN: ${{ github.token }}
           AGENT_DAILY_RUNS: ${{ vars.AGENT_DAILY_RUNS }}   # unset means the guard's default (12)
+        working-directory: trusted
         run: |
           rc=0
           scripts/agent-guard.sh preflight || rc=$?
@@ -83,6 +115,7 @@ jobs:
           AGENT_DAILY_RUNS: ${{ vars.AGENT_DAILY_RUNS }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        working-directory: trusted
         run: scripts/agent-guard.sh skip-comment --number "$PR_NUMBER" --sha "$HEAD_SHA"
 
       # The trusted ci-output job's text, written as data; review.sh gives the reviewer the file.
@@ -91,6 +124,7 @@ jobs:
         if: steps.preflight.outputs.skip != 'true'
         env:
           CI_OUTPUT: ${{ needs.ci-output.outputs.text }}
+        working-directory: trusted
         run: |
           mkdir -p .agent-tmp
           if [ -n "$CI_OUTPUT" ]; then printf '%s\n' "$CI_OUTPUT" > .agent-tmp/ci-failure.md; fi
@@ -103,7 +137,7 @@ jobs:
         continue-on-error: true
         with:
           name: e2e-handoff
-          path: .agent-tmp
+          path: trusted/.agent-tmp
 
       - name: Run the reviewer
         if: steps.preflight.outputs.skip != 'true'
@@ -115,12 +149,15 @@ jobs:
           REVIEWER_MODEL: ${{ vars.REVIEWER_MODEL }}
           REVIEWER_MAX_TURNS: ${{ vars.REVIEWER_MAX_TURNS }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
+          PR_TREE: ${{ github.workspace }}/pr
+        # claude starts in trusted/ (the base branch), so it loads only base-branch configuration.
+        working-directory: trusted
         run: |
           mkdir -p .agent-tmp
           scripts/review.sh "$PR_NUMBER"
 
   # The merge gate is a script, not the model. It is a separate job on a fresh runner, so no step of
-  # the review job (which runs the PR's own scripts) can alter its environment or PATH. It checks
+  # the review job (which reads the PR's files, #166) can alter its environment or PATH. It checks
   # out only the base branch: the PR's code never runs with the App token. The App token (not
   # github.token) is used so the merge's push to main triggers CI on main (ADR 0014). The same
   # script dispatches revise.yml when the reviewer requests changes (within REVISION_BUDGET rounds).
@@ -134,11 +171,21 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     # actions: write lets this job dispatch revise.yml (gh workflow run) when the reviewer requests
-    # changes. It is on this job only: the review job above runs the PR's own scripts and must not have it.
+    # changes. It is on this job only: the review job above reads the PR's files and must not have it.
     permissions:
       contents: read
       actions: write
     steps:
+      - name: Refuse a pull request from another repository
+        env:
+          HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
+          REPO: ${{ github.repository }}
+        run: |
+          if [ "$HEAD_REPO" != "$REPO" ]; then
+            echo "::error::This pull request comes from $HEAD_REPO, not $REPO. Refusing to run with secrets."
+            exit 1
+          fi
+
       - name: Check out the base branch for the merge gate
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -165,7 +212,7 @@ jobs:
 
   # The failing CI output for the reviewer (#192). The reviewer never runs the tests itself, so it
   # needs what CI printed. This job runs on base-branch code only (no PR code runs here) and is the
-  # only job with `actions: read`, which the review job (it runs the PR's own scripts, #166) must not
+  # only job with `actions: read`, which the review job (#166) must not
   # have. It waits for the `check` job, then scripts/ci-failure.sh quotes the end of the failed log.
   # It also waits for the `e2e` job and runs scripts/e2e-evidence.sh (#107), which keeps only a quoted
   # summary and plain-named screenshots from CI's e2e artifact. That goes to the review job as a
@@ -191,6 +238,16 @@ jobs:
     outputs:
       text: ${{ steps.fetch.outputs.text }}
     steps:
+      - name: Refuse a pull request from another repository
+        env:
+          HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
+          REPO: ${{ github.repository }}
+        run: |
+          if [ "$HEAD_REPO" != "$REPO" ]; then
+            echo "::error::This pull request comes from $HEAD_REPO, not $REPO. Refusing to run with secrets."
+            exit 1
+          fi
+
       - name: Check out the base branch
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         continue-on-error: true

@@ -201,4 +201,28 @@ assert_eq "$(grep -cF -- "$sentence" <<<"$p")" "1" "the prompt carries the defau
 assert_eq "$(grep -cF -- "$sentence" scripts/review.sh)" "1" "and review.sh holds it in one place, so the owner's flip is one line"
 unset AGENT_TMP_DIR
 
+echo "review.sh: reads the PR from a separate tree and cannot read secrets from the runner (#166)"
+PRT="$T/work/pr"; mkdir -p "$PRT"
+PR_TREE="$PRT" bash scripts/review.sh 77 >/dev/null 2>&1
+allow=$(sed -n '/^--allowedTools$/,$p' "$args" | tail -n +2)
+deny=$(sed -n '/^--disallowedTools$/,/^--[a-zA-Z-]*$/p' "$args" | grep -v '^--')
+p=$(prompt_text)
+if grep -qF "Read(/$PRT/**)" <<<"$allow"; then ok "PR_TREE: the reviewer may Read the PR tree (an absolute-path rule with //)"; else bad "PR_TREE: the reviewer may Read the PR tree (an absolute-path rule with //)"; fi
+if grep -qF "$PRT" <<<"$p"; then ok "PR_TREE: the prompt says where the PR's files are"; else bad "PR_TREE: the prompt says where the PR's files are"; fi
+if grep -qF -- '--add-dir' "$args"; then bad "PR_TREE: no --add-dir (it could load the PR's own skills)"; else ok "PR_TREE: no --add-dir (it could load the PR's own skills)"; fi
+for path in /proc /sys /run /etc /root /home/runner/work/_temp /home/runner/.claude /home/runner/.config /home/runner/.ssh /home/runner/runners; do
+  if grep -qF "Read(/$path/**)" <<<"$deny"; then ok "denies Read of $path"; else bad "denies Read of $path"; fi
+done
+if grep -qF 'Read(//home/runner/.git-credentials)' <<<"$deny"; then ok "denies Read of .git-credentials"; else bad "denies Read of .git-credentials"; fi
+rules_bad=$(grep -F 'Read(' <<<"$deny" | grep -F "$PRT" || true)
+if [ -z "$rules_bad" ]; then ok "no deny rule covers the PR tree"; else bad "no deny rule covers the PR tree"; fi
+# The denials also apply when the script is run by hand (no PR_TREE), and nothing PR-specific is added then.
+bash scripts/review.sh 77 >/dev/null 2>&1
+deny=$(sed -n '/^--disallowedTools$/,/^--[a-zA-Z-]*$/p' "$args" | grep -v '^--')
+if grep -qF 'Read(//proc/**)' <<<"$deny"; then ok "without PR_TREE the denials still apply"; else bad "without PR_TREE the denials still apply"; fi
+allow=$(sed -n '/^--allowedTools$/,$p' "$args" | tail -n +2)
+if grep -qF 'Read(//' <<<"$allow"; then bad "without PR_TREE no extra Read rule is allowed"; else ok "without PR_TREE no extra Read rule is allowed"; fi
+echo "the reviewer definition knows where the PR's files are"
+assert_grep .claude/agents/reviewer.md 'PR tree|pr/' "reviewer.md names the separate PR tree"
+
 finish
