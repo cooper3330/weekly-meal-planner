@@ -1,0 +1,14 @@
+{
+  "proves": [{"issue": 11, "criteria": ["AC-2"]}],
+  "mode": "demo",
+  "scenario": "confirmed_week",
+  "viewport": "360x640",
+  "steps": [
+    {"goto": "/"},
+    {"click": {"role": "link", "name": "Profile"}},
+    {"click": {"role": "link", "name": "What the planner learned"}},
+    {"expect_text": "Nothing learned yet"},
+    {"expect_text": "Rate meals on a confirmed week to teach the planner.", "shows": "AC-2"},
+    {"expect_text": "(none)"}
+  ]
+}

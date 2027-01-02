@@ -318,11 +318,12 @@ def test_profile_links_are_buttons_or_rows(client: TestClient) -> None:
     assert links_of(client.get("/profile").text) == {
         "Create your profile": "button primary",
         "History": "button tonal",
+        "What the planner learned": "button tonal",
     }
     client.post("/profile", data=form())
     client.post("/profile", data=form(servings="5"))
     pages = {
-        "/profile": ["Edit", "History"],
+        "/profile": ["Edit", "History", "What the planner learned"],
         "/profile/edit": ["Cancel"],
         "/profile/history": ["Version 2", "Version 1", "Back to your profile"],
         "/profile/history/1": ["Back to history", "Your profile"],

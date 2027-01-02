@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% set tab = "profile" %}
+{% block title %}What the planner learned{% endblock %}
+{% block content %}
+{% from "_title.html" import title_block %}
+{{ title_block("What the planner learned", "Built from your ratings and notes. Change or remove anything.") }}
+{% if not used and not not_used %}
+<p>Nothing learned yet. Rate meals on a confirmed week to teach the planner.</p>
+{% endif %}
+{% if used %}
+<section aria-labelledby="used-heading">
+  <h2 id="used-heading">Used when finding meals</h2>
+  <ul class="plain learned-list">
+    {% for r in used %}{% include "_learned_record.html" %}{% endfor %}
+  </ul>
+</section>
+{% endif %}
+{% if not_used %}
+<section aria-labelledby="not-used-heading">
+  <h2 id="not-used-heading">Not used</h2>
+  <ul class="plain learned-list">
+    {% for r in not_used %}{% include "_learned_record.html" %}{% endfor %}
+  </ul>
+</section>
+{% endif %}
+<section class="card sent" aria-labelledby="sent-heading">
+  <h2 id="sent-heading">Sent to the planner</h2>
+  {% if lines %}
+  <ul class="plain sent-lines">
+    {% for line in lines %}{% set head, value = line.split(": ", 1) %}
+    <li><span class="row-count">{{ head }}:</span> <strong>{{ value }}</strong></li>
+    {% endfor %}
+  </ul>
+  {% else %}
+  <p>(none)</p>
+  {% endif %}
+</section>
+<p class="hint">Removing forgets the evidence so far. New ratings can bring it back.</p>
+<p><a class="button text back-to-profile" href="/profile">Back to your profile</a></p>
+{% endblock %}

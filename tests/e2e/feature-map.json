@@ -196,6 +196,7 @@
       "actions": [
         {"control": {"role": "link", "name": "Edit"}, "result": "the edit form"},
         {"control": {"role": "link", "name": "History"}, "result": "the list of saved versions"},
+        {"control": {"role": "link", "name": "What the planner learned"}, "result": "the page of what the planner learned from ratings and notes"},
         {"control": {"role": "link", "name": "This week"}, "result": "the home page (tab bar)"},
         {"control": {"role": "link", "name": "Groceries"}, "result": "the grocery page (tab bar)"},
         {"control": {"role": "link", "name": "Recipes"}, "result": "the recipes page (tab bar)"},
@@ -206,6 +207,42 @@
       "sources": [
         "src/mealplanner/web/templates/profile.html",
         "src/mealplanner/web/profile.py"
+      ],
+      "phone_notes": ""
+    },
+    {
+      "name": "learned",
+      "routes": [
+        "GET /profile/learned",
+        "POST /profile/learned/{kind}/{subject_key}/pin",
+        "POST /profile/learned/{kind}/{subject_key}/delete"
+      ],
+      "scenario": "rated_week",
+      "reach": [
+        {"goto": "/"},
+        {"click": {"role": "link", "name": "Profile"}},
+        {"click": {"role": "link", "name": "What the planner learned"}}
+      ],
+      "landmarks": [
+        {"role": "heading", "name": "What the planner learned"},
+        {"role": "heading", "name": "Used when finding meals"},
+        {"role": "heading", "name": "Sent to the planner"},
+        {"role": "link", "name": "Back to your profile"}
+      ],
+      "actions": [
+        {"control": {"role": "button", "name": "Change to dislikes chicken"}, "result": "the record is pinned to the other direction, the page shows Pinned by you and the Sent to the planner box follows"},
+        {"control": {"role": "button", "name": "Remove Teriyaki chicken bowl"}, "result": "the evidence so far is forgotten and the record disappears until new feedback brings it back"},
+        {"control": {"role": "link", "name": "Back to your profile"}, "result": "the profile page"},
+        {"control": {"role": "link", "name": "This week"}, "result": "the home page (tab bar)"},
+        {"control": {"role": "link", "name": "Groceries"}, "result": "the grocery page (tab bar)"},
+        {"control": {"role": "link", "name": "Recipes"}, "result": "the recipes page (tab bar)"},
+        {"control": {"role": "link", "name": "Profile"}, "result": "the profile page (tab bar)"}
+      ],
+      "implements": [{"issue": 11, "criteria": ["AC-2", "AC-3", "AC-6"]}],
+      "flows": ["learned-empty", "learned-evidence", "learned-exclusion-wins", "learned-change-remove"],
+      "sources": [
+        "src/mealplanner/web/templates/learned.html",
+        "src/mealplanner/web/learned.py"
       ],
       "phone_notes": ""
     },

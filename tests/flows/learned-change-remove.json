@@ -1,0 +1,18 @@
+{
+  "proves": [{"issue": 11, "criteria": ["AC-3"]}],
+  "mode": "demo",
+  "scenario": "rated_week",
+  "viewport": "360x640",
+  "steps": [
+    {"goto": "/"},
+    {"click": {"role": "link", "name": "Profile"}},
+    {"click": {"role": "link", "name": "What the planner learned"}},
+    {"click": {"role": "button", "name": "Change to dislikes chicken"}},
+    {"expect_text": "Pinned by you"},
+    {"expect": {"role": "button", "name": "Change to likes chicken"}},
+    {"expect_text": "dislikes ingredient: chicken"},
+    {"click": {"role": "button", "name": "Remove Teriyaki chicken bowl"}},
+    {"expect_no_text": "You liked Teriyaki chicken bowl", "shows": "AC-3"},
+    {"expect_no_text": "likes dish: Teriyaki chicken bowl"}
+  ]
+}

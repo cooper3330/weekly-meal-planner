@@ -148,7 +148,7 @@ def test_the_walk_flow_declares_no_proves() -> None:
 
 
 def test_profile_has_parent_home_and_children_edit_and_history(real: fm.FeatureMap) -> None:
-    assert fm.neighbours(real, "profile") == ["home", "profile-edit", "profile-history"]
+    assert fm.neighbours(real, "profile") == ["home", "learned", "profile-edit", "profile-history"]
 
 
 def test_home_has_no_parent_and_children_plan_and_profile(real: fm.FeatureMap) -> None:

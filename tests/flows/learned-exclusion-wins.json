@@ -1,0 +1,17 @@
+{
+  "proves": [{"issue": 11, "criteria": ["AC-6"]}],
+  "mode": "demo",
+  "scenario": "learned_conflict",
+  "viewport": "360x640",
+  "steps": [
+    {"goto": "/"},
+    {"click": {"role": "link", "name": "Profile"}},
+    {"click": {"role": "link", "name": "What the planner learned"}},
+    {"expect_text": "Not used"},
+    {"expect": {"role": "button", "name": "Remove peanuts"}},
+    {"expect_text": "You excluded Peanuts", "shows": "AC-6"},
+    {"expect_text": "Sent to the planner"},
+    {"expect_text": "likes ingredient: chicken"},
+    {"expect_no_text": "likes ingredient: peanuts"}
+  ]
+}

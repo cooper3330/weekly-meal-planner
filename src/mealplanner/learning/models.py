@@ -76,3 +76,49 @@ class WeekSummary:
     week_start: date
     meals: int
     rated: int
+
+
+@dataclass(frozen=True)
+class Evidence:
+    """One item that counts toward a learned preference (ADR 0039).
+
+    ``recorded_at`` is a stored UTC stamp, so stamps compare as text. ``meal`` and ``week_start``
+    say where it came from; ``from_note`` is true for a key point of a note.
+    """
+
+    kind: str
+    key: str
+    label: str
+    direction: str  # "likes" or "dislikes"
+    recorded_at: str
+    meal: str
+    week_start: date
+    from_note: bool
+
+
+@dataclass(frozen=True)
+class Override:
+    """What the user did to one ``(kind, key)``: a pinned direction and/or a forget time."""
+
+    kind: str
+    key: str
+    pinned_direction: str | None
+    forgotten_before: str | None
+
+
+@dataclass(frozen=True)
+class LearnedPreference:
+    """A derived record: ``direction`` is likes, dislikes or mixed; ``status`` is used, mixed
+    or conflicts. ``excluded`` is the label of the excluded term a liked record conflicts with.
+    """
+
+    kind: str
+    key: str
+    label: str
+    direction: str
+    status: str
+    likes: int
+    dislikes: int
+    pinned: bool
+    evidence: tuple[Evidence, ...]
+    excluded: str | None = None

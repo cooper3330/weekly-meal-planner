@@ -1,0 +1,32 @@
+{#- One learned record `r`: its label, cells and status on the left, Change and Remove in a fixed right column (rule 3.10), the evidence across the bottom. A record in conflict with an exclusion can only be removed. -#}
+{% set base = "/profile/learned/" ~ r.kind ~ "/" ~ (r.key|urlencode) %}
+<li class="card learned">
+  <div class="learned-main">
+    <p class="row-name"><strong>{{ r.label }}</strong></p>
+    <p class="row-cells">
+      <span class="row-count">{{ r.direction|capitalize }}</span>
+      <span class="row-count">{{ r.kind }}</span>
+      <span class="row-count">{% if r.likes %}{{ r.likes }} like{{ "" if r.likes == 1 else "s" }}{% endif %}{% if r.likes and r.dislikes %} {% endif %}{% if r.dislikes %}{{ r.dislikes }} dislike{{ "" if r.dislikes == 1 else "s" }}{% endif %}</span>
+    </p>
+    {% if r.status == "conflicts" %}<p class="hint">You excluded {{ r.excluded }}, so the planner never uses it.</p>
+    {% elif r.status == "mixed" %}<p class="hint">Mixed feedback, so the planner ignores it.</p>{% endif %}
+    {% if r.pinned %}<p class="hint">Pinned by you</p>{% endif %}
+  </div>
+  <div class="learned-actions">
+    {% if r.status != "conflicts" %}
+    {% set other = "dislikes" if r.direction == "likes" else "likes" %}
+    <form method="post" action="{{ base }}/pin">
+      <input type="hidden" name="direction" value="{{ other }}">
+      <button type="submit" class="button tonal">Change to {{ other }}<span class="visually-hidden"> {{ r.label }}</span></button>
+    </form>
+    {% endif %}
+    <form method="post" action="{{ base }}/delete">
+      <button type="submit" class="button tonal">Remove<span class="visually-hidden"> {{ r.label }}</span></button>
+    </form>
+  </div>
+  <ul class="evidence hint">
+    {% for e in r.evidence %}
+    <li>{% if e.from_note %}From your note on {{ e.meal }}{% else %}You {{ "liked" if e.direction == "likes" else "disliked" }} {{ e.meal }}{% endif %}, week of {{ e.week_start|day }}</li>
+    {% endfor %}
+  </ul>
+</li>
