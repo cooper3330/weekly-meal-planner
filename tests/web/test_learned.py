@@ -111,11 +111,11 @@ def test_mixed_and_conflicting_records_appear_only_under_not_used(
     not_used = section(body, "Not used")
     used = section(body, "Used when finding meals")
     assert "<strong>rice</strong>" in not_used
-    assert "Mixed feedback" in text_of(card_for(not_used, "rice"))
+    assert "Mixed, so the planner ignores it" in text_of(card_for(not_used, "rice"))
     assert "1 like 1 dislike" in text_of(card_for(not_used, "rice"))
     assert "<strong>rice</strong>" not in used
     peanut = text_of(card_for(not_used, "peanut"))
-    assert "You excluded Peanuts" in peanut
+    assert "Not used: you excluded Peanuts" in peanut
     assert "Change to" not in peanut
     assert "Remove peanut" in peanut
     lines = sent_lines(body)

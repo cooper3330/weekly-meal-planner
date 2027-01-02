@@ -8,8 +8,8 @@
       <span class="row-count">{{ r.kind }}</span>
       <span class="row-count">{% if r.likes %}{{ r.likes }} like{{ "" if r.likes == 1 else "s" }}{% endif %}{% if r.likes and r.dislikes %} {% endif %}{% if r.dislikes %}{{ r.dislikes }} dislike{{ "" if r.dislikes == 1 else "s" }}{% endif %}</span>
     </p>
-    {% if r.status == "conflicts" %}<p class="hint">You excluded {{ r.excluded }}, so the planner never uses it.</p>
-    {% elif r.status == "mixed" %}<p class="hint">Mixed feedback, so the planner ignores it.</p>{% endif %}
+    {% if r.status == "conflicts" %}<p class="hint">Not used: you excluded {{ r.excluded }}</p>
+    {% elif r.status == "mixed" %}<p class="hint">Mixed, so the planner ignores it</p>{% endif %}
     {% if r.pinned %}<p class="hint">Pinned by you</p>{% endif %}
   </div>
   <div class="learned-actions">

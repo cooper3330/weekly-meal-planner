@@ -62,13 +62,13 @@ CREATE TABLE learned_overrides (
 - Any later change that narrows the repeat source (ADR 0021 left narrowing it to picks open) must keep disliked meals in it.
 - Beyond the window, or when `repeat_after_weeks` is 0, the `dislikes dish: <name>` line still asks the model to avoid the dish, as a preference rather than a hard rule. This matches "within the repeat tolerance".
 
-**Page.** `GET /profile/learned` ("What the planner learned"). It is reached from the profile page, through a "What the planner learned" link under History. It matches the approved mockup (ADR 0038 Context), Fresh Market (ADR 0032) and the UI rules (ADR 0035). Its one `.primary` is "Back to your profile", and every other button is `.tonal`.
+**Page.** `GET /profile/learned` ("What the planner learned"). It is reached from the profile page, through a "What the planner learned" link under History. It matches the approved mockup (ADR 0038 Context), Fresh Market (ADR 0032) and the UI rules (ADR 0035). It has no `.primary` (an exception to ADR 0035 Decision 2, recorded there): "Back to your profile" is a text link and every button is `.tonal`. The profile page links to it with a row: the link "What the planner learned" and a small cell "N things" (the number of records).
 - The used records come first. Each record shows:
   - its direction, kind and label;
   - its evidence list;
   - whether it is pinned;
   - a Change button ("Change to dislikes" or "Change to likes") and a Remove button. Hidden spans add the label, so the names are unique.
-- A **"Not used"** section holds every record that is not sent: a `mixed` record says "Mixed feedback", and a `conflicts` record says "You excluded <label>". These records keep their evidence, Change and Remove.
+- A **"Not used"** section holds every record that is not sent: a `mixed` record says "Mixed, so the planner ignores it", and a `conflicts` record says "Not used: you excluded <label>". These records keep their evidence, Change and Remove.
 - A **"Sent to the planner"** box shows the exact lines of `learned_prompt_lines`, one per line, or "(none)" when there are none.
 
 The empty state reads "Nothing learned yet. Rate meals on a confirmed week to teach the planner."
