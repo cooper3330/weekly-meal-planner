@@ -189,21 +189,28 @@ def test_big_slate_last_card_buttons_above_bars(big_page: Page) -> None:
     _check_last_card_buttons_clear(big_page)
 
 
-def test_numbers_tabular_and_right_aligned(page: Page) -> None:
-    """AC-40: every nutrient figure is tabular, and the strip's cells line up on the right.
+def test_numbers_tabular_and_centred(page: Page) -> None:
+    """AC-40 and #315: every nutrient figure is tabular, and each strip cell is centred.
 
-    A cell's right edge is the right edge of its rendered text (a Range over the dd), so a
-    figure that was left-aligned in its column would show a different edge on each card.
+    The owner chose centred strips over right-aligned ones (an exception to rule 1.4). A
+    figure's centre is the centre of its rendered text (a Range over the dd); it must equal
+    the centre of its column, and the label under it must share that centre.
     """
     found = page.evaluate(
         """() => {
           const tabular = [...document.querySelectorAll('[data-nutrient]')]
             .map((el) => getComputedStyle(el).fontVariantNumeric);
+          const mid = (el) => {
+            const range = document.createRange();
+            range.selectNodeContents(el);
+            const r = range.getBoundingClientRect();
+            return (r.left + r.right) / 2;
+          };
           const edges = [...document.querySelectorAll('article.option .strip')].map((strip) =>
-            [...strip.querySelectorAll('dd')].map((dd) => {
-              const range = document.createRange();
-              range.selectNodeContents(dd);
-              return range.getBoundingClientRect().right;
+            [...strip.querySelectorAll('div')].map((cell) => {
+              const box = cell.getBoundingClientRect();
+              return [mid(cell.querySelector('dd')) - (box.left + box.right) / 2,
+                      mid(cell.querySelector('dt')) - (box.left + box.right) / 2];
             }));
           return { tabular, edges };
         }"""
@@ -213,9 +220,11 @@ def test_numbers_tabular_and_right_aligned(page: Page) -> None:
     assert all("tabular-nums" in v for v in found["tabular"]), set(found["tabular"])
     edges = found["edges"]
     assert len(edges) >= 4
-    for column in range(4):
-        right = [card[column] for card in edges]
-        assert max(right) - min(right) <= 1.0, (column, right)
+    for card in edges:
+        assert len(card) == 4
+        for value, label in card:
+            assert abs(value) <= 1.0, ("value off the column centre", card)
+            assert abs(label) <= 1.0, ("label off the column centre", card)
 
 
 def test_one_filled_control_at_360(page: Page) -> None:

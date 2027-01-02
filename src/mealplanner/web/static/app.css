@@ -660,8 +660,8 @@ details > * + * {
   background: var(--tile-5);
 }
 
-/* Numbers are tabular so digits line up (AC-40), and right-aligned in the strip, the pick
-   bar totals and the grocery amounts. */
+/* Numbers are tabular so digits line up (AC-40). Grocery amounts and list cells are right-aligned;
+   the four-column strips are the owner's exception and are centred (#315, ADR 0035). */
 [data-nutrient],
 .strip dd,
 .pickbar-count,
@@ -672,7 +672,7 @@ details > * + * {
   font-variant-numeric: tabular-nums;
 }
 
-/* The nutrition strip: four equal columns, the value above its label. */
+/* The nutrition strip: four equal columns, the value above its label, both centred (#315). */
 .strip {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
@@ -683,7 +683,7 @@ details > * + * {
   display: flex;
   flex-direction: column-reverse;
   min-width: 0;
-  text-align: right;
+  text-align: center;
 }
 
 .strip dd {
@@ -912,7 +912,7 @@ a.row:focus-visible,
   display: flex;
   flex-direction: column-reverse;
   min-width: 0;
-  text-align: right;
+  text-align: center;
 }
 
 .facts dd {
