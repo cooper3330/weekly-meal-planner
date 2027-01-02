@@ -1,0 +1,13 @@
+{
+  "proves": [{"issue": 315, "criteria": ["AC-1", "AC-2", "AC-3"]}],
+  "mode": "demo",
+  "scenario": "open_week",
+  "viewport": "360x640",
+  "steps": [
+    {"goto": "/plan"},
+    {"expect_text": "Lemon chicken and rice"},
+    {"expect": {"text": "Calories"}, "shows": "AC-1"},
+    {"expect_text": "15.0 g", "shows": "AC-3"},
+    {"expect": {"text": "Carbs"}, "shows": "AC-2"}
+  ]
+}
