@@ -19,7 +19,16 @@ from playwright.sync_api import Browser, BrowserContext, Page, Request, Route, s
 from playwright.sync_api import Error as PlaywrightError
 from playwright.sync_api import TimeoutError as PlaywrightTimeoutError
 
-from agentbrowser.checks import MEASURE_JS, PageChecks, evaluate, page_checks_json
+from agentbrowser.checks import (
+    MEASURE_JS,
+    OVERLAP_JS,
+    REPIN_JS,
+    UNPIN_JS,
+    PageChecks,
+    evaluate,
+    overlap_check,
+    page_checks_json,
+)
 from agentbrowser.evidence import (
     MAX_OFFERED,
     TEXT_SNAPSHOT_BYTES,
@@ -522,7 +531,7 @@ def run_flow(
             error = _run_step(page, step, base, min(STEP_TIMEOUT_MS, remaining_ms), offered)
             if _record_step(run, number, step, error, offered):
                 break
-        final_error = _finish(context, page, out_dir, rel, deadline, budget, result)
+        final_error = _finish(context, page, out_dir, rel, deadline, budget, result, phone)
         if final_error is not None:
             result.failures.append(final_error)
         _note_cut(result, budget)
@@ -628,23 +637,56 @@ def _finish(
     deadline: float,
     budget: Budget,
     result: FlowResult,
+    phone: _PhoneChecks,
 ) -> str | None:
     try:
         page.wait_for_load_state("load", timeout=_budget_ms(deadline))
     except PlaywrightError:
         _stop_loading(context, page)
-    _, error = _screenshot(
-        page,
-        out_dir / "final-full.png",
-        f"{rel}/final-full.png",
-        _budget_ms(deadline),
-        budget,
-        result,
-        full_page=True,
-        check_time=False,
-    )
+    # The capture stitches the page; a fixed bar would be drawn once over its middle (#309).
+    # Unpin fixed and sticky elements for the capture only, check for overlap in that state, and
+    # put them back afterwards.
+    unpinned = False
+    overlaps: Any = []
+    try:
+        page.evaluate(UNPIN_JS)
+        unpinned = True
+        overlaps = page.evaluate(OVERLAP_JS)
+    except PlaywrightError:
+        pass
+    try:
+        _, error = _screenshot(
+            page,
+            out_dir / "final-full.png",
+            f"{rel}/final-full.png",
+            _budget_ms(deadline),
+            budget,
+            result,
+            full_page=True,
+            check_time=False,
+        )
+    finally:
+        if unpinned:
+            with suppress(PlaywrightError):
+                page.evaluate(REPIN_JS)
+    _record_overlaps(page, rel, phone, overlaps)
     (out_dir / "page.txt").write_text(_page_text(page), encoding="utf-8")
     return error
+
+
+def _record_overlaps(page: Page, rel: str, phone: _PhoneChecks, overlaps: Any) -> None:
+    """Add the overlap check of the captured page to the phone checks (network pages only)."""
+    shown = urlsplit(page.url.split("#", 1)[0])
+    if shown.scheme not in _NETWORK_SCHEMES or not isinstance(overlaps, list):
+        return
+    label = shown.path + (f"?{shown.query}" if shown.query else "")
+    found = overlap_check(overlaps)
+    for checked in reversed(phone.pages):  # the last measured page is the one captured
+        if checked.url == label:
+            checked.results.append(found)
+            return
+    if not found.ok:
+        phone.pages.append(PageChecks(label, f"{rel}/final-full.png", [found]))
 
 
 def _save_trace(context: BrowserContext, out_dir: Path) -> None:

@@ -4,7 +4,7 @@ The UI is checked at a phone viewport (ADR 0005, ADR 0028). Minimum viewport: 36
 
 ## Automated and manual checks
 
-The driver runs these five checks at 360 x 640 in headless Chromium on every distinct page that
+The driver runs these six checks at 360 x 640 in headless Chromium on every distinct page that
 every flow and every `make browse` run reaches. There is no separate command. The results are in
 `<flow>/checks.json` and `summary.md` (pass or fail per page and check, with the element, its size
 and the screenshot), and any failure makes the run exit non-zero.
@@ -14,6 +14,7 @@ and the screenshot), and any failure makes the run exit non-zero.
 3. Every visible link, button, input (not hidden), select, textarea and `[role=button]` is at least 44 px tall. A link inside running text (its parent `p` or `li` has other text) is exempt.
 4. Every request went to the app's own loopback host and port.
 5. Each page response carries `Content-Security-Policy`, `Referrer-Policy` and `X-Content-Type-Options`.
+6. No fixed or sticky element covers text of the page as the full-page screenshot captures it. For that capture the driver sets fixed and sticky elements to `position: static` and puts them back afterwards, because Playwright would otherwise draw a fixed tab bar once over the middle of the image.
 
 Still manual: a real browser's device mode, by eye, for taste ("nothing is cut off or overlapping"), and the real phone over Tailscale (below).
 
