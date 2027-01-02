@@ -2097,3 +2097,11 @@ def test_grocery_and_row_amounts_stay_right_aligned() -> None:
     for selector in (".row-calories", ".amount"):
         decls = next(d for sels, d in rules(css) if selector in sels and "text-align" in d)
         assert decls["text-align"] == "right", selector
+
+
+def test_card_ingredients_are_a_plain_list_with_no_bullets() -> None:
+    """#315: the open list on a card has no bullet markers and no stray gap under it."""
+    decls = next(d for sels, d in rules(read_css()) if ".option .ingredients" in sels)
+    assert decls["list-style"] == "none"
+    assert decls["padding-left"] == "0"
+    assert decls["margin"] == "0"
